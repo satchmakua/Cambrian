@@ -35,6 +35,7 @@ The milestone checklist.
   generation. **This is the core toy.**
   **Test:** from a creature, pick offspring across ~10 generations and steer the body
   toward a target (e.g. "longer, more limbs"); the lineage visibly trends that way.
+  _(built 2026-06-27, checked in the browser, not yet confirmed by eye)_
 
 - [ ] **M3 — Lineage + sharing.** Family-tree view, snapshots, `CAM1:` genome-string
   import/export, regrow-from-string, localStorage session.
