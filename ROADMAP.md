@@ -41,6 +41,7 @@ The milestone checklist.
   import/export, regrow-from-string, localStorage session.
   **Test:** copy a creature's string, reload the page, paste it → the exact same
   creature returns; the lineage tree shows the path and lets you branch from an ancestor.
+  _(built 2026-06-27, checked in the browser, not yet confirmed by eye)_
 
 ## Phase 2 — Direction & polish
 
