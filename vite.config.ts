@@ -1,4 +1,5 @@
-import { defineConfig } from 'vite';
+import { resolve } from 'node:path';
+import { defineConfig, normalizePath } from 'vite';
 import react from '@vitejs/plugin-react';
 
 // https://vitejs.dev/config/
@@ -9,9 +10,12 @@ export default defineConfig({
   // the cache and overwrite it — both servers then hand out mismatched copies of React.
   cacheDir: '.vite',
   server: {
-    // (other checkouts kept in a dot-folder of this one are not its sources: edits there must not
-    // reload this server's pages)
-    watch: { ignored: ['**/.*/**'] },
+    // Other checkouts kept in a dot-folder of this one are not its sources: edits there must not
+    // reload this server's pages. Anchored to this checkout's own dot-folders, since a worktree's root
+    // lies inside one of the main checkout's: there an unanchored '**/.*/**' matches every
+    // file, and the server keeps serving the first version of each module it read. (A glob, so
+    // forward slashes even on Windows.)
+    watch: { ignored: [normalizePath(resolve(__dirname, '.*')) + '/**'] },
     // Pin a dedicated port so the dev URL is predictable. Sibling projects float up
     // from 5173 and collide, so Cambrian gets its own. strictPort makes a conflict
     // fail loudly (e.g. a second `npm run dev`) instead of silently moving the URL.
