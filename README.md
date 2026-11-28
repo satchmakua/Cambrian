@@ -11,8 +11,11 @@ lineage from a scurrying blob to a finned giant to a striped quadruped.
 **Status:** 🟢 Parts 1–2 complete (the breeder, the creature grammar, fidelity) — and **Part 3 is
 live: the creatures have a world**, and evolve in it: a valley, or **a planet of your own design**. It
 opens on a **main menu** — Continue, New game (name, first creature, a valley or a planet, its seed, its
-cast, its size, or a scenario), Load game, Settings, Controls, Quit — and `Esc` opens the in-game menu
-(save, load, settings, exit) over any of its three screens:
+cast, its size, or a scenario), Load game, Codex, Settings, Controls, Quit — and `Esc` opens the in-game
+menu (save, load, settings, exit) over any of its three screens. The **Codex** keeps what your worlds
+discover by their own evolution across every game (a line that takes to the air, fish that come ashore, a
+new body plan, a line a century old…): each discovery earns insight, which unlocks kinds of animal,
+planets and scenarios, and a weekly challenge gives everyone the same world, with a result code to compare:
 
 - **Breed** — the Biomorphs loop: nine divergent mutant offspring, click one to make it the parent;
   directed pressures, the Menagerie (MAP-Elites), lineage tree, `CAM2:` sharing, glTF export,

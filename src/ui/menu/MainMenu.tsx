@@ -7,6 +7,7 @@
  *   Continue      back into the game in progress, on the screen it was left on
  *   New game      set-up: a name, the first creature, the valley
  *   Load game     the save slots (and importing a save file)
+ *   Codex         the discoveries kept across games, what they unlock, and this week's challenge
  *   Settings      graphics, sound, game
  *   Controls      what the mouse and the keys do
  *   Quit          keeps the game and closes the window where a page may; else says it is safe to
@@ -25,16 +26,26 @@ import type { Genome } from '../../engine/genome';
 import { grow } from '../../engine/grow';
 import { coherence } from '../../engine/morphospace';
 import { PartBoundary, fetching } from '../ScreenBoundary';
-import { beginNewGame, continueGame, quitGame } from '../game';
+import { beginNewGame, continueGame, founderFor, quitGame } from '../game';
+import { codexCount, insightOf, useProfile } from '../profile';
+import type { Challenge } from '../challenge';
+import { PLANET_CAP } from '../../sim/planetDesign';
+import { CodexPanel } from './CodexPanel';
 import { settleGraphics } from '../gpu';
 import { SAFE, useSettings } from '../settings';
 import { useStore } from '../store';
 import { ControlsPanel, LoweredNotice, NewGamePanel, SavesPanel, SettingsPanel } from './panels';
 import pkg from '../../../package.json';
 
-type Screen = 'home' | 'new' | 'load' | 'settings' | 'controls' | 'bye';
+type Screen = 'home' | 'new' | 'load' | 'codex' | 'settings' | 'controls' | 'bye';
 
-const TITLES: Record<Exclude<Screen, 'home' | 'bye'>, string> = { new: 'New game', load: 'Load game', settings: 'Settings', controls: 'Controls' };
+const TITLES: Record<Exclude<Screen, 'home' | 'bye'>, string> = { new: 'New game', load: 'Load game', codex: 'Codex', settings: 'Settings', controls: 'Controls' };
+
+/** This week's challenge, begun: its seed, scenario and world, a random first creature, in the world. */
+function playChallenge(c: Challenge): Promise<void> {
+  const seed = (Date.now() >>> 0) % 1000000;
+  return beginNewGame({ name: `Challenge ${c.week}`, founder: founderFor(seed, null, 'auto'), symmetry: 'auto', worldSeed: c.seed, ecosystem: 'standard', scenario: c.scenario, challenge: c.week, ...(c.planet ? { planet: c.planet, capacity: PLANET_CAP } : {}), startIn: 'world' });
+}
 
 /** The menu's backdrop: one creature on the turntable — fetched once the menu is up. */
 const Stage = lazy(fetching(() => import('./MenuStage')));
@@ -50,10 +61,12 @@ export function MainMenu() {
   const [screen, setScreen] = useState<Screen>(() => {
     // (dev: ?menu=1&screen=settings opens a sub-screen, for inspection captures)
     const q = import.meta.env.DEV && typeof location !== 'undefined' ? new URLSearchParams(location.search).get('screen') : null;
-    return q === 'new' || q === 'load' || q === 'settings' || q === 'controls' || q === 'bye' ? q : 'home';
+    return q === 'new' || q === 'load' || q === 'codex' || q === 'settings' || q === 'controls' || q === 'bye' ? q : 'home';
   });
   const hasGame = useStore((s) => s.hasGame);
   const game = useStore((s) => s.game);
+  const profile = useProfile();
+  const codexLine = `${codexCount(profile).made} of ${codexCount(profile).of} discoveries · ${insightOf(profile)} insight`;
   const current = useStore((s) => s.nodes[s.currentId]);
   const skinMode = useStore((s) => s.skinMode);
   const [preview, setPreview] = useState<Genome | null>(null);
@@ -156,6 +169,10 @@ export function MainMenu() {
             )}
             <button className={hasGame ? '' : 'primary'} autoFocus={!hasGame} onClick={() => setScreen('new')}><b>New game</b></button>
             <button onClick={() => setScreen('load')}><b>Load game</b></button>
+            <button onClick={() => setScreen('codex')}>
+              <b>Codex</b>
+              <small>{codexLine}</small>
+            </button>
             <button onClick={() => setScreen('settings')}><b>Settings</b></button>
             <button onClick={() => setScreen('controls')}><b>Controls</b></button>
             <button onClick={() => !quitGame() && setScreen('bye')}><b>Quit</b></button>
@@ -169,6 +186,7 @@ export function MainMenu() {
             <div className="mm-sub-body">
               {screen === 'new' && <NewGamePanel onPreview={onPreview} onStart={beginNewGame} staged={backdrop} slow={noGpu === true || dropped} />}
               {screen === 'load' && <SavesPanel mode="load" />}
+              {screen === 'codex' && <CodexPanel onPlay={(c) => void playChallenge(c)} />}
               {screen === 'settings' && <SettingsPanel />}
               {screen === 'controls' && <ControlsPanel />}
             </div>

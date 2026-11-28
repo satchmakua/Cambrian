@@ -52,6 +52,7 @@ export interface Frame {
   adopted: number[];
   levers: World['levers'];
   scenario: World['scenario'];
+  found: World['found'];
 }
 
 /** What has been sent so far (each frame sends only what is new of it). */
@@ -154,6 +155,7 @@ export function frameOf(w: World, sent: Sent): Frame {
     adopted: [...w.adopted],
     levers: { ...w.levers, events: w.levers.events.map((e) => ({ ...e })) },
     scenario: w.scenario ? { ...w.scenario } : null,
+    found: w.found ? { list: w.found.list.map((f) => ({ ...f })), ...(w.found.lands ? { lands: [...w.found.lands] } : {}) } : undefined,
   };
 }
 
@@ -217,6 +219,8 @@ export function applyFrame(r: World, f: Frame, table: Genome[]): void {
   // ever step it itself)
   applySea(r, false);
   r.scenario = f.scenario;
+  if (f.found) r.found = f.found;
+  else delete r.found;
   // (the replica is never stepped, but the view asks it who is near whom)
   rebuildBuckets(r);
 }

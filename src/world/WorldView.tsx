@@ -31,6 +31,9 @@ import { NARRATOR, sentence } from './narrator';
 import { droughtOf, spell, weatherAt } from '../sim/weather';
 import { dprOf, useQuality, useSettings } from '../ui/settings';
 import { useStore } from '../ui/store';
+import { useProfile } from '../ui/profile';
+import { resultCode } from '../ui/challenge';
+import { discoveryById } from '../sim/discoveries';
 
 const SPEEDS = [1, 4, 16, 48];
 
@@ -317,6 +320,43 @@ export function WorldView({ founder, lineageRoot = null, onExit, onAdopt, onMenu
     const t = setTimeout(() => setLineNews((l) => l.slice(1)), 12000);
     return () => clearTimeout(t);
   }, [lineNews]);
+  // discoveries: each the world makes is counted into the player's codex (once: see ui/profile.ts) and said
+  // for a while — those made in the last day or two one by one, any older (a pass of time, a save opened
+  // that this browser never saw) in one line together
+  const [foundNews, setFoundNews] = useState<{ key: string; title: string; text: string; gained: number; first: boolean; id?: number }[]>([]);
+  const foundSeen = useRef(-1);
+  useEffect(() => {
+    const found = snap?.found;
+    if (!found || found.length === foundSeen.current) return;
+    foundSeen.current = found.length;
+    const w = getWorld();
+    const setup = worldSetup();
+    const made = useProfile.getState().earnFrom(found, { seed: w.seed, doubled: !!setup.scenario || !!setup.challenge, god: w.god.on });
+    if (made.length === 0) return;
+    const recent = made.filter((m) => m.found.t >= w.time - 2 * DAY_LENGTH);
+    const older = made.filter((m) => m.found.t < w.time - 2 * DAY_LENGTH);
+    const news = recent.map((m) => ({ key: `${m.found.id}:${m.found.t}`, title: discoveryById(m.found.id)?.title ?? m.found.id, text: m.found.text, gained: m.gained, first: m.first, id: m.found.species }));
+    if (older.length) news.unshift({ key: `older:${w.time}`, title: older.length === 1 ? discoveryById(older[0].found.id)?.title ?? 'A discovery' : `${older.length} discoveries`, text: older.length === 1 ? older[0].found.text : someOf(older.map((m) => discoveryById(m.found.id)?.title ?? m.found.id)), gained: older.reduce((n, m) => n + m.gained, 0), first: older.some((m) => m.first), id: undefined });
+    setFoundNews((l) => [...l, ...news].slice(-3));
+  }, [snap?.found]);
+  useEffect(() => {
+    if (foundNews.length === 0) return;
+    const t = setTimeout(() => setFoundNews((l) => l.slice(1)), 15000);
+    return () => clearTimeout(t);
+  }, [foundNews]);
+  // a weekly challenge's result, once its goal is won or lost: a code to compare, kept in the profile
+  const challenge = useMemo(() => worldSetup().challenge ?? null, [epoch]);
+  const result = useMemo(() => {
+    const sc = snap?.scenario;
+    if (!challenge || !sc || sc.status === 'going') return null;
+    const w = getWorld();
+    // (the day it was decided: the journal says when, while it still holds the line)
+    const told = [...w.events].reverse().find((e) => e.kind === 'goal');
+    return resultCode({ week: challenge, scenario: w.scenario!.id, won: sc.status === 'won', day: dayNumber(told?.t ?? w.time), found: snap.found.length });
+  }, [challenge, snap?.scenario?.status]);
+  useEffect(() => {
+    if (result) useProfile.getState().record(result);
+  }, [result]);
   useEffect(() => {
     if (!notice) return;
     const t = setTimeout(() => setNotice(null), 4000);
@@ -582,7 +622,45 @@ export function WorldView({ founder, lineageRoot = null, onExit, onAdopt, onMenu
 
       {snap?.scenario && (
         <div className={`goal goal-${snap.scenario.status}`} title={snap.scenario.goal}>
-          <b>{snap.scenario.status === 'won' ? 'Won' : snap.scenario.status === 'lost' ? 'Lost' : 'Goal'}</b> {snap.scenario.title} — {snap.scenario.progress}
+          <b>{snap.scenario.status === 'won' ? 'Won' : snap.scenario.status === 'lost' ? 'Lost' : challenge ? `Challenge ${challenge.replace(/^\d{4}-/, '')}` : 'Goal'}</b> {snap.scenario.title} — {snap.scenario.progress}
+          {result && (
+            <span className="goal-code">
+              {' '}· your result <code>{result}</code>
+              <button
+                className="plain"
+                onClick={() => {
+                  void navigator.clipboard?.writeText(result).then(() => setNotice('Result code copied'), () => setNotice(result));
+                }}
+                title="copy the code, to compare with someone else's in the codex"
+              >
+                copy
+              </button>
+            </span>
+          )}
+        </div>
+      )}
+      {foundNews.length > 0 && (
+        <div className="found-news">
+          {foundNews.map((n) => (
+            <div key={n.key} className="found-news-item">
+              <b>Discovery</b> <span className="found-title">{n.title}</span> — {n.text}
+              <small>
+                {n.gained > 0 ? ` +${n.gained} insight` : ''}
+                {n.first ? ' · new to your codex' : ''}
+              </small>
+              {n.id !== undefined && (
+                <button
+                  onClick={() => {
+                    setCard(n.id!);
+                    setFoundNews((l) => l.filter((x) => x.key !== n.key));
+                  }}
+                >
+                  see
+                </button>
+              )}
+              <button onClick={() => setFoundNews((l) => l.filter((x) => x.key !== n.key))} title="dismiss">✕</button>
+            </div>
+          ))}
         </div>
       )}
       {lineNews.length > 0 && (
@@ -709,6 +787,7 @@ export function WorldView({ founder, lineageRoot = null, onExit, onAdopt, onMenu
           )}
           {chron.became.length > 0 && <p className="arose">Lines that changed: {someOf(chron.became)}</p>}
           {chron.lost.length > 0 && <p className="lost">Died out: {someOf(chron.lost)}</p>}
+          {chron.found.length > 0 && <p className="found">Discoveries: {someOf(chron.found)}</p>}
           {chron.arose.length === 0 && chron.lost.length === 0 && <p className="quiet">No species arose or died out.</p>}
           {chron.stillborn > 0 && <p className="quiet">{chron.stillborn} young too misshapen to live were never born.</p>}
         </div>

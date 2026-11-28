@@ -30,6 +30,7 @@ import { checkCast, type CastEntry, type Ecosystem } from '../sim/cast';
 import { CAPACITIES } from '../sim/model';
 import { scenarioById } from '../sim/scenarios';
 import { checkDesign, PLANET_CAPS, type PlanetDesign } from '../sim/planetDesign';
+import { WEEK } from './challenge';
 export type { CastEntry, Ecosystem, PlanetDesign };
 export const ECOSYSTEMS: readonly Ecosystem[] = ['standard', 'sparse', 'empty'];
 
@@ -45,6 +46,9 @@ export interface GameSetup {
   /** a planet, made from this design and the seed (sim/planetDesign.ts; absent: a valley). Its capacity may
    *  be any of PLANET_CAPS. */
   planet?: PlanetDesign;
+  /** the weekly challenge this game is ("2026-W48", ui/challenge.ts; absent: none). Its seed, scenario and
+   *  planet are the week's, set above. */
+  challenge?: string;
 }
 
 export const DEFAULT_SETUP: GameSetup = { worldSeed: 1, ecosystem: 'standard' };
@@ -179,6 +183,7 @@ export function checkSetup(v: unknown): GameSetup {
   const sc = typeof v.scenario === 'string' ? scenarioById(v.scenario) : null;
   if (sc && (planet || !sc.planetOnly)) out.scenario = sc.id;
   if (planet) out.planet = planet;
+  if (typeof v.challenge === 'string' && WEEK.test(v.challenge) && out.scenario) out.challenge = v.challenge;
   return out;
 }
 

@@ -8,6 +8,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { DESIGN_RANGES, PLANET_PRESETS, onStep, presetOf, specOf, type DesignKey, type PlanetDesign } from '../../sim/planetDesign';
 import type { PlanetFacts } from '../../world/planet/planetMap';
+import { INNER_RANGES, isOpen, lockedName, useProfile } from '../profile';
 
 /** the map's size in pixels (drawn wider by the page) */
 const MAP_W = 480;
@@ -30,8 +31,10 @@ const SLIDERS: { k: DesignKey; label: string; hint: string; say: (v: number, d: 
 ];
 
 /** A slider that holds its value while dragged and gives it up when let go (a new planet each time). */
-function Slider({ k, value, onCommit }: { k: DesignKey; value: number; onCommit: (v: number) => void }) {
-  const r = DESIGN_RANGES[k];
+function Slider({ k, value, onCommit, inner }: { k: DesignKey; value: number; onCommit: (v: number) => void; inner: boolean }) {
+  // (the far ends not yet bought: the slider reaches the inner range, and the value it stands at)
+  const all = DESIGN_RANGES[k], near = inner ? INNER_RANGES[k as keyof typeof INNER_RANGES] : undefined;
+  const r = near ? { ...all, min: Math.min(near.min, value), max: Math.max(near.max, value) } : all;
   const [v, setV] = useState(value);
   useEffect(() => setV(value), [value]);
   const commit = () => v !== value && onCommit(onStep(k, v));
@@ -44,6 +47,8 @@ export function PlanetDesigner({ design, seed, onChange }: { design: PlanetDesig
   const [making, setMaking] = useState(true);
   const [failed, setFailed] = useState(false);
   const preset = presetOf(design);
+  const profile = useProfile();
+  const inner = !isOpen(profile, 'extremes', 'extremes');
   // the map: baked in the worker a moment after the design or the seed settles (a newer one replaces it)
   useEffect(() => {
     let live = true;
@@ -81,8 +86,16 @@ export function PlanetDesigner({ design, seed, onChange }: { design: PlanetDesig
     <div className="planet-designer">
       <div className="planet-presets" role="radiogroup" aria-label="Planet type">
         {PLANET_PRESETS.map((p) => (
-          <button key={p.id} role="radio" aria-checked={preset?.id === p.id} className={preset?.id === p.id ? 'active' : ''} title={p.blurb} onClick={() => onChange({ ...p.design })}>
-            {p.title}
+          <button
+            key={p.id}
+            role="radio"
+            aria-checked={preset?.id === p.id}
+            className={preset?.id === p.id ? 'active' : ''}
+            disabled={!isOpen(profile, 'planet', p.id)}
+            title={isOpen(profile, 'planet', p.id) ? p.blurb : `${p.blurb} (Locked: unlock it in the codex.)`}
+            onClick={() => onChange({ ...p.design })}
+          >
+            {lockedName(profile, 'planet', p.id, p.title)}
           </button>
         ))}
         {!preset && <span className="planet-own">your own</span>}
@@ -100,11 +113,12 @@ export function PlanetDesigner({ design, seed, onChange }: { design: PlanetDesig
           </>
         )}
       </p>
+      {inner && <p className="planet-inner">The sliders reach their far ends once you unlock them in the codex.</p>}
       <div className="planet-sliders">
         {SLIDERS.map((s) => (
           <label key={s.k} className="planet-slider" title={s.hint}>
             <span className="planet-label">{s.label}</span>
-            <Slider k={s.k} value={design[s.k]} onCommit={(v) => set(s.k, v)} />
+            <Slider k={s.k} value={design[s.k]} onCommit={(v) => set(s.k, v)} inner={inner} />
             <span className="planet-val">{s.say(design[s.k], design)}</span>
           </label>
         ))}

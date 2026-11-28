@@ -22,10 +22,11 @@ import { coherence } from '../../engine/morphospace';
 import { noGpu, settleGraphics, slowGpuHint } from '../gpu';
 import { AUTOSAVE_MINUTES, DENSITIES, RENDER_SCALES, SAFE, useSettings, type CreatureDetail, type QualityPreset } from '../settings';
 import { useStore, type GameView } from '../store';
+import { isOpen, lockedName, useProfile } from '../profile';
 
 // --- small controls --------------------------------------------------------------------------------
 
-function Row({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
+export function Row({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   return (
     <div className="opt-row">
       <div className="opt-label">
@@ -38,7 +39,7 @@ function Row({ label, hint, children }: { label: string; hint?: string; children
 }
 
 /** A row of mutually exclusive choices. */
-function Choice<T extends string | number>({ value, options, onChange, label }: { value: T; options: readonly { v: T; label: string }[]; onChange: (v: T) => void; label: string }) {
+export function Choice<T extends string | number>({ value, options, onChange, label }: { value: T; options: readonly { v: T; label: string }[]; onChange: (v: T) => void; label: string }) {
   return (
     <div className="seg" role="radiogroup" aria-label={label}>
       {options.map((o) => (
@@ -50,7 +51,7 @@ function Choice<T extends string | number>({ value, options, onChange, label }: 
   );
 }
 
-function Toggle({ on, onChange, label }: { on: boolean; onChange: (v: boolean) => void; label: string }) {
+export function Toggle({ on, onChange, label }: { on: boolean; onChange: (v: boolean) => void; label: string }) {
   return (
     <button className={`toggle${on ? ' on' : ''}`} role="switch" aria-checked={on} aria-label={label} onClick={() => onChange(!on)}>
       <i />
@@ -394,6 +395,7 @@ function CastFace({ worldSeed, entry }: { worldSeed: number; entry: CastEntry })
  * it (↻), or out (✕); a kind added; a creature pasted as a `CAM2:` string, released as it is.
  */
 function CastEditor({ cast, worldSeed, room, onChange }: { cast: CastEntry[]; worldSeed: number; room: number; onChange: (c: CastEntry[]) => void }) {
+  const profile = useProfile();
   const [adding, setAdding] = useState('');
   const [paste, setPaste] = useState('');
   const [pasteErr, setPasteErr] = useState<string | null>(null);
@@ -436,7 +438,7 @@ function CastEditor({ cast, worldSeed, room, onChange }: { cast: CastEntry[]; wo
         <select value={adding} aria-label="Add a kind" onChange={(e) => setAdding(e.target.value)}>
           <option value="">Add a kind…</option>
           {MORPHOTYPE_IDS.map((id) => (
-            <option key={id} value={id}>{id}</option>
+            <option key={id} value={id} disabled={!isOpen(profile, 'kind', id)}>{lockedName(profile, 'kind', id)}</option>
           ))}
         </select>
         <button
@@ -469,6 +471,7 @@ function CastEditor({ cast, worldSeed, room, onChange }: { cast: CastEntry[]; wo
  */
 export function NewGamePanel({ onPreview, onStart, staged, slow }: { onPreview: (g: Genome) => void; onStart: (o: NewGameOptions) => void | Promise<void>; staged: boolean; slow: boolean }) {
   const lowered = useSettings((s) => s.notice.lowered);
+  const profile = useProfile();
   const store = useMemo(() => saveStore(), []);
   const hasGame = useStore((s) => s.hasGame);
   const current = useStore((s) => s.game);
@@ -537,7 +540,7 @@ export function NewGamePanel({ onPreview, onStart, staged, slow }: { onPreview: 
           <select value={kind} aria-label="Kind" onChange={(e) => setKind(e.target.value)}>
             <option value="">Any kind</option>
             {MORPHOTYPE_IDS.map((id) => (
-              <option key={id} value={id}>{id}</option>
+              <option key={id} value={id} disabled={!isOpen(profile, 'kind', id)}>{lockedName(profile, 'kind', id)}</option>
             ))}
           </select>
           {/* (with no stage to show it on, another of the kind is nothing a player can tell apart) */}
@@ -568,7 +571,7 @@ export function NewGamePanel({ onPreview, onStart, staged, slow }: { onPreview: 
           >
             <option value="">None</option>
             {SCENARIOS.filter((x) => planet || !x.planetOnly).map((x) => (
-              <option key={x.id} value={x.id}>{x.title}</option>
+              <option key={x.id} value={x.id} disabled={!isOpen(profile, 'scenario', x.id)}>{lockedName(profile, 'scenario', x.id, x.title)}</option>
             ))}
           </select>
         </Row>

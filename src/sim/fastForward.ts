@@ -5,6 +5,7 @@
  */
 import { stepWorld, STEP, type World } from './world';
 import { applySea } from './levers';
+import { discoveryById } from './discoveries';
 
 /** Step `w` on by `seconds` of sim time. `onProgress(fraction)` is called every `every` steps;
  *  `stop()` returning true ends the run early (the world is left at a clean step boundary). */
@@ -48,6 +49,8 @@ export function adoptWorld(into: World, from: World): void {
   into.adopted = from.adopted;
   into.levers = from.levers;
   into.scenario = from.scenario;
+  if (from.found) into.found = from.found;
+  else delete into.found;
   applySea(into, false);
   into.buckets = new Map();
 }
@@ -70,6 +73,8 @@ export interface Chronicle {
   /** young never born: bodies too far gone to live */
   stillborn: number;
   population: [number, number];
+  /** the discoveries the world made meanwhile (their titles) */
+  found: string[];
 }
 
 /** What changed between two snapshots of a world's tallies and species list. */
@@ -93,6 +98,7 @@ export function chronicle(before: { time: number; tally: World['tally']; species
       .map((s) => `${s.name} → ${after.species.find((x) => x.id === s.evolvedInto)?.name ?? '?'}`),
     stillborn: (t1.stillborn ?? 0) - (t0.stillborn ?? 0),
     population: [before.pop, after.creatures.length],
+    found: (after.found?.list ?? []).filter((f) => f.t > before.time).map((f) => discoveryById(f.id)?.title ?? f.id),
   };
 }
 
