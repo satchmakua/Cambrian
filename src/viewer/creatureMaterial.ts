@@ -89,7 +89,9 @@ export interface BareLegs {
 }
 
 /** One layer of shell fur: the body redrawn `h` (0 root … 1 tip) of the way out along its normals
- *  over a pile `len` deep, keeping only fragments inside a strand (see the shader). */
+ *  over a pile `len` deep, keeping only fragments inside a strand (see the shader). With `pile`, the one
+ *  layer at the pile's top (h 1), each of its pixels marching down through the pile in `pile` steps to the
+ *  first strand on its line of sight: the whole pile in one pass (FUR_PILE in the shader). */
 export interface FurShell {
   h: number;
   len: number;
@@ -97,6 +99,8 @@ export interface FurShell {
   density: number;
   /** eyes to keep the pile out of — body-space centre + radius, flat (x, y, z, r, …; up to 6) */
   eyes?: readonly number[];
+  /** the whole pile in one pass, marched in this many steps (its heights the shells' own) */
+  pile?: number;
 }
 
 /** Whether the relief's slope is measured at every pixel (two more evaluations of the relief each) or
@@ -221,6 +225,10 @@ export function makeCreatureMaterial(
   mat.defines = { ...mat.defines, COVER: COVERING_INDEX[cov.type] };
   if (bare) mat.defines.BARE_LEGS = '';
   if (scutes) mat.defines.USE_SCUTES = '';
+  if (shell?.pile) {
+    mat.defines.FUR_PILE = '';
+    mat.defines.FUR_STEPS = Math.max(1, Math.round(shell.pile));
+  }
 
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uMain = { value: main };
@@ -285,7 +293,26 @@ export function makeCreatureMaterial(
       // …and the outer shells lean back along the body and down, so the slices stack into combed
       // hairs rather than standing straight up like the pile of a towel
       .replace('#include <skinning_vertex>', '#include <skinning_vertex>\n  if (uShellH >= 0.0) transformed += (normalize(objectNormal) + vec3(0.0, -0.45, -1.1) * uShellH) * uShellH * uShellLen;')
-      .replace('#include <common>', '#include <common>\nuniform float uShellH;\nuniform float uShellLen;')
+      .replace('#include <common>', '#include <common>\nuniform float uShellH;\nuniform float uShellLen;\n#ifdef FUR_PILE\nvarying vec3 vViewB;\nvarying vec3 vLeanB;\n#endif')
+      // the pile marched in one pass (FUR_PILE): the way to the camera and the hairs' lean, both turned back
+      // into the body's rest frame (where the strands are laid out) through the skin's own bending
+      .replace(
+        '#include <project_vertex>',
+        `#include <project_vertex>
+#ifdef FUR_PILE
+  {
+    mat3 pileR = mat3(modelMatrix);
+#ifdef USE_SKINNING
+    mat3 pileS = mat3(skinMatrix);
+    pileR = pileR * pileS;
+    vLeanB = transpose(pileS) * vec3(0.0, -0.45, -1.1);
+#else
+    vLeanB = vec3(0.0, -0.45, -1.1);
+#endif
+    vViewB = transpose(pileR) * (cameraPosition - (modelMatrix * vec4(transformed, 1.0)).xyz);
+  }
+#endif`,
+      )
       .replace(
         '#include <beginnormal_vertex>',
         // (objectNormal here is the REST normal, in the body's own frame — before skinning bends it)
@@ -323,6 +350,80 @@ export function makeCreatureMaterial(
             vec3 flow = vec3(0.0, -0.45 + 1.2 * fore * fore, -1.0);
             vec3 t = flow - gNb * dot(flow, gNb);
             gLay = t / max(length(t), 1e-3);
+          }
+          // FUR, first of all: keep only what lies inside a strand — tested before any of the coat below is
+          // worked out, so a pixel between strands costs a few hashes, not the whole coat. Strands are cells
+          // of a body-space grid (so they stay rooted to the skin through any pose), each with its own length,
+          // tapering to a point; the pile's heights slice the same cells, so the slices stack into straight
+          // hairs. Where a strand would be smaller than a pixel the pile fades out and the base coat carries
+          // the look (no shimmer at a distance).
+          float shellShade = 1.0, shellTone = 0.0, shellDown = 0.0;
+          if (uShellH >= 0.0) {
+            if (vFlesh > 0.05) discard;
+            // round an eye the pile shortens to a fine fringe and then stops: strands rooted in the
+            // face otherwise stand out over the sunken eyeball and comb straight across the iris
+            float eyeClear = 0.0;
+            for (int i = 0; i < 8; i++) {
+              vec4 e = uEyes[i];
+              if (e.w > 0.0) eyeClear = max(eyeClear, 1.0 - smoothstep(e.w * 1.05, e.w * 1.9, length(vBodyPos - e.xyz)));
+            }
+            // a flightless bird's head and the top of its neck wear short down, not its body's plumes:
+            // plumed to the bill, an ostrich's small head was a ball of fluff — a kiwi's
+            // (…in the coat's own tone: only their shaded roots left, short down was a peppering of dark
+            // specks down the neck)
+            float down = 0.0;
+            if (uShag > 0.5 && uHeadA.w > 0.0) {
+              vec3 hab = uHeadB - uHeadA.xyz;
+              float ht = clamp(dot(vBodyPos - uHeadA.xyz, hab) / max(dot(hab, hab), 1e-6), 0.0, 1.0);
+              down = 1.0 - smoothstep(uHeadA.w * 1.3, uHeadA.w * 3.2, length(vBodyPos - uHeadA.xyz - hab * ht));
+            }
+            float lenMul = (1.0 - 0.92 * eyeClear) * mix(1.0, SHAG_HEAD_DOWN, down);
+            float far = smoothstep(0.28, 1.15, gFw * uShellDen);
+            // …except along the outline, where the strands are seen side-on and stand out against the
+            // ground as fuzz however far off the animal is (faded there too, a coat at a distance was a
+            // smooth hide with a hard edge: bare rubber)
+            float graze = 1.0 - abs(dot(normalize(vNormal), normalize(vViewPosition)));
+            // (…but they keep the faded strands' tone, below: with their root shadow back, the fringe
+            // round a muzzle was a grainy dark stubble)
+            float tone = far;
+            far *= 1.0 - 0.85 * smoothstep(0.6, 0.92, graze) * (1.0 - eyeClear);
+            vec3 hitCid = vec3(0.0);
+#ifdef FUR_PILE
+            // THE PILE IN ONE PASS. This pixel is on the pile's top; step down the line of sight through the
+            // heights the shells stood at, and keep the first strand met — its height and its lock — then
+            // work the coat and the light out once. (Twelve shells drew the body twelve times, each pixel of
+            // each paying for the coat and the light wherever a strand was cut.) Each height's base point is
+            // where the sightline crosses that height's surface: the shells' own lean (back and down) kept,
+            // the skin taken as flat across the few strands a sightline passes.
+            vec3 nb = normalize(vBNrm);
+            vec3 vb = normalize(vViewB);
+            float vn = max(dot(vb, nb), 0.15);
+            vec3 top = (nb + vLeanB) * uShellLen;
+            float hitH = -1.0;
+            // (a sightline that grazes the coat — toward the outline — skims its top and never comes near
+            // the roots: it is let down only as far as it would reach on a body this curved. Taken all the way
+            // down, the outline was a hard rim of root-dark hair, not fuzz against the ground.)
+            float hMin = 1.0 - smoothstep(0.0, 0.5, dot(vb, nb));
+            for (int k = FUR_STEPS; k >= 1; k--) {
+              float h = float(k) / float(FUR_STEPS);
+              if (h < hMin) break;
+              vec3 dD = top - (nb + vLeanB * h) * h * uShellLen;
+              vec3 cid;
+              if (furStrand(vBodyPos + dD - vb * (dot(dD, nb) / vn), h, lenMul, far, cid)) {
+                hitH = h;
+                hitCid = cid;
+                break;
+              }
+            }
+            if (hitH < 0.0) discard;
+#else
+            float hitH = uShellH;
+            if (!furStrand(vBodyPos, uShellH, lenMul, far, hitCid)) discard;
+#endif
+            // depth in the pile: shadowed at the root, catching light at the tips; each lock its own shade
+            shellShade = mix(0.62, 1.12, hitH) * (0.93 + 0.14 * hash13(hitCid + 9.0));
+            shellTone = tone;
+            shellDown = down;
           }
 #if COVER == 7
           cutFacet();
@@ -435,58 +536,13 @@ export function makeCreatureMaterial(
           vec3 gum = mix(vec3(0.16, 0.035, 0.045), vec3(0.045, 0.008, 0.012), smoothstep(0.4, 1.0, vFlesh));
           skin = mix(skin, gum, fw);
           diffuseColor.rgb = skin;
-          // FUR SHELL: keep only what lies inside a strand. Strands are cells of a body-space grid
-          // (so they stay rooted to the skin through any pose), each with its own length, tapering
-          // to a point; every shell slices the same cells, so the slices stack into straight hairs.
-          // Where a strand would be smaller than a pixel the shells fade out and the base coat
-          // carries the look (no shimmer at a distance).
+          // FUR SHELL, last: no strand on bare skin or the face (the coat's own masks), and the strand's
+          // depth in the pile — but only while the pile is dense. Where strands are thinning out toward a
+          // pixel's size the survivors take the coat's own tone: left with their root shadow, the last sparse
+          // strands of a bear seen whole were a scatter of dark specks, pepper on a smooth hide.
           if (uShellH >= 0.0) {
-            // TUFTS: the strands of a ~3-strand patch draw together toward their tips, so the pile parts
-            // into locks instead of standing as an even stipple (salt-and-pepper sandpaper up close)
-            vec3 q0 = vBodyPos * uShellDen + uOff;
-            vec3 cid = floor(q0 / 3.2);
-            vec3 cc = (cid + 0.5 + (hash33(cid + 41.0) - 0.5) * 0.6) * 3.2;
-            vec3 q = q0 + (cc - q0) * 0.5 * uShellH * uShellH;
-            vec3 cell = floor(q);
-            vec3 jit = hash33(cell) - 0.5;
-            float sLen = (0.45 + 0.55 * hash13(cell + 17.0)) * (0.72 + 0.5 * hash13(cid + 3.0));
-            // round an eye the pile shortens to a fine fringe and then stops: strands rooted in the
-            // face otherwise stand out over the sunken eyeball and comb straight across the iris
-            float eyeClear = 0.0;
-            for (int i = 0; i < 8; i++) {
-              vec4 e = uEyes[i];
-              if (e.w > 0.0) eyeClear = max(eyeClear, 1.0 - smoothstep(e.w * 1.05, e.w * 1.9, length(vBodyPos - e.xyz)));
-            }
-            sLen *= 1.0 - 0.92 * eyeClear;
-            // a flightless bird's head and the top of its neck wear short down, not its body's plumes:
-            // plumed to the bill, an ostrich's small head was a ball of fluff — a kiwi's
-            // (…in the coat's own tone: only their shaded roots left, short down was a peppering of dark
-            // specks down the neck)
-            float down = 0.0;
-            if (uShag > 0.5 && uHeadA.w > 0.0) {
-              vec3 hab = uHeadB - uHeadA.xyz;
-              float ht = clamp(dot(vBodyPos - uHeadA.xyz, hab) / max(dot(hab, hab), 1e-6), 0.0, 1.0);
-              down = 1.0 - smoothstep(uHeadA.w * 1.3, uHeadA.w * 3.2, length(vBodyPos - uHeadA.xyz - hab * ht));
-              sLen *= mix(1.0, SHAG_HEAD_DOWN, down);
-            }
-            float u = uShellH / sLen;
-            float dc = length(fract(q) - 0.5 - jit * 0.5);
-            float far = smoothstep(0.28, 1.15, gFw * uShellDen);
-            // …except along the outline, where the strands are seen side-on and stand out against the
-            // ground as fuzz however far off the animal is (faded there too, a coat at a distance was a
-            // smooth hide with a hard edge: bare rubber)
-            float graze = 1.0 - abs(dot(normalize(vNormal), normalize(vViewPosition)));
-            // (…but they keep the faded strands' tone, below: with their root shadow back, the fringe
-            // round a muzzle was a grainy dark stubble)
-            float tone = far;
-            far *= 1.0 - 0.85 * smoothstep(0.6, 0.92, graze) * (1.0 - eyeClear);
-            if (u > 1.0 || dc > 0.62 * (1.0 - u) || far > hash13(cell + 5.0) || vFlesh > 0.05 || bare > 0.3 || faceW > 0.3) discard;
-            // depth in the pile: shadowed at the root, catching light at the tips; each lock its own shade
-            // — but only while the pile is dense. Where strands are thinning out toward a pixel's size
-            // the survivors take the coat's own tone: left with their root shadow, the last sparse
-            // strands of a bear seen whole were a scatter of dark specks, pepper on a smooth hide.
-            float shade = mix(0.62, 1.12, uShellH) * (0.93 + 0.14 * hash13(cid + 9.0));
-            diffuseColor.rgb *= mix(shade, 1.0, max(smoothstep(0.0, 0.55, tone), down));
+            if (bare > 0.3 || faceW > 0.3) discard;
+            diffuseColor.rgb *= mix(shellShade, 1.0, max(smoothstep(0.0, 0.55, shellTone), shellDown));
           }
           if (uDebug == 1) diffuseColor.rgb = vec3(pat);
           if (uDebug == 2) diffuseColor.rgb = vec3(gH);
@@ -669,6 +725,28 @@ vec3 hash33(vec3 p) {
            dot(p, vec3(113.5, 271.9, 124.6)));
   return fract(sin(p) * 43758.5453123);
 }
+#ifdef FUR_PILE
+varying vec3 vViewB;
+varying vec3 vLeanB;
+uniform float uShellLen;
+#endif
+// One strand of the fur at body point b, h (0 root … 1 tip) up the pile: whether that point is inside one,
+// and the lock it belongs to. TUFTS: the strands of a ~3-strand patch draw together toward their tips, so the
+// pile parts into locks instead of standing as an even stipple (salt-and-pepper sandpaper up close).
+// (lenMul: the strands shortened round an eye or to a bird's down; far: how far the pile has faded.)
+bool furStrand(vec3 b, float h, float lenMul, float far, out vec3 cid) {
+  vec3 q0 = b * uShellDen + uOff;
+  cid = floor(q0 / 3.2);
+  vec3 cc = (cid + 0.5 + (hash33(cid + 41.0) - 0.5) * 0.6) * 3.2;
+  vec3 q = q0 + (cc - q0) * 0.5 * h * h;
+  vec3 cell = floor(q);
+  vec3 jit = hash33(cell) - 0.5;
+  float sLen = (0.45 + 0.55 * hash13(cell + 17.0)) * (0.72 + 0.5 * hash13(cid + 3.0)) * lenMul;
+  float u = h / sLen;
+  float dc = length(fract(q) - 0.5 - jit * 0.5);
+  return !(u > 1.0 || dc > 0.62 * (1.0 - u) || far > hash13(cell + 5.0));
+}
+
 float vnoise(vec3 x) {
   vec3 i = floor(x); vec3 f = fract(x);
   f = f * f * (3.0 - 2.0 * f);
@@ -1095,5 +1173,6 @@ float surfaceHeight(vec3 p) {
 #endif
   return h;
 }
+
 `;
 
