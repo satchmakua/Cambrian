@@ -431,6 +431,12 @@ export function planetSurface(spec: PlanetSpec, cap: number = MAX_POP): PlanetSu
       const j = Math.floor(r / N), i = r - j * N;
       return at(cubeToSphere(face, -1 + (2 * i + 1) / N, -1 + (2 * j + 1) / N));
     },
+    mapAt(p) {
+      // (longitude eastward from +x, about +y: the dev view's ?at=lon,lat, and the range map's shader)
+      const u = unit(p);
+      const lon = Math.atan2(-u[2], u[0]) / (2 * Math.PI);
+      return [lon - Math.floor(lon), Math.asin(Math.max(-1, Math.min(1, u[1]))) / Math.PI + 0.5];
+    },
     fieldNear(field, p, r) {
       // (a square of cells round the place's own, run on over a seam onto the next face's)
       const { face, s, t } = sphereToCube(unit(p));

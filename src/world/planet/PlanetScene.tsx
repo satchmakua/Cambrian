@@ -23,6 +23,7 @@ import { CAST, PlanetCast } from './PlanetCast';
 import { PlanetSky } from './PlanetSky';
 import { Trees } from './Trees';
 import { GROUND_DRAWN } from './GroundChunks';
+import { Ranges } from './Ranges';
 
 export function PlanetScene() {
   const [world, setWorld] = useState(() => getWorld());
@@ -61,6 +62,7 @@ export function PlanetScene() {
       <PlanetSky world={world} S={S} />
       <Trees ground={S.ground} world={world} tilt={S.tilt} />
       <Bushes world={world} ground={S.ground} />
+      <Ranges world={world} R={S.ground.radius} relief={S.ground.relief} />
       <Cast world={world} R={S.ground.radius} />
       <Camera key={`${world.seed}:${S.ground.bake.checksum}:${world.cap}`} world={world} S={S} />
       <GlobePicker world={world} R={S.ground.radius} />
@@ -156,7 +158,8 @@ function PlanetDirector() {
   const lastSpecies = useRef(-1);
   useFrame((_, dtRaw) => {
     const ui = useWorldUi.getState();
-    if (!ui.documentary) return;
+    // (a moment shown: the camera stays on it — see Moments.tsx)
+    if (!ui.documentary || ui.moment) return;
     const dt = Math.min(dtRaw, 0.1);
     const w = getWorld();
     const cur = ui.selected !== null ? w.creatures.find((c) => c.id === ui.selected && c.alive) : undefined;

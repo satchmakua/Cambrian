@@ -61,6 +61,8 @@ export interface GameplaySettings {
   hints: boolean;
   /** the breeder's turntable turns on its own */
   spin: boolean;
+  /** a split, a new name, a discovery or the end of a line slows the World's time and turns its camera to it */
+  moments: boolean;
 }
 
 /** Why the game lowered the graphics itself: the browser draws without a graphics card, or the first
@@ -94,7 +96,7 @@ export const PRESETS: Record<QualityPreset, GraphicsOptions> = {
 export const DEFAULT_SETTINGS: Settings = {
   graphics: { preset: 'high', ...PRESETS.high, auto: true },
   audio: { sound: false, volume: 0.7, narration: false },
-  gameplay: { autosaveMinutes: 1, moods: true, hints: true, spin: true },
+  gameplay: { autosaveMinutes: 1, moods: true, hints: true, spin: true, moments: true },
   notice: { lowered: null, seen: false },
 };
 
@@ -179,6 +181,7 @@ export function sanitize(raw: unknown): Settings {
       moods: bool(p.moods, D.gameplay.moods),
       hints: bool(p.hints, D.gameplay.hints),
       spin: bool(p.spin, D.gameplay.spin),
+      moments: bool(p.moments, D.gameplay.moments),
     },
     notice: { lowered: n.lowered === 'software' || n.lowered === 'slow' ? n.lowered : null, seen: bool(n.seen, D.notice.seen) },
   };

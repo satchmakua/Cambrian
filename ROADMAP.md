@@ -1643,14 +1643,52 @@ deep, but hard to read and without a pull onward. In order:
   browser: two years passed gave "Ten generations" (+1 insight) in a banner and the chronicle; the ursid
   bought with it; the locked kinds and scenarios greyed with their price in the new-game panel; this week's
   challenge started from the codex on its planet, its result code shown when decided and compared.
-- [ ] **G2 — Evolution made visible as it happens.** What the panels say, the world shows.
-  - **Moments:** a split, a renaming, a discovery or the last of a line slows time a moment, turns the camera
-    to it and shows the ancestor's body turning into the descendant's (the film's frames, morphed).
-  - **On a planet:** each species' range drawn on the globe (its colour where it lives), and its spread
-    replayed over a century.
-  - **After pass time:** the chronicle ends on its moments, replayed in a few seconds, not a list alone.
-  **Test:** a moment is raised for every split and discovery of a seeded run; a range map matches the
-  members' places; a century's pass ends with a replay of its moments.
+- [x] **G2 — Evolution made visible as it happens (2026-11-28).** What the panels say, the world shows.
+  - **Moments** (`sim/moments.ts`, `world/Moments.tsx`): a split, a new name, a discovery or the end of a
+    line. They are read off the world's own record (its species and its discoveries) between a mark and now,
+    not off the journal, which keeps only its last 160 lines and loses a century's early splits. The World
+    screen marks the world four times a second and queues each moment as it comes (at most four; a
+    discovery is never dropped). Each slows time to 1× for its seven and a half seconds and turns the camera
+    to one of its species (the documentary holds its cut meanwhile). It shows a card with the ancestor's
+    body turning into the descendant's: the line's film, each frame dissolving into the next. A dissolve,
+    not a mesh morph: two bodies of a line can differ in their parts and their count, and the film's frames
+    are what it kept. A discovery's moment carries its insight, and takes the place of G1's banner.
+    - **"The end of a line"** is a species that died out with no descendant alive, and that arose here.
+      A founding stock that dies out in an open world wanders back in (`immigrate`): one seeded run told of
+      the same rodents' end five times before that rule.
+    - **A switch in the settings** (Game → Moments) turns them off.
+  - **On a planet** (`sim/ranges.ts`, `world/planet/Ranges.tsx`, `rangeMap.ts`): ◍ ranges draws each
+    species' range in its census colour.
+    - **How it is drawn:** a shell just over the clouds is coloured by longitude and latitude, the
+      surface's new `mapAt`, so it lies over land and sea alike. It fades as the camera comes down.
+    - **One species alone:** its card's "its range" shows only it, the camera rising to orbit over it.
+    - **The record:** each planet species keeps its spread (`Species.spread`: its map cells twice a year,
+      at most 40 samples, thinned as it fills). It is saved, and sent from the worker only when it grows.
+    - **The replay:** "▶ the last century" plays every species' spread, and "▶ its spread" one species',
+      in twelve seconds, a year clock beside it. A valley keeps no spread: its saves and its fingerprint
+      are unchanged.
+  - **After pass time:** the chronicle ends on "What happened", up to eight of the pass's moments replayed
+    two and a half seconds each: every discovery, the rest spread evenly, the last kept. A row of dots
+    shows them again.
+  **Test:** moments (`tests/sim/moments.test.ts`, 11):
+  - each kind through the real speciation pass, and no moment for a bred line or a stock that wanders back;
+  - an 18-day seeded run with births mutated four times as often, marked four times a day: one moment for
+    every speciation and discovery it made, each once, the same as reading the whole run at its end;
+  - a chronicle over a century of splits and new names holds every one in order, and replays eight ending
+    on the last.
+
+  Ranges (`tests/sim/ranges.test.ts`, 9):
+  - a range map matches the members' places on a planet and a valley;
+  - its picture is coloured only within a cell of them;
+  - a spread is taken, thinned, saved, and sent to the page only when changed, the page's copy saving
+    byte for byte as the worker's.
+
+  The valley fingerprint is unchanged on all 12 hashes. Seen in the browser:
+  - a forced tenth generation slowed 48× to 1×, followed a rodent, showed the card with its insight, and
+    gave the speed back;
+  - ten years passed in a small valley gave 22 moments, the chronicle replaying 8 with their bodies;
+  - on a planet, the ranges drawn every species at once and one alone, and the century's and one
+    species' spread replayed.
 - [ ] **G3 — Creatures that feel alive.** Purposeful motion only: idle sway read as wobble and was
   taken out (M25, 2026-07-18), and stays out.
   - **Feet that plant:** a foot holds the ground while the body passes over it, then steps (ground-contact

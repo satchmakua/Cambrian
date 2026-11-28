@@ -180,6 +180,16 @@ export interface Species {
   /** on a planet, where it lived when its seed bank was last refreshed (the member nearest the middle of
    *  them all): a stock lost from the world wanders back in there. A valley's species have none. */
   range?: Place;
+  /** on a planet, its range over the years: the map cells its members stood in, taken twice a year
+   *  (ranges.ts: thinned as it fills, its first kept) — its spread, to be replayed. A valley's have none. */
+  spread?: SpreadSample[];
+}
+
+/** Where a species lived at one moment: the cells of the world's map (ranges.ts's SPREAD_W × SPREAD_H) its
+ *  members stood in, in order. */
+export interface SpreadSample {
+  t: number;
+  cells: number[];
 }
 
 /** One frame of a species' film: when, how many generations in, and the body (its members' medoid). */

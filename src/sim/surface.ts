@@ -179,6 +179,10 @@ export interface Surface {
   cellOf(p: Place): number;
   /** The middle of a field cell. */
   cellCenter(k: number): Place;
+  /** Where a place falls on a map of the whole world, each 0 … 1: a valley's across and along it, a planet's
+   *  longitude (from 0° east) and latitude (from the south pole). Where each species lives is drawn on it
+   *  (ranges.ts). */
+  mapAt(p: Place): [number, number];
   /** A field summed over its cells within `r` of `p` along both axes (in the field's own order). */
   fieldNear(field: Float32Array, p: Place, r: number): number;
 

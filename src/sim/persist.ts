@@ -154,7 +154,7 @@ export function loadWorld(json: string): World {
   w.historyTimer = s.historyTimer;
   w.fieldTimer = s.fieldTimer;
   w.plants = s.plants.map((p) => ({ ...p }));
-  w.species = s.species.map(({ founder, bank, evolvedInto, splitWatch, bred, film, range, ...rest }) => ({
+  w.species = s.species.map(({ founder, bank, evolvedInto, splitWatch, bred, film, range, spread, ...rest }) => ({
     ...rest,
     // (a world saved before species kept their records starts them empty)
     causes: rest.causes ? { ...rest.causes } : { starvation: 0, predation: 0, oldAge: 0 },
@@ -172,6 +172,8 @@ export function loadWorld(json: string): World {
     film: (film ?? []).map((f) => ({ t: f.t, gen: f.gen, genome: genome(f.genome) })),
     // (a planet's species: where each last lived — last, where a live one's is)
     ...(range ? { range: { ...range } } : {}),
+    // (…and its spread over the years, kept after its range)
+    ...(spread ? { spread: spread.map((x) => ({ t: x.t, cells: [...x.cells] })) } : {}),
   }));
   w.creatures = s.creatures.map(({ genome: gi, ...rest }) => {
     const g = genome(gi);

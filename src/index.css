@@ -3810,3 +3810,244 @@ body,
     gap: 2px;
   }
 }
+
+/* --- moments (Moments.tsx): a split, a new name, a discovery, the end of a line ----------------------- */
+.world .moment {
+  position: absolute;
+  z-index: 3;
+  bottom: 78px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: min(560px, calc(100vw - 32px));
+  padding: 10px 12px 10px 10px;
+  border-radius: 12px;
+  background: rgba(16, 19, 27, 0.95);
+  border: 1px solid rgba(var(--moment-rgb), 0.7);
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.45);
+  font-size: 13px;
+  line-height: 1.4;
+  animation: moment-in 0.5s ease-out;
+  --moment-rgb: 143, 224, 192;
+}
+
+@keyframes moment-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 10px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+.world .moment-split,
+.world .moment-renamed {
+  --moment-rgb: 243, 210, 123;
+}
+
+.world .moment-lost {
+  --moment-rgb: 232, 154, 138;
+}
+
+.world .moment-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.world .moment-text > b {
+  color: rgb(var(--moment-rgb));
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.world .moment-when {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.world .moment-text h4 {
+  margin: 2px 0 0;
+  font-size: 15px;
+}
+
+.world .moment-text p {
+  margin: 2px 0;
+}
+
+.world .moment-text small {
+  color: rgb(var(--moment-rgb));
+}
+
+.world .moment-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.world .moment-actions button {
+  padding: 2px 8px;
+  font-size: 11px;
+}
+
+/* a body turning into another: each frame of the film dissolving into the next */
+.morph {
+  flex: 0 0 128px;
+  margin: 0;
+}
+
+.morph-frames {
+  position: relative;
+  width: 128px;
+  height: 96px;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #0c0e13;
+}
+
+.morph-frames img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity 0.7s ease-in-out, filter 1.2s ease-in;
+}
+
+.morph-frames img.on {
+  opacity: 1;
+}
+
+.morph.lost .morph-frames img.on {
+  filter: grayscale(1) brightness(0.55);
+}
+
+.morph figcaption {
+  margin-top: 3px;
+  font-size: 10px;
+  color: var(--muted);
+  text-align: center;
+  white-space: nowrap;
+}
+
+/* (a discovery's banner and a moment at once: the banner stands over the moment) */
+.world .found-news.lifted {
+  bottom: 214px;
+}
+
+/* the end of a pass's chronicle: its moments, replayed */
+.chronicle .chron-moments {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.chronicle .chron-moments > h4 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 6px;
+  font-size: 13px;
+}
+
+.chronicle .chron-moments > h4 small {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.chronicle .chron-moments > h4 button {
+  margin-left: auto;
+  padding: 1px 8px;
+  font-size: 11px;
+}
+
+.world .moment.in-chronicle {
+  position: static;
+  transform: none;
+  width: auto;
+  box-shadow: none;
+  background: rgba(255, 255, 255, 0.03);
+  animation: found-in 0.4s ease-out;
+}
+
+.chronicle .chron-dots {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.chronicle .chron-dots .dot {
+  width: 10px;
+  height: 10px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  background: transparent;
+}
+
+.chronicle .chron-dots .dot.on {
+  background: #f3d27b;
+}
+
+.chronicle .chron-dots .dot-discovery.on {
+  background: #8fe0c0;
+}
+
+.chronicle .chron-dots .dot-lost.on {
+  background: #e89a8a;
+}
+
+/* on a planet: where each species lives, and its spread replayed (at the foot, on the right: under the
+   creature panel, which leaves the view's last 100 px free, and clear of the journal on the left) */
+.world .ranges-pill {
+  position: absolute;
+  z-index: 3;
+  right: 14px;
+  bottom: 44px;
+  justify-content: flex-end;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  max-width: min(520px, calc(100vw - 32px));
+  padding: 6px 8px 6px 12px;
+  border-radius: 8px;
+  background: rgba(20, 24, 33, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  font-size: 12px;
+}
+
+.world .ranges-pill small {
+  color: var(--muted);
+}
+
+.world .ranges-pill button {
+  padding: 2px 8px;
+  font-size: 11px;
+}
+
+.world .ranges-pill .replay-clock {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 150px;
+  font-variant-numeric: tabular-nums;
+}
+
+.world .ranges-pill .ff-bar {
+  width: 90px;
+}
+
+.world.bare .moment,
+.world.bare .ranges-pill,
+.world.photo .moment,
+.world.photo .ranges-pill {
+  display: none !important;
+}

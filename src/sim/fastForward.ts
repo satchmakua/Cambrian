@@ -6,6 +6,7 @@
 import { stepWorld, STEP, type World } from './world';
 import { applySea } from './levers';
 import { discoveryById } from './discoveries';
+import { momentsSince, type Moment } from './moments';
 
 /** Step `w` on by `seconds` of sim time. `onProgress(fraction)` is called every `every` steps;
  *  `stop()` returning true ends the run early (the world is left at a clean step boundary). */
@@ -75,6 +76,8 @@ export interface Chronicle {
   population: [number, number];
   /** the discoveries the world made meanwhile (their titles) */
   found: string[];
+  /** the turns its story took meanwhile, in order (moments.ts): what the chronicle ends on */
+  moments: Moment[];
 }
 
 /** What changed between two snapshots of a world's tallies and species list. */
@@ -99,6 +102,7 @@ export function chronicle(before: { time: number; tally: World['tally']; species
     stillborn: (t1.stillborn ?? 0) - (t0.stillborn ?? 0),
     population: [before.pop, after.creatures.length],
     found: (after.found?.list ?? []).filter((f) => f.t > before.time).map((f) => discoveryById(f.id)?.title ?? f.id),
+    moments: momentsSince(before, after),
   };
 }
 
