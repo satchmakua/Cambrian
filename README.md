@@ -1,29 +1,38 @@
 # Cambrian
 
-> Start with a randomly generated alien. Subject it to "evolution time." Watch its body
-> mutate across generations into wildly different forms — steer a blob toward a rodent, a
+> Start with a randomly generated alien. Put it through "evolution time." Watch its body
+> mutate across generations into wildly different forms: steer a blob toward a rodent, a
 > rodent toward a shark, a shark toward a tiger. Purely for fun and curiosity.
 
-A 3D artificial-evolution toy: creatures are *grown* from a generative genome, mutated, and
-selected — by you (Biomorphs-style breeder) or by directed pressures — so you can walk a
-lineage from a scurrying blob to a finned giant to a striped quadruped.
+![Twelve generations in the breeder: pick one of nine offspring and it becomes the next parent](docs/img/breed.gif)
 
-**Status:** 🟢 Parts 1–2 complete (the breeder, the creature grammar, fidelity) — and **Part 3 is
-live: the creatures have a world**, and evolve in it: a valley, or **a planet of your own design**. It
-opens on a **main menu** — Continue, New game (name, first creature, a valley or a planet, its seed, its
-cast, its size, or a scenario), Load game, Codex, Settings, Controls, Quit — and `Esc` opens the in-game
-menu (save, load, settings, exit) over any of its three screens. The **Codex** keeps what your worlds
-discover by their own evolution across every game (a line that takes to the air, fish that come ashore, a
-new body plan, a line a century old…): each discovery earns insight, which unlocks kinds of animal,
-planets and scenarios, and a weekly challenge gives everyone the same world, with a result code to compare:
+A 3D artificial-evolution toy. Creatures are *grown* from a generative genome, mutated and
+selected, either by you (a Biomorphs-style breeder) or by directed pressures, so you can
+walk a lineage from a scurrying blob to a finned giant to a striped quadruped. Then you
+can release them into a world and watch what becomes of them.
 
-- **Breed** — the Biomorphs loop: nine divergent mutant offspring, click one to make it the parent;
+![The World screen: a valley in the rain, with a census of the species living in it](docs/img/world.jpg)
+
+![The Studio screen: one creature from four views, with its measurements and body plan](docs/img/studio.png)
+
+**Status:** 🟢 Parts 1 and 2 are complete (the breeder, the creature grammar, fidelity), and
+**Part 3 is live: the creatures have a world** and evolve in it. That world is a valley, or
+**a planet of your own design**. The game opens on a **main menu**: Continue, New game (name,
+first creature, a valley or a planet, its seed, its cast, its size, or a scenario), Load
+game, Codex, Settings, Controls, Quit. `Esc` opens the in-game menu (save, load, settings,
+exit) over any of its three screens. The **Codex** keeps what your worlds discover by their
+own evolution across every game (a line that takes to the air, fish that come ashore, a new
+body plan, a line a century old…). Each discovery earns insight, which unlocks kinds of
+animal, planets and scenarios, and a weekly challenge gives everyone the same world, with a
+result code to compare. The screens:
+
+- **Breed.** The Biomorphs loop: nine divergent mutant offspring, click one to make it the parent;
   directed pressures, the Menagerie (MAP-Elites), lineage tree, `CAM2:` sharing, glTF export,
   physics-evolved walkers.
-- **Studio** — a naturalist's bench: the creature from lateral / anterior / dorsal plates (true
+- **Studio.** A naturalist's bench: the creature from lateral / anterior / dorsal plates (true
   orthographic proportions, scale bars) and a face close-up, an x-ray skeleton, an inspector, a
   motion preview (walk / run / eat / sleep), and a **Bestiary** of every morphotype side by side.
-- **World** — release creatures into a living ecosystem: a lake, meadows that yellow where herds
+- **World.** Release creatures into a living ecosystem: a lake, meadows that yellow where herds
   graze, fruit-bearing woods, day and night, seasons, weather and dry years. Every creature's diet,
   speed, senses, weapons, armour, and how well it swims, walks and flies, are read off its anatomy;
   it eats, sleeps, flees, hunts, mates and dies. Mates mix their genes; a species is a population,
@@ -40,7 +49,7 @@ planets and scenarios, and a weekly challenge gives everyone the same world, wit
   bloom, a glut, rain or drought), and three scenarios with goals. The valley is stepped in a worker;
   far animals are drawn as markers, so a valley can hold 165, 330 or 600. `F` frames the valley,
   `Shift+1…4` saves a view (`1…4` returns), `P` is a photo mode.
-- **A planet** — the same life on a world made to your design: one of seven planet types (earthlike,
+- **A planet.** The same life on a world made to your design: one of seven planet types (earthlike,
   an archipelago, one great continent, a desert world, an ice world, a hothouse, highlands) moved on
   from by nine sliders (size, land, continents, relief, ruggedness, temperature, wetness, seasons,
   shallow seas), with a map of it as you go. Its ground is baked from its seed: plates that raise ranges,
@@ -54,13 +63,13 @@ planets and scenarios, and a weekly challenge gives everyone the same world, wit
   its own (across the water, life on the ice).
 
 Creatures are smooth organic bodies (an implicit round-cone field, welded and skinned) with
-anti-aliased procedural coverings — fur, scales, feathers, chitin, slime, plates, crystal. Full variety spec in
+anti-aliased procedural coverings: fur, scales, feathers, chitin, slime, plates, crystal. Full variety spec in
 [MORPHOLOGY.md](MORPHOLOGY.md); milestones in [ROADMAP.md](ROADMAP.md).
 
 **Saves and settings.** The game in progress is kept in the browser as you play (Continue returns to
 it; the valley itself is kept in IndexedDB, as a fifty-year valley runs to a few megabytes; a planet is
 kept as its design and seed, and made again from them, checksummed, when it is loaded). Named
-saves — the lineage and the valley together — live in IndexedDB too, and can be exported to a `.json`
+saves (the lineage and the valley together) live in IndexedDB too, and can be exported to a `.json`
 file and imported back. A saved valley reloads and carries on exactly as it would have. Settings cover graphics (a Low / Medium / High level,
 or resolution, shadows, grass, weather and creature detail one by one), sound and volume, and the
 game (autosave, mood icons, hints, the turntable).
@@ -75,7 +84,7 @@ A **pure, headless evolution engine** (`src/engine/`) drives a thin R3F viewer. 
 
 ```bash
 npm install      # once
-npm run dev      # dev server → http://localhost:5180
+npm run dev      # dev server at http://localhost:5180
 npm test         # engine unit + determinism + fuzz tests
 npm run typecheck
 npm run build    # tsc + vite production build
@@ -92,8 +101,8 @@ that hold together, the lines' depth in generations): `npx vite-node scripts/val
 11,12 --years 50` (`--scenario shore` sets a crowded lake beside a rich marsh; `--save-check` saves the
 last year's valley, loads it, and checks that both run on alike).
 
-Headless captures (dev server running): `node scripts/shoot.mjs out/ "seed=3&morph=felid&bare=1&spin=0"`
-— see `src/main.tsx` and the Studio/World sources for the dev URL params (`?studio=1`, `?bestiary=1`,
+Headless captures (dev server running): `node scripts/shoot.mjs out/ "seed=3&morph=felid&bare=1&spin=0"`.
+See `src/main.tsx` and the Studio/World sources for the dev URL params (`?studio=1`, `?bestiary=1`,
 `?world=1&warm=120&follow=felid`, …; `?world=1&crowd=600` fills a valley of 600, to see what it costs
 to draw, `&worker=0` steps it on the page instead of in its worker, `&coarse=0` builds each body's wanted
 skin alone). A dev page opened with parameters skips the menu; `?menu=1`
@@ -105,7 +114,7 @@ If the page is slow to answer, open it with `?safe=1` (there is a link at the fo
 safe mode draws the lowest graphics and no 3D backdrop for that visit, and keeps nothing it changes.
 The menu also goes without its backdrop on its own where the browser draws without a graphics card,
 or where the backdrop's first frames are measured slow
-(`?menu=1&forcestage=1`, dev only, mounts it there anyway — to watch the stage measure itself and be taken down).
+(`?menu=1&forcestage=1`, dev only, mounts it there anyway, to watch the stage measure itself and be taken down).
 
 Each game screen opens behind a loading screen, and is let in once its shaders are built, its creatures
 drawn and its frames measured; where those frames are slow it lowers the graphics first (if the game may
@@ -131,11 +140,11 @@ tests/        # engine / sim / viewer: determinism, fuzz, anatomy, rig, ecosyste
 
 ## Docs
 
-- [DESIGN.md](DESIGN.md) — vision, the genome/growth core, architecture, milestones.
-- [MORPHOLOGY.md](MORPHOLOGY.md) — the creature-variety system (genome v2: morphotypes →
-  traits → parts → covering); drives Phase 3.
-- [ROADMAP.md](ROADMAP.md) — milestone checklist with Test steps.
-- [docs/adr/](docs/adr/) — architecture decision records.
+- [DESIGN.md](DESIGN.md): vision, the genome/growth core, architecture, milestones.
+- [MORPHOLOGY.md](MORPHOLOGY.md): the creature-variety system (genome v2: morphotypes,
+  traits, parts, covering); drives Phase 3.
+- [ROADMAP.md](ROADMAP.md): milestone checklist with Test steps.
+- [docs/adr/](docs/adr/): architecture decision records.
 
 ## License
 
