@@ -21,8 +21,9 @@ type Ref = number;
 export type CreatureData = Omit<Creature, 'genome' | 'traits'> & { genome: Ref };
 export type CorpseData = Omit<Corpse, 'genome'> & { genome: Ref };
 export type EggData = Omit<Egg, 'genome'> & { genome: Ref };
-/** (`trend` is null when the replica's is still current: a species' trend is long, and grows four times a day) */
-export type SpeciesData = Omit<Species, 'founder' | 'bank' | 'trend' | 'film'> & { founder: Ref; bank: Ref[]; trend: Species['trend'] | null; film: { t: number; gen: number; genome: Ref }[] };
+/** (`trend` is null when the replica's is still current: a species' trend is long, and grows four times a day;
+ *  so is a planet species' `spread`, which grows twice a year) */
+export type SpeciesData = Omit<Species, 'founder' | 'bank' | 'trend' | 'film' | 'spread'> & { founder: Ref; bank: Ref[]; trend: Species['trend'] | null; film: { t: number; gen: number; genome: Ref }[]; spread?: Species['spread'] | null };
 
 export interface Frame {
   time: number;
@@ -59,6 +60,7 @@ export interface Frame {
 export interface Sent {
   table: Map<Genome, Ref>;
   trends: Map<number, string>;
+  spreads: Map<number, string>;
   events: string;
   /** the time of the last history sample sent (-1: none) */
   history: number;
@@ -89,10 +91,11 @@ export function genomeTable(w: World): Genome[] {
 /** What has been sent of a world the other side already holds whole (both loaded from one save, or the
  *  one saved and the other loaded from it): its genomes, by `genomeTable`'s order — and nothing else. */
 export function sentOf(w: World): Sent {
-  return { table: new Map(genomeTable(w).map((g, i) => [g, i])), trends: new Map(), events: '', history: -1 };
+  return { table: new Map(genomeTable(w).map((g, i) => [g, i])), trends: new Map(), spreads: new Map(), events: '', history: -1 };
 }
 
 const trendKey = (s: Species) => `${s.trend.length}:${s.trendStride}:${s.trend.length ? s.trend[s.trend.length - 1].t : -1}`;
+const spreadKey = (s: Species) => (s.spread ? `${s.spread.length}:${s.spread[0]?.t ?? -1}:${s.spread[s.spread.length - 1]?.t ?? -1}` : '');
 const eventsKey = (e: WorldEvent[]) => (e.length ? `${e.length}:${e[e.length - 1].t}:${e[e.length - 1].text}` : '0');
 
 /** The frame that brings a replica holding everything in `sent` up to `w` (and `sent` up to date with it). */
@@ -114,7 +117,13 @@ export function frameOf(w: World, sent: Sent): Frame {
     const key = trendKey(s);
     const fresh = sent.trends.get(s.id) !== key;
     if (fresh) sent.trends.set(s.id, key);
-    return { ...s, founder: ref(s.founder), bank: s.bank.map(ref), film: s.film.map((f) => ({ t: f.t, gen: f.gen, genome: ref(f.genome) })), trend: fresh ? s.trend : null } as unknown as SpeciesData;
+    const d = { ...s, founder: ref(s.founder), bank: s.bank.map(ref), film: s.film.map((f) => ({ t: f.t, gen: f.gen, genome: ref(f.genome) })), trend: fresh ? s.trend : null } as unknown as SpeciesData;
+    if (s.spread) {
+      const sk = spreadKey(s);
+      if (sent.spreads.get(s.id) === sk) d.spread = null;
+      else sent.spreads.set(s.id, sk);
+    }
+    return d;
   });
   const creatures = w.creatures.map(({ genome, traits: _traits, ...rest }) => ({ ...rest, genome: ref(genome) }));
   const corpses = w.corpses.map(({ genome, ...rest }) => ({ ...rest, genome: ref(genome) }));
@@ -181,8 +190,10 @@ export function applyFrame(r: World, f: Frame, table: Genome[]): void {
     const trend = d.trend ?? s?.trend ?? [];
     const founder = genome(d.founder), bank = d.bank.map(genome);
     const film = d.film.map((f) => ({ t: f.t, gen: f.gen, genome: genome(f.genome) }));
-    if (s) return Object.assign(s, d, { trend, founder, bank, film });
-    return { ...d, trend, founder, bank, film } as Species;
+    // (a spread unchanged since the last frame is not sent again: the replica's own stands)
+    const spread = d.spread === undefined ? {} : { spread: d.spread ?? s?.spread ?? [] };
+    if (s) return Object.assign(s, d, { trend, founder, bank, film }, spread);
+    return { ...d, trend, founder, bank, film, ...spread } as Species;
   });
   const creatures = new Map(r.creatures.map((c) => [c.id, c]));
   r.creatures = f.creatures.map((d) => {

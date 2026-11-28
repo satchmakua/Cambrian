@@ -237,7 +237,7 @@ export function installWorld(setup: GameSetup, json: string | null): void {
   bumpVersion();
   // (the epoch remounts the World screen if it is the one showing: a valley not yet visited is
   // populated when the screen mounts, and a loaded one must not inherit the last one's camera or cast)
-  useWorldUi.setState((u) => ({ epoch: u.epoch + 1, selected: null, follow: false, chronicle: null, running: true, snapshot: worldStarted() ? snapshotOf(next, null) : null }));
+  useWorldUi.setState((u) => ({ epoch: u.epoch + 1, selected: null, follow: false, chronicle: null, running: true, moment: null, rangeOf: null, replay: null, snapshot: worldStarted() ? snapshotOf(next, null) : null }));
 }
 
 /**
@@ -431,6 +431,20 @@ interface WorldUi {
   /** the overlays shown (false: every panel and the bar hidden, the world alone — H, or the bar's ▢) */
   hud: boolean;
   setHud: (v: boolean) => void;
+  /** the moment being shown (its key: see sim/moments.ts), while the camera is turned to it — the
+   *  documentary's director holds its cut meanwhile; null: none */
+  moment: string | null;
+  setMoment: (key: string | null) => void;
+  /** on a planet: where each species lives, drawn on the globe */
+  ranges: boolean;
+  setRanges: (v: boolean) => void;
+  /** …only this species' (null: every species') */
+  rangeOf: number | null;
+  setRangeOf: (id: number | null) => void;
+  /** …its spread replayed, from one moment to another (sim time: of one species, or of every species), or
+   *  null: the ranges as they are now */
+  replay: { from: number; to: number; species: number | null } | null;
+  setReplay: (r: { from: number; to: number; species: number | null } | null) => void;
 }
 
 /** What a click on the ground places: a release (what, how many at each click, and its breeder
@@ -632,7 +646,7 @@ export const useWorldUi = create<WorldUi>((set, get) => ({
     keepSetup();
     bumpVersion();
     // (the epoch remounts the World screen: a planet opened over a valley is drawn by another scene)
-    set((u) => ({ epoch: u.epoch + 1, selected: null, follow: false, chronicle: null, snapshot: snapshotOf(WORLD!, null) }));
+    set((u) => ({ epoch: u.epoch + 1, selected: null, follow: false, chronicle: null, moment: null, rangeOf: null, replay: null, snapshot: snapshotOf(WORLD!, null) }));
   },
   ff: null,
   chronicle: null,
@@ -741,6 +755,14 @@ export const useWorldUi = create<WorldUi>((set, get) => ({
   setPhoto: (photo) => set({ photo }),
   hud: true,
   setHud: (hud) => set({ hud }),
+  moment: null,
+  setMoment: (moment) => set({ moment }),
+  ranges: false,
+  setRanges: (ranges) => set(ranges ? { ranges } : { ranges, rangeOf: null, replay: null }),
+  rangeOf: null,
+  setRangeOf: (rangeOf) => set({ rangeOf }),
+  replay: null,
+  setReplay: (replay) => set(replay ? { replay, ranges: true } : { replay }),
   godAct: (act) => {
     if (!act(getWorld())) return;
     changed();

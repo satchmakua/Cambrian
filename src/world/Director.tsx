@@ -61,7 +61,8 @@ export function Director() {
     hold.current -= dt;
     const boring = cur ? interest(w, cur) < 3 : true;
     const moment = cur?.action === 'hunt' ? 24 : 14;
-    if (!cur || hold.current <= 0 || (boring && hold.current < moment - 6)) {
+    // (a moment shown: the camera stays on it — see Moments.tsx)
+    if (!ui.moment && (!cur || hold.current <= 0 || (boring && hold.current < moment - 6))) {
       // cut: score everyone, favour variety
       let best: Creature | null = null;
       let bs = -Infinity;

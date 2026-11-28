@@ -173,6 +173,7 @@ export function valleySurface(terrain: Terrain): Surface {
       const i = k % gridN, j = Math.floor(k / gridN);
       return { x: -size / 2 + (i + 0.5) * GRID_CELL, z: -size / 2 + (j + 0.5) * GRID_CELL };
     },
+    mapAt: (p) => [Math.min(1, Math.max(0, p.x / size + 0.5)), Math.min(1, Math.max(0, p.z / size + 0.5))],
     fieldNear(field, p, r) {
       const N = gridN, cell = GRID_CELL, half = size / 2;
       const i0 = Math.max(0, Math.floor((p.x - r + half) / cell)), i1 = Math.min(N - 1, Math.floor((p.x + r + half) / cell));

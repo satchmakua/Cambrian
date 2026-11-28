@@ -34,6 +34,10 @@ import { useStore } from '../ui/store';
 import { useProfile } from '../ui/profile';
 import { resultCode } from '../ui/challenge';
 import { discoveryById } from '../sim/discoveries';
+import { spreadFrom } from '../sim/ranges';
+import { ChronicleMoments, MomentCard, useLiveMoments } from './Moments';
+import { REPLAY } from './planet/Ranges';
+import { askView } from './planet/GlobeCamera';
 
 const SPEEDS = [1, 4, 16, 48];
 
@@ -245,6 +249,35 @@ export function WorldView({ founder, lineageRoot = null, onExit, onAdopt, onMenu
   useEffect(() => setCard(null), [epoch]);
   // a valley or a planet (each world put in place remounts this screen, with its epoch)
   const planet = useMemo(() => isPlanet(getWorld()), [epoch]);
+  // on a planet: where each species lives, drawn on the globe (planet/Ranges.tsx), and its spread replayed
+  const ranges = useWorldUi((s) => s.ranges);
+  const rangeOf = useWorldUi((s) => s.rangeOf);
+  const replay = useWorldUi((s) => s.replay);
+  /** Replay a species' spread (or, `id` null, every species' over the last century) on the globe. */
+  const replaySpread = (id: number | null) => {
+    const w = getWorld();
+    const sp = id !== null ? speciesById(w, id) : undefined;
+    const first = id !== null ? sp?.spread?.[0]?.t ?? null : spreadFrom(w);
+    const to = sp?.extinctAt ?? w.time;
+    const from = first === null ? to : Math.max(first, to - 100 * YEAR_DAYS * DAY_LENGTH);
+    if (to - from < DAY_LENGTH * 2) {
+      setNotice(`No spread to replay yet: ${id !== null ? 'its' : 'each species’'} range is kept twice a year`);
+      return;
+    }
+    const ui = useWorldUi.getState();
+    ui.setRangeOf(id);
+    ui.setReplay({ from, to, species: id });
+    seeFromAbove(id);
+  };
+  /** The camera let go and up to orbit (over where a species lives, if one is given): ranges are seen from
+   *  above. */
+  const seeFromAbove = (id: number | null) => {
+    const ui = useWorldUi.getState();
+    if (ui.follow) ui.setFollow(false);
+    const at = id !== null ? speciesById(getWorld(), id)?.range : undefined;
+    const r = at ? Math.hypot(at.x, at.y ?? 0, at.z) : 0;
+    askView('orbit', at && r > 0 ? [at.x / r, (at.y ?? 0) / r, at.z / r] : null);
+  };
   const followOne = (id: number) => {
     const c = getWorld().creatures.find((x) => x.species === id && x.alive);
     if (c) {
@@ -320,9 +353,13 @@ export function WorldView({ founder, lineageRoot = null, onExit, onAdopt, onMenu
     const t = setTimeout(() => setLineNews((l) => l.slice(1)), 12000);
     return () => clearTimeout(t);
   }, [lineNews]);
+  // moments (Moments.tsx): a split, a new name, a discovery or the end of a line, each stopped for as it comes
+  const { moment, next: nextMoment, holds: holdsMoment } = useLiveMoments(snap?.time, epoch);
+  // (what a discovery shown as a moment earned the codex, by the moment's key)
+  const momentGains = useRef(new Map<string, string>());
   // discoveries: each the world makes is counted into the player's codex (once: see ui/profile.ts) and said
-  // for a while — those made in the last day or two one by one, any older (a pass of time, a save opened
-  // that this browser never saw) in one line together
+  // for a while — those made in the last day or two one by one (as moments, where they are shown), any older
+  // (a pass of time, a save opened that this browser never saw) in one line together
   const [foundNews, setFoundNews] = useState<{ key: string; title: string; text: string; gained: number; first: boolean; id?: number }[]>([]);
   const foundSeen = useRef(-1);
   useEffect(() => {
@@ -333,7 +370,14 @@ export function WorldView({ founder, lineageRoot = null, onExit, onAdopt, onMenu
     const setup = worldSetup();
     const made = useProfile.getState().earnFrom(found, { seed: w.seed, doubled: !!setup.scenario || !!setup.challenge, god: w.god.on });
     if (made.length === 0) return;
-    const recent = made.filter((m) => m.found.t >= w.time - 2 * DAY_LENGTH);
+    const gainWords = (m: (typeof made)[number]) => `${m.gained > 0 ? `+${m.gained} insight` : ''}${m.first ? `${m.gained > 0 ? ' · ' : ''}new to your codex` : ''}`;
+    const asMoment = (m: (typeof made)[number]) => {
+      const key = `discovery:${m.found.id}:${m.found.t}`;
+      if (!holdsMoment(key)) return false;
+      momentGains.current.set(key, gainWords(m));
+      return true;
+    };
+    const recent = made.filter((m) => m.found.t >= w.time - 2 * DAY_LENGTH && !asMoment(m));
     const older = made.filter((m) => m.found.t < w.time - 2 * DAY_LENGTH);
     const news = recent.map((m) => ({ key: `${m.found.id}:${m.found.t}`, title: discoveryById(m.found.id)?.title ?? m.found.id, text: m.found.text, gained: m.gained, first: m.first, id: m.found.species }));
     if (older.length) news.unshift({ key: `older:${w.time}`, title: older.length === 1 ? discoveryById(older[0].found.id)?.title ?? 'A discovery' : `${older.length} discoveries`, text: older.length === 1 ? older[0].found.text : someOf(older.map((m) => discoveryById(m.found.id)?.title ?? m.found.id)), gained: older.reduce((n, m) => n + m.gained, 0), first: older.some((m) => m.first), id: undefined });
@@ -546,6 +590,11 @@ export function WorldView({ founder, lineageRoot = null, onExit, onAdopt, onMenu
             <button className={narration ? 'active' : ''} onClick={() => setNarration(!narration)} title="read the documentary's captions aloud">🎙 voice</button>
           )}
           <button className={emotes ? 'active' : ''} onClick={() => setEmotes(!emotes)} title="mood icons over the creatures: asleep, courting, alarmed, hunting">moods</button>
+          {planet && (
+            <button className={ranges ? 'active' : ''} onClick={() => useWorldUi.getState().setRanges(!ranges)} title="where each species lives, in its colour on the globe (seen from above), and how it spread over the years">
+              ◍ ranges
+            </button>
+          )}
           <Menu label="+ release" title="release new animals into the valley">
             <button onClick={() => setReleasing(true)} title="release the creature you're breeding: as many as you like, where you click">{bredFrom ? `your line, bred from ${bredFrom.name}…` : 'your creature…'}</button>
             <button onClick={() => releaseGenome(strangerGenome((Date.now() * 2654435761) >>> 0), 6)} title="release six of a random new species">six strangers</button>
@@ -640,7 +689,7 @@ export function WorldView({ founder, lineageRoot = null, onExit, onAdopt, onMenu
         </div>
       )}
       {foundNews.length > 0 && (
-        <div className="found-news">
+        <div className={`found-news${moment ? ' lifted' : ''}`}>
           {foundNews.map((n) => (
             <div key={n.key} className="found-news-item">
               <b>Discovery</b> <span className="found-title">{n.title}</span> — {n.text}
@@ -661,6 +710,28 @@ export function WorldView({ founder, lineageRoot = null, onExit, onAdopt, onMenu
               <button onClick={() => setFoundNews((l) => l.filter((x) => x.key !== n.key))} title="dismiss">✕</button>
             </div>
           ))}
+        </div>
+      )}
+      {moment && <MomentCard m={moment} extra={momentGains.current.get(moment.key)} onSee={() => setCard(moment.species)} onClose={nextMoment} />}
+      {planet && ranges && snap && (
+        <div className="ranges-pill">
+          {replay ? (
+            <>
+              <b>{replay.species !== null ? `The spread of ${speciesById(getWorld(), replay.species)?.name ?? 'a species'}` : 'How life spread'}</b>
+              <ReplayClock />
+              <button onClick={() => useWorldUi.getState().setReplay(null)}>stop</button>
+            </>
+          ) : (
+            <>
+              <b>{rangeOf !== null ? `Where ${speciesById(getWorld(), rangeOf)?.name ?? 'it'} lives` : 'Where each species lives'}</b>
+              <small>seen from above · F: the whole planet</small>
+              {rangeOf !== null && <button onClick={() => useWorldUi.getState().setRangeOf(null)}>every species</button>}
+              <button onClick={() => replaySpread(rangeOf)} title={rangeOf !== null ? 'its range over the years, replayed in a few seconds' : 'every species’ range over the last century, replayed in a few seconds'}>
+                ▶ {rangeOf !== null ? 'its spread' : 'the last century'}
+              </button>
+              <button onClick={() => useWorldUi.getState().setRanges(false)} title="hide the ranges" aria-label="Hide the ranges">✕</button>
+            </>
+          )}
         </div>
       )}
       {lineNews.length > 0 && (
@@ -790,6 +861,16 @@ export function WorldView({ founder, lineageRoot = null, onExit, onAdopt, onMenu
           {chron.found.length > 0 && <p className="found">Discoveries: {someOf(chron.found)}</p>}
           {chron.arose.length === 0 && chron.lost.length === 0 && <p className="quiet">No species arose or died out.</p>}
           {chron.stillborn > 0 && <p className="quiet">{chron.stillborn} young too misshapen to live were never born.</p>}
+          {chron.moments.length > 0 && (
+            <ChronicleMoments
+              key={`${chron.seconds}:${chron.moments[0].key}:${chron.moments.length}`}
+              moments={chron.moments}
+              onSee={(id) => {
+                setCard(id);
+                followOne(id);
+              }}
+            />
+          )}
         </div>
       )}
 
@@ -900,7 +981,7 @@ export function WorldView({ founder, lineageRoot = null, onExit, onAdopt, onMenu
         </aside>
       )}
 
-      {documentary && sel && (
+      {documentary && sel && !moment && (
         <div className="doc-caption">
           <b>{sel.adult ? capital(sel.species) : `A young ${sel.species}`}</b>
           <span>{narrate(sel)}</span>
@@ -920,7 +1001,7 @@ export function WorldView({ founder, lineageRoot = null, onExit, onAdopt, onMenu
         />
       )}
 
-      {snap && card !== null && <SpeciesCard id={card} at={snap.time} onClose={() => setCard(null)} onPick={setCard} onFollow={followOne} onBoost={boost} onAdopt={(id, on) => useWorldUi.getState().adoptLine(id, on)} onPlague={(id) => godAct((w) => startEvent(w, 'plague', id))} />}
+      {snap && card !== null && <SpeciesCard id={card} at={snap.time} onClose={() => setCard(null)} onPick={setCard} onFollow={followOne} onBoost={boost} onAdopt={(id, on) => useWorldUi.getState().adoptLine(id, on)} onPlague={(id) => godAct((w) => startEvent(w, 'plague', id))} {...(planet ? { onRange: (id: number) => (useWorldUi.getState().setRanges(true), useWorldUi.getState().setRangeOf(id), seeFromAbove(id)), onSpread: replaySpread } : {})} />}
 
       {snap && (
         <footer className="journal">
@@ -1094,3 +1175,24 @@ function AncestryStrip({ speciesId }: { speciesId: number }) {
   );
 }
 
+/** The replay's clock, as it runs (planet/Ranges.tsx keeps it): the year it shows, and a bar of how far. */
+function ReplayClock() {
+  const [, tick] = useState(0);
+  useEffect(() => {
+    let raf = 0;
+    const loop = () => {
+      tick((n) => n + 1);
+      raf = requestAnimationFrame(loop);
+    };
+    raf = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(raf);
+  }, []);
+  return (
+    <span className="replay-clock">
+      year {Math.floor(REPLAY.t / (DAY_LENGTH * YEAR_DAYS)) + 1}
+      <span className="ff-bar">
+        <i style={{ width: `${Math.round(REPLAY.f * 100)}%` }} />
+      </span>
+    </span>
+  );
+}

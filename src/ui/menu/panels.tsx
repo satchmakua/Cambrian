@@ -151,6 +151,9 @@ export function SettingsPanel() {
         <Row label="Turntable" hint="The creature being bred turns on its own.">
           <Toggle label="Turntable" on={p.spin} onChange={(v) => setGameplay({ spin: v })} />
         </Row>
+        <Row label="Moments" hint="A split, a new name, a discovery or the end of a line slows time and turns the camera to it.">
+          <Toggle label="Moments" on={p.moments} onChange={(v) => setGameplay({ moments: v })} />
+        </Row>
       </section>
       <div className="panel-foot">
         {/* (the defaults are the High quality: a browser drawing without a graphics card goes straight

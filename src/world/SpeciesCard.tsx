@@ -167,7 +167,7 @@ function FilmFrameView({ f }: { f: FilmFrame }) {
   );
 }
 
-export function SpeciesCard({ id, at, onClose, onPick, onFollow, onBoost, onAdopt, onPlague }: { id: number; at: number; onClose: () => void; onPick: (id: number) => void; onFollow: (id: number) => void; onBoost?: (id: number, n: number) => void; onAdopt?: (id: number, on: boolean) => void; onPlague?: (id: number) => void }) {
+export function SpeciesCard({ id, at, onClose, onPick, onFollow, onBoost, onAdopt, onPlague, onRange, onSpread }: { id: number; at: number; onClose: () => void; onPick: (id: number) => void; onFollow: (id: number) => void; onBoost?: (id: number, n: number) => void; onAdopt?: (id: number, on: boolean) => void; onPlague?: (id: number) => void; onRange?: (id: number) => void; onSpread?: (id: number) => void }) {
   // (moved and folded at will, like the census)
   const panel = usePanel('species-card');
   // (read again on every snapshot of the world: `at` is its clock)
@@ -300,6 +300,20 @@ export function SpeciesCard({ id, at, onClose, onPick, onFollow, onBoost, onAdop
       <h4>Deaths</h4>
       <Deaths p={p} />
 
+      {(onRange || onSpread) && (
+        <div className="critter-actions">
+          {onRange && p.alive > 0 && (
+            <button onClick={() => onRange(p.id)} title="where it lives, in its colour on the globe (seen from above)">
+              its range
+            </button>
+          )}
+          {onSpread && (
+            <button onClick={() => onSpread(p.id)} title="its range over the years, replayed on the globe in a few seconds">
+              ▶ its spread
+            </button>
+          )}
+        </div>
+      )}
       {p.alive > 0 && (
         <div className="critter-actions">
           <button onClick={() => onFollow(p.id)}>follow one</button>

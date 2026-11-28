@@ -79,6 +79,14 @@ function spinShare(range: number, R: number): number {
 
 /** The four views (the number keys 1–4, and ?view=): the whole planet, a region, the ground, a creature's
  *  height. */
+/** A view asked for from outside the camera (the HUD: a species' range, seen from orbit), taken up on its next
+ *  frame: one of the four views, over a place (a unit vector; null: where the camera is). */
+const ASKED: { view: ViewName | null; at: Vec3 | null } = { view: null, at: null };
+export function askView(view: ViewName, at: Vec3 | null = null): void {
+  ASKED.view = view;
+  ASKED.at = at;
+}
+
 export const VIEWS: Record<ViewName, (R: number) => { range: number; tilt: number }> = {
   orbit: (R) => ({ range: 2.7 * R, tilt: 0 }),
   region: (R) => ({ range: 0.55 * R, tilt: 0.5 }),
@@ -270,6 +278,11 @@ export function GlobeCamera({ ground, world, home, follow, onLetGo, keysOn, star
 
   useFrame((_, dt) => {
     const v = view.current!;
+    if (ASKED.view) {
+      flyTo.current(ASKED.at ?? v.T, VIEWS[ASKED.view](sized.current));
+      ASKED.view = null;
+      ASKED.at = null;
+    }
     const Rn = R;
     const P = pend.current;
     const share = 1 - Math.pow(0.75, Math.min(dt, 0.1) * 60);

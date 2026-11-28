@@ -24,7 +24,10 @@ exit) over any of its three screens. The **Codex** keeps what your worlds discov
 own evolution across every game (a line that takes to the air, fish that come ashore, a new
 body plan, a line a century old…). Each discovery earns insight, which unlocks kinds of
 animal, planets and scenarios, and a weekly challenge gives everyone the same world, with a
-result code to compare. The screens:
+result code to compare. Evolution shows as it happens: a split, a new name, a discovery or the
+end of a line slows time, turns the camera to it and dissolves the ancestor's body into the
+descendant's. A pass of time ends on its moments replayed. On a planet, **◍ ranges** draws where
+each species lives on the globe and replays how it spread over a century. The screens:
 
 - **Breed.** The Biomorphs loop: nine divergent mutant offspring, click one to make it the parent;
   directed pressures, the Menagerie (MAP-Elites), lineage tree, `CAM2:` sharing, glTF export,

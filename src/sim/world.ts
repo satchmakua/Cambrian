@@ -23,7 +23,7 @@
 // (the simulation is split by concern — model, species, population, behaviour, motion, fields — and this
 // module steps it; every name the game reads is exported here, as it always was)
 export { AIRBORNE, aName, bodyOf, climate, climateOf, COURT_TIME, DAY_LENGTH, dayNumber, dayPhase, dryNow, growthOf, isNight, leverSnow, liveCount, log, MAX_POP, nearby, seasonal, seasonOf, skyNow, SPECIATION_DIST, speciesById, SPLIT_DIST, STEP, YEAR_DAYS, yearNumber, yearPhase } from './model';
-export type { Action, Corpse, Creature, DeathCause, DeathTally, Egg, FilmFrame, Forced, HistorySample, LeverEvent, LeverEventKind, Levers, Plant, Season, Species, TrendSample, World, WorldEvent } from './model';
+export type { Action, Corpse, Creature, DeathCause, DeathTally, Egg, FilmFrame, Forced, HistorySample, LeverEvent, LeverEventKind, Levers, Plant, Season, Species, SpreadSample, TrendSample, World, WorldEvent } from './model';
 export { fitOf, lineRoot, TREND_EVERY, TREND_MAX } from './species';
 export { boostSpecies, bredFromHere, breedNow, cloneCreature, killCreature, release, takeHome } from './population';
 export { preysOn } from './behaviour';
@@ -44,6 +44,7 @@ import { growFields, sampleHistory } from './fields';
 import { runLevers } from './levers';
 import { judgeScenario } from './scenarios';
 import { discoverDaily } from './discoveries';
+import { spreadDaily } from './ranges';
 
 // --- construction --------------------------------------------------------------------------------
 
@@ -139,6 +140,8 @@ export function stepWorld(w: World, dt = STEP): void {
   if (Math.floor(w.time / DAY_LENGTH) !== day) {
     speciateDaily(w);
     immigrate(w);
+    // (on a planet: where each species lives, kept twice a year)
+    spreadDaily(w);
     judgeScenario(w);
     // a dry year is told at its first dawn
     const d = day + 1;
