@@ -12,6 +12,7 @@ import type { StatefulRng } from '../engine/rng';
 import { type Terrain } from './terrain';
 import type { Place, Surface } from './surface';
 import { type Traits, traitsOf } from './traits';
+import type { FoundState } from './discoveries';
 import { droughtOf, type Weather, weatherAt } from './weather';
 import { describe as describeMorph } from '../engine/morphospace';
 import { encodeGenome } from '../engine/share';
@@ -352,7 +353,7 @@ export interface Forced {
 
 export interface WorldEvent {
   t: number;
-  kind: 'birth' | 'death' | 'speciation' | 'extinction' | 'release' | 'kill' | 'mutation' | 'climate' | 'god' | 'goal';
+  kind: 'birth' | 'death' | 'speciation' | 'extinction' | 'release' | 'kill' | 'mutation' | 'climate' | 'god' | 'goal' | 'discovery';
   text: string;
   species?: number;
   creature?: number;
@@ -401,6 +402,9 @@ export interface World {
   /** the scenario this valley is played as, and how it stands (null: none — see scenarios.ts); on a planet,
    *  the lands its founders stood on when it began (where a scenario asks for that) */
   scenario: { id: string; status: 'going' | 'won' | 'lost'; from: number; lands?: number[] } | null;
+  /** the firsts it has reached by its own evolution (see discoveries.ts; none yet: absent, so a world that
+   *  has made none saves as it always did) */
+  found?: FoundState;
   history: HistorySample[];
   historyTimer: number;
   fieldTimer: number;

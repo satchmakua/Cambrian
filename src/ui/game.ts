@@ -30,6 +30,8 @@ export interface NewGameOptions {
   scenario?: string;
   /** a planet to play on, made from this design and the world seed (absent: a valley) */
   planet?: PlanetDesign;
+  /** the weekly challenge this game is (its seed, scenario and planet given above) */
+  challenge?: string;
   startIn: GameView;
 }
 
@@ -40,7 +42,7 @@ export function founderFor(seed: number, kind: string | null, symmetry: Symmetry
 
 /** A new game's set-up, from the new-game panel's options. */
 function setupOf(o: NewGameOptions): GameSetup {
-  return { worldSeed: o.worldSeed >>> 0, ecosystem: o.ecosystem, ...(o.cast ? { cast: o.cast.map((e) => ({ ...e })) } : {}), ...(o.capacity ? { capacity: o.capacity } : {}), ...(o.scenario ? { scenario: o.scenario } : {}), ...(o.planet ? { planet: { ...o.planet } } : {}) };
+  return { worldSeed: o.worldSeed >>> 0, ecosystem: o.ecosystem, ...(o.cast ? { cast: o.cast.map((e) => ({ ...e })) } : {}), ...(o.capacity ? { capacity: o.capacity } : {}), ...(o.scenario ? { scenario: o.scenario } : {}), ...(o.planet ? { planet: { ...o.planet } } : {}), ...(o.challenge && o.scenario ? { challenge: o.challenge } : {}) };
 }
 
 /** Before startNewGame: a planet's ground baked off the page (nothing to do for a valley). */

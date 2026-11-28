@@ -28,6 +28,7 @@ import { useSettings } from '../ui/settings';
 import { checkSetup, DEFAULT_SETUP, type GameSetup } from '../ui/saves';
 import { valleyStore } from '../ui/valleyStore';
 import { scenarioById, startScenario } from '../sim/scenarios';
+import type { Found } from '../sim/discoveries';
 import type { SimHost } from './simHost';
 
 let WORLD: World | null = null;
@@ -353,6 +354,8 @@ export interface Snapshot {
   events: WorldEvent[];
   history: HistorySample[];
   selected: CreatureCard | null;
+  /** the discoveries the world has made (see sim/discoveries.ts) */
+  found: Found[];
 }
 
 interface WorldUi {
@@ -541,6 +544,7 @@ export function snapshotOf(w: World, selected: number | null): Snapshot {
     events: w.events.slice(-40),
     history: w.history,
     selected: card,
+    found: w.found?.list ?? [],
   };
 }
 

@@ -1430,6 +1430,7 @@ body,
 .world.bare .doc-caption,
 .world.bare .tree-of-life,
 .world.bare .line-news,
+.world.bare .found-news,
 .world.bare .goal,
 .world.bare .chronicle,
 .world.bare .pass-card,
@@ -1472,6 +1473,7 @@ body,
 .world.photo .chronicle,
 .world.photo .tree-of-life,
 .world.photo .line-news,
+.world.photo .found-news,
 .world.photo .photo-hidden {
   display: none !important;
 }
@@ -1506,6 +1508,98 @@ body,
 
 .world .goal-lost b {
   color: #e06a5f;
+}
+
+/* (a challenge decided: its result code, whole) */
+.world .goal-won,
+.world .goal-lost {
+  white-space: normal;
+}
+
+.world .goal-code code {
+  font-size: 11px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.08);
+  user-select: all;
+}
+
+.world .goal-code button {
+  margin-left: 6px;
+  padding: 1px 8px;
+  font-size: 11px;
+}
+
+/* a discovery: said over the foot of the view, above the goal, for a while */
+.world .found-news {
+  position: absolute;
+  z-index: 3;
+  bottom: 78px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  max-width: min(560px, calc(100vw - 32px));
+  pointer-events: none;
+}
+
+.world .found-news-item {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  padding: 8px 10px 8px 14px;
+  border-radius: 10px;
+  background: rgba(20, 24, 33, 0.94);
+  border: 1px solid rgba(143, 224, 192, 0.7);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
+  font-size: 13px;
+  line-height: 1.35;
+  pointer-events: auto;
+  animation: found-in 0.5s ease-out;
+}
+
+.world .found-news-item b {
+  color: #8fe0c0;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  font-size: 11px;
+}
+
+.world .found-news-item .found-title {
+  font-weight: 600;
+}
+
+.world .found-news-item small {
+  color: #8fe0c0;
+}
+
+.world .found-news-item button {
+  padding: 2px 8px;
+  font-size: 11px;
+}
+
+@keyframes found-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.journal .ev-discovery {
+  color: #8fe0c0;
+  font-weight: 600;
+}
+
+.chronicle .found {
+  color: #8fe0c0;
 }
 
 .journal .ev-goal {
@@ -2521,13 +2615,15 @@ body,
 
 .settings section,
 .newgame section,
-.controls section {
+.controls section,
+.codex section {
   margin-top: 14px;
 }
 
 .settings h3,
 .newgame h3,
-.controls h3 {
+.controls h3,
+.codex h3 {
   margin: 0 0 2px;
   font-size: 11px;
   font-weight: 600;
@@ -3570,4 +3666,147 @@ body,
 .census li.open .sp-name {
   color: var(--accent);
   font-weight: 600;
+}
+
+/* --- the codex ------------------------------------------------------------------------------------- */
+
+.codex-sum {
+  margin: 0;
+  font-size: 14px;
+}
+
+.codex-sum b {
+  color: var(--accent);
+  font-size: 18px;
+}
+
+.codex-sum small,
+.codex-week small,
+.codex-note {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.codex-week {
+  margin: 6px 0;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.codex-play {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 0;
+}
+
+.codex-mine,
+.codex-theirs {
+  margin: 4px 0;
+  font-size: 12px;
+}
+
+.codex-mine code {
+  font-size: 11px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.07);
+  user-select: all;
+}
+
+.codex-list {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.codex-list li {
+  display: grid;
+  grid-template-columns: minmax(140px, 1fr) 2fr auto;
+  gap: 10px;
+  align-items: baseline;
+  padding: 5px 8px;
+  border-radius: 6px;
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.codex-list li.made {
+  background: rgba(127, 209, 185, 0.08);
+}
+
+.codex-list li.made .codex-title {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.codex-list li.unmade {
+  color: var(--muted);
+}
+
+.codex-meta {
+  white-space: nowrap;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.codex-group h4 {
+  margin: 10px 0 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--fg);
+}
+
+.codex-unlocks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.codex-unlocks button {
+  cursor: pointer;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--fg);
+  padding: 3px 10px;
+  font-size: 12px;
+}
+
+.codex-unlocks button small {
+  color: var(--accent);
+  margin-left: 2px;
+}
+
+.codex-unlocks button:disabled {
+  cursor: default;
+  color: var(--muted);
+}
+
+.codex-unlocks button.open {
+  border-color: rgba(127, 209, 185, 0.4);
+  background: rgba(127, 209, 185, 0.12);
+  color: var(--accent);
+}
+
+.planet-presets button:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.planet-inner {
+  margin: 2px 0;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+@media (max-width: 560px) {
+  .codex-list li {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
 }

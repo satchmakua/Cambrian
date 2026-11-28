@@ -1609,20 +1609,40 @@ currency. The Bibites, Thrive and Niche evolve behaviour, or make evolution a ga
 selection is real, its bodies are grown, and it has a hand-breeder and a world. Its risk is Species' risk:
 deep, but hard to read and without a pull onward. In order:
 
-- [ ] **G1 — Progression: discoveries, unlocks, challenges.** The pull onward.
-  - **The codex of discoveries:** firsts the world reaches by itself, each told with a camera cut and kept
-    in a codex. Among them: the first glider and the first flier; a fish that walks and a walker that
-    swims; life on the ice and in the desert; a crossing of the sea; a new body plan (a morphotype none of
-    the founders were); ten generations unbroken; a line a century old; a predator of predators.
-  - **What they unlock:** new parts and coverings for the breeder, new planet types and sliders' far ends,
-    and scenarios. Each discovery is worth points (Equilinox's DNA) spent on unlocks, so a run
-    feeds the next. Scenarios and challenge seeds give more for the same discovery.
-  - **Challenge seeds:** a planet or valley seed with a goal and a clock, one a week (from the date: no
-    server), whose results can be compared by a shared code.
-  - **Kept across games:** the codex and the unlocks belong to the player, not to a save (IndexedDB beside
-    the saves, exported with them).
-  **Test:** each discovery is judged by a pure function of the world (tests for each), fires once per game,
-  and is kept across games; a fresh profile sees only the starting parts until a discovery unlocks more.
+- [x] **G1 — Progression: discoveries, unlocks, challenges (2026-11-28).** The pull onward.
+  - **The codex of discoveries** (`sim/discoveries.ts`): fourteen firsts, each judged at dawn by a pure
+    function of the world that takes nothing from its random stream, made once a game and kept in it
+    (`w.found`: saved, carried by the worker's frames and by a pass of time). Ten generations and a hundred;
+    a line that began on the ground glides, or flies; a line from the water comes ashore, or one from the
+    land goes back; grazers turned hunters; a new body plan; a giant; a radiation of five species from one
+    stock; a line a century old; and on a planet, life on the ice, life in the desert, and walkers settling
+    a land none of the first animals stood on. A capability counts against the founder its line began from,
+    so a released bird is no discovery, and only once it is a kind's: at least four of a species' members
+    and half of them (one mutant ungulate "flew" on a valley's sixth day). A predator of predators was
+    dropped: the starting cat kills the starting dog within days. The discovery is told by a banner over
+    the view, a line in the journal and the chronicle of a pass; the camera cut waits for G2's moments.
+  - **What they unlock** (`ui/profile.ts`): insight, a discovery's full worth the first time it enters
+    the codex and half after, doubled in a scenario or a challenge, nothing under god mode; counted once
+    by the world's seed, the discovery and the moment, so a valley replayed bit for bit earns nothing again.
+    It buys kinds of animal (to start from, cast and steer the breeder toward: the starter valley's ten are
+    free, the other 23 cost 1–3), planets (Earthlike free, the rest 2–3), the planet sliders' far ends (3),
+    and scenarios (the first free, the rest 2–3). Parts and coverings stay open: mutation reaches any part,
+    so a lock on them would not hold. A sandbox toggle opens everything.
+  - **Challenge seeds** (`ui/challenge.ts`): one a week from the ISO week of the date, a scenario on a
+    seed (a planet's on its preset), the same for everyone. A decided challenge gives a result code (week,
+    scenario, won or lost, the day, discoveries, a check) to copy; the codex keeps each week's best and
+    compares a pasted code with it.
+  - **Kept across games:** the profile lives in localStorage beside the settings (a few kilobytes, read
+    synchronously by the menus), apart from any save, and is saved to and opened from a file of its own in
+    the codex.
+  **Test:** each discovery has a test of its own (`tests/sim/discoveries.test.ts`, 16), and one fires
+  once per game and survives a save, a frame and a pass; the profile, unlocks, counting and the weekly
+  challenge (`tests/ui/profile.test.ts`, 11): a fresh profile opens exactly the ten starting kinds, the
+  Earthlike planet and the first scenario. A control run with discoveries stubbed out matched the real
+  run over 96 days on three seeds, journal and record aside: discoveries change no creature. Seen in the
+  browser: two years passed gave "Ten generations" (+1 insight) in a banner and the chronicle; the ursid
+  bought with it; the locked kinds and scenarios greyed with their price in the new-game panel; this week's
+  challenge started from the codex on its planet, its result code shown when decided and compared.
 - [ ] **G2 — Evolution made visible as it happens.** What the panels say, the world shows.
   - **Moments:** a split, a renaming, a discovery or the last of a line slows time a moment, turns the camera
     to it and shows the ancestor's body turning into the descendant's (the film's frames, morphed).

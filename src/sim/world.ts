@@ -43,6 +43,7 @@ import { keepRoom } from './motion';
 import { growFields, sampleHistory } from './fields';
 import { runLevers } from './levers';
 import { judgeScenario } from './scenarios';
+import { discoverDaily } from './discoveries';
 
 // --- construction --------------------------------------------------------------------------------
 
@@ -142,6 +143,8 @@ export function stepWorld(w: World, dt = STEP): void {
     // a dry year is told at its first dawn
     const d = day + 1;
     if (d % YEAR_DAYS === 0 && droughtOf(w.seed, w.time) > 0) log(w, 'climate', droughtOf(w.seed, w.time) > 0.8 ? 'a hard drought: the rains have failed' : 'a dry year: the rains are failing');
+    // the firsts the world has reached since yesterday
+    discoverDaily(w);
   }
   // the species' trends, every quarter day (before the step: a new species' first sample is its founders)
   if (Math.floor(w.time / TREND_EVERY) !== Math.floor((w.time - dt) / TREND_EVERY)) sampleTrends(w);

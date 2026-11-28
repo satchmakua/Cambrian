@@ -25,6 +25,7 @@ import { MORPHOTYPE_IDS } from '../engine/random';
 const WorldView = lazy(fetching(() => Promise.all([import('../world/WorldView'), valleyReady()]).then(([m]) => ({ default: m.WorldView }))));
 const Studio = lazy(fetching(() => import('../viewer/Studio').then((m) => ({ default: m.Studio }))));
 import { useStore, type GameView } from './store';
+import { isOpen, lockedName, useProfile } from './profile';
 import { useWorldUi, valleyReady } from '../world/worldStore';
 import { fetching } from './ScreenBoundary';
 import { noGpu, settleGraphics, slowGpuHint } from './gpu';
@@ -74,6 +75,7 @@ export function Game() {
   const skinMode = useStore((s) => s.skinMode);
   const setSkinMode = useStore((s) => s.setSkinMode);
   const morphoFilter = useStore((s) => s.morphoFilter);
+  const profile = useProfile();
   const setMorphoFilter = useStore((s) => s.setMorphoFilter);
   const physicsRunning = useStore((s) => s.physicsRunning);
   const physicsDistance = useStore((s) => s.physicsDistance);
@@ -281,8 +283,8 @@ export function Game() {
               >
                 <option value="">any kind</option>
                 {MORPHOTYPE_IDS.map((id) => (
-                  <option key={id} value={id}>
-                    {id}
+                  <option key={id} value={id} disabled={!isOpen(profile, 'kind', id)}>
+                    {lockedName(profile, 'kind', id)}
                   </option>
                 ))}
               </select>
