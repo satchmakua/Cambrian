@@ -1598,3 +1598,88 @@ and their bodies came apart: the ursids went from 32 body nodes to as many as 74
 
 **North star:** in ten clicks you can visibly steer a blob toward a shark — and share the
 result as a short string that regrows it exactly on someone else's machine.
+
+
+## Phase 7 — A game that keeps you (Part 4)
+
+Taken stock 2026-11-28, against the games nearest it. Spore sells its creatures by their animation and
+personality, though its evolution is not real. *Species: Artificial Life, Real Evolution* has real selection
+and emergent bodies, and is called dry and hard to read. Equilinox keeps a player breeding with tasks and a
+currency. The Bibites, Thrive and Niche evolve behaviour, or make evolution a game with stakes. Cambrian's
+selection is real, its bodies are grown, and it has a hand-breeder and a world. Its risk is Species' risk:
+deep, but hard to read and without a pull onward. In order:
+
+- [ ] **G1 — Progression: discoveries, unlocks, challenges.** The pull onward.
+  - **The codex of discoveries:** firsts the world reaches by itself, each told with a camera cut and kept
+    in a codex. Among them: the first glider and the first flier; a fish that walks and a walker that
+    swims; life on the ice and in the desert; a crossing of the sea; a new body plan (a morphotype none of
+    the founders were); ten generations unbroken; a line a century old; a predator of predators.
+  - **What they unlock:** new parts and coverings for the breeder, new planet types and sliders' far ends,
+    and scenarios. Each discovery is worth points (Equilinox's DNA) spent on unlocks, so a run
+    feeds the next. Scenarios and challenge seeds give more for the same discovery.
+  - **Challenge seeds:** a planet or valley seed with a goal and a clock, one a week (from the date: no
+    server), whose results can be compared by a shared code.
+  - **Kept across games:** the codex and the unlocks belong to the player, not to a save (IndexedDB beside
+    the saves, exported with them).
+  **Test:** each discovery is judged by a pure function of the world (tests for each), fires once per game,
+  and is kept across games; a fresh profile sees only the starting parts until a discovery unlocks more.
+- [ ] **G2 — Evolution made visible as it happens.** What the panels say, the world shows.
+  - **Moments:** a split, a renaming, a discovery or the last of a line slows time a moment, turns the camera
+    to it and shows the ancestor's body turning into the descendant's (the film's frames, morphed).
+  - **On a planet:** each species' range drawn on the globe (its colour where it lives), and its spread
+    replayed over a century.
+  - **After pass time:** the chronicle ends on its moments, replayed in a few seconds, not a list alone.
+  **Test:** a moment is raised for every split and discovery of a seeded run; a range map matches the
+  members' places; a century's pass ends with a replay of its moments.
+- [ ] **G3 — Creatures that feel alive.** Purposeful motion only: idle sway read as wobble and was
+  taken out (M25, 2026-07-18), and stays out.
+  - **Feet that plant:** a foot holds the ground while the body passes over it, then steps (ground-contact
+    IK on the existing rig), and a gait by build: a trot, a bound, a waddle, a scuttle.
+  - **Voices:** calls through a vocal-tract model whose length and mouth come from the body (a bear's tract
+    long and low, a bird's short and bright), in place of the present oscillators (see the tools below).
+  - **Faces:** expression in the face's parts that exist already: lids, the jaw, ears laid back.
+  **Test:** feet stay put in contact frames (a measured slip under a set bound); every morphotype calls;
+  frame budgets hold on both GPUs.
+- [ ] **G4 — Behaviour that evolves.** A few heritable tendencies beside the body: boldness, how much a kind
+  herds, its active hours, how far it ranges, care of its young, scavenging against hunting. Inherited,
+  mutated and selected like the rest, and shown on the card.
+  **Test:** in a seeded run, tendencies drift under selection (a hunted kind grows warier); saves carry
+  them, and an old save loads with today's behaviour as its genes.
+- [ ] **G5 — The first ten minutes.** A guided first game: breed three generations, release the result,
+  watch it meet a hunter, pass a year, read the chronicle. Skippable, and never shown again once done.
+  **Test:** a fresh profile is walked through it in under ten minutes; a returning one never sees it.
+- [ ] **G6 — Speed.**
+  - [x] **Fur in one pass (2026-11-28).** Fur was twelve shells: the body drawn twelve times over, each
+    pixel of each working out the coat and the light wherever a strand was cut. It is now one layer at the
+    pile's top, each of its pixels marching down the same twelve heights along its line of sight to the
+    first strand it meets (`creatureMaterial.ts` FUR_PILE, the shells' lean kept), then working the coat and
+    the light out once. A sightline that grazes the coat is let down only part of the way, so the outline
+    stays fuzz. Measured on the Radeon 610M at 1.75× density:
+    - **A furred cat filling the screen:** the frame went from 5.6–5.8 ms to about 0.5, the same as no fur.
+    - **Following a felid at the ground on a planet:** 8 fps rose to 18–19.
+    - **Draw calls** for a furred body went from 136 to 60.
+  - [ ] **A fast mode for long passes:** a century on a planet takes hours at full fidelity. Offer a
+    coarser step for passes of many years, labelled as less exact, and say beforehand what it trades.
+  - [ ] **Fewer stalls on arrival:** shaders and skins built before they are needed (the first seconds at
+    the ground stall to 13–16 fps).
+- [ ] **G7 — Presentation.** Rain and snow near the camera; a real atmosphere on a planet (see the tools
+  below); music and ambience that follow the biome and the season; one look across the menus and panels.
+- [ ] **G8 — Sharing.** A world or a scenario as a link (the seed and the design), a postcard (a still and
+  its species' card), and a short clip of a line changing (the canvas recorded by the browser itself, no
+  library).
+
+**Tools to borrow** (open, and checked 2026-11-28; confirm each licence again before shipping):
+- **Voices:** a Pink Trombone port. The TypeScript one, `pink-trombone-mod`, is listed as MIT; another
+  port is GPL-3.0, so pick the MIT one.
+- **Small sound effects:** ZzFX, MIT and under a kilobyte, for one-shots such as clicks, chimes and the
+  codex's fanfare.
+- **Music:** Tone.js (MIT) for a generative score that follows the place and the season.
+- **Recordings:**
+  - Kenney's audio packs are CC0: interface sounds, jingles.
+  - Freesound, filtered to CC0, for ambience.
+  - Sonniss' yearly GDC bundles are royalty-free with no attribution; their recent licences forbid training
+    AI models on them.
+- **Post-processing:** pmndrs `postprocessing` (Zlib) for bloom and anti-aliasing, as a graphics option.
+- **Atmosphere:** takram's `three-atmosphere` (MIT, Bruneton's precomputed scattering). Its current releases
+  need three r170, React 19 and R3F 9, a bump the house stack does not make lightly. The suite's core
+  package keeps a 0.1.x line for React 18 and R3F 8; which atmosphere release pairs with it is unchecked.

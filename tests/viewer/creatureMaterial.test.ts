@@ -81,15 +81,18 @@ describe('shaggy plumage', () => {
     expect(shader.uniforms.uShag.value).toBe(1);
     expect((shader.uniforms.uHeadA.value as THREE.Vector4).w).toBeCloseTo(0.2, 9);
     // the strands shorten near the head's axis (the head is the shaggy gate's own), before the pile is cut
-    const iDown = f.indexOf('sLen *= mix(1.0, SHAG_HEAD_DOWN, down);');
     const iGate = f.indexOf('if (uShag > 0.5 && uHeadA.w > 0.0)');
-    const iCut = f.indexOf('float u = uShellH / sLen;');
+    const iDown = f.indexOf('mix(1.0, SHAG_HEAD_DOWN, down)');
+    const iCut = f.indexOf('furStrand(vBodyPos, uShellH, lenMul, far, hitCid)');
     expect(iGate).toBeGreaterThan(0);
     expect(iDown).toBeGreaterThan(iGate);
     expect(iCut).toBeGreaterThan(iDown);
+    // (…the shortening is the strand's own length: furStrand cuts the pile against it)
+    expect(f).toContain('* (0.72 + 0.5 * hash13(cid + 3.0)) * lenMul;');
+    expect(f).toContain('float u = h / sLen;');
     expect(f).toMatch(/const float SHAG_HEAD_DOWN = 0\.(1|2|3)\d*;/);
     // …and the down keeps the coat's tone
-    expect(f).toContain('diffuseColor.rgb *= mix(shade, 1.0, max(smoothstep(0.0, 0.55, tone), down));');
+    expect(f).toContain('diffuseColor.rgb *= mix(shellShade, 1.0, max(smoothstep(0.0, 0.55, shellTone), shellDown));');
     expect(braceBalance(f)).toBe(0);
   });
 });
@@ -451,7 +454,7 @@ describe('creature material shader injection', () => {
     // (the last sparse strands kept the shadow of a dense pile's roots: a bear seen whole wore pepper)
     const f = compileShaderStrings().fragmentShader;
     const iFar = f.indexOf('float far = smoothstep(0.28, 1.15, gFw * uShellDen);');
-    const iShade = f.indexOf('diffuseColor.rgb *= mix(shade, 1.0, max(smoothstep(0.0, 0.55, tone), down));');
+    const iShade = f.indexOf('diffuseColor.rgb *= mix(shellShade, 1.0, max(smoothstep(0.0, 0.55, shellTone), shellDown));');
     expect(iFar).toBeGreaterThan(0);
     expect(iShade).toBeGreaterThan(iFar);
     // …the tone the fade takes is the fade's own, read before the outline keeps its strands: with their
@@ -460,8 +463,8 @@ describe('creature material shader injection', () => {
     const iKeep = f.indexOf('far *= 1.0 - 0.85 * smoothstep(0.6, 0.92, graze)');
     expect(iTone).toBeGreaterThan(iFar);
     expect(iKeep).toBeGreaterThan(iTone);
-    // (the pile's own shading, where it is dense, is as it was)
-    expect(f).toContain('float shade = mix(0.62, 1.12, uShellH) * (0.93 + 0.14 * hash13(cid + 9.0));');
+    // (the pile's own shading, where it is dense, is as it was: by the height the strand was met at)
+    expect(f).toContain('shellShade = mix(0.62, 1.12, hitH) * (0.93 + 0.14 * hash13(hitCid + 9.0));');
   });
 
   it("a coat's grain runs along its lay — back along the body, down a flank — and reads on the body, not only at its outline", () => {

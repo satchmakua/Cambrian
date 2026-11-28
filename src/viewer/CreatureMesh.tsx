@@ -253,15 +253,19 @@ export function CreatureMesh({
   const cutMat = useMemo(() => (cov.type === 'crystal' ? makeCreatureMaterial(pal, cov, seed, bareOf(phenotype)?.bare ?? null, null, face, 0, headMask, true) : null), [pal, cov, seed, phenotype, face, headMask]);
   useEffect(() => () => cutMat?.dispose(), [cutMat]);
   const skinMat = cutMat ?? bodyMat;
-  // shell fur: FUR_SHELLS layers of the body out to a pile scaled to the creature — and a flightless bird's
-  // shaggy plumes, longer and coarser (drawn on the skin alone, its plumage was a smooth suede)
+  // fur: a pile scaled to the creature, FUR_SHELLS heights deep — and a flightless bird's shaggy plumes, longer
+  // and coarser (drawn on the skin alone, its plumage was a smooth suede). Drawn in ONE pass: a single layer
+  // at the pile's top whose pixels each march down through those heights to the first strand on their line
+  // of sight (creatureMaterial's FUR_PILE). It was a shell a height, the body drawn twelve times over, each
+  // pixel of each paying for the coat and the light: a furred animal filling the screen cost a laptop's
+  // integrated graphics five times its frame without fur.
   const furMats = useMemo(() => {
     const shells = fur === true ? FUR_SHELLS : Math.max(0, Math.round(Number(fur) || 0));
     if (!shells || (cov.type !== 'fur' && !shaggy) || skinMode === 'capsules') return [];
     const len = pileLength(phenotype) * (shaggy ? PLUME_LEN : 1);
     const bare = bareOf(phenotype)?.bare ?? null;
     const eyes = eyeClearings(phenotype, data.features);
-    return Array.from({ length: shells }, (_, i) => makeCreatureMaterial(pal, cov, seed, bare, { h: (i + 1) / shells, len, density: 3.2 / len, eyes }, face, 0, headMask, false, shaggy, null, dapple));
+    return [makeCreatureMaterial(pal, cov, seed, bare, { h: 1, len, density: 3.2 / len, eyes, pile: shells }, face, 0, headMask, false, shaggy, null, dapple)];
   }, [fur, cov, skinMode, phenotype, pal, seed, data, face, headMask, shaggy, dapple]);
   useEffect(() => () => furMats.forEach((m) => m.dispose()), [furMats]);
 
