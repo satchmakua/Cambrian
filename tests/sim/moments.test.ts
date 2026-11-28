@@ -159,6 +159,15 @@ describe('moments of a seeded run', () => {
   it('one for every split, new name and discovery the run made, in order, each once', () => {
     const w = createWorld(4);
     starterCast('standard').forEach(([kind, n], i) => release(w, genomeOfMorphotype((4 * 97 + i * 13) >>> 0, kind), n, undefined, kind));
+    // (planted, so the run has something to show on any machine — a seed's course differs between Node's
+    // versions of Math: a line drifted far from its founder, which takes a new name at the first dawn, its
+    // members ten generations on. The rest of the run is its own)
+    const [founder] = release(w, A, 1);
+    const drifted = release(w, B, 10);
+    const sp = speciesOf(w, founder.species);
+    fold(w, speciesOf(w, drifted[0].species), sp);
+    sp.extinctAt = null;
+    for (const c of drifted) c.generation = 10;
     // (a lively run: every birth mutated four times as often, so it splits and changes within weeks)
     w.god.mutation = 4;
     const mark = markOf(w);
