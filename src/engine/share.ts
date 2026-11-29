@@ -16,8 +16,10 @@
 import { DEPTH_MAX, GENE_BOUNDS, clamp } from './bounds';
 import {
   GENOME_VERSION,
+  TEMPER_KEYS,
   WEB_MAX,
   type Genome,
+  type Temper,
   type SegmentGene,
   type AppendageGene,
   type Symmetry,
@@ -114,7 +116,17 @@ function validateGenome(o: unknown): Genome {
     covering: validateCovering(g.covering),
     palette: validatePalette(g.palette),
     body: validateSegment(g.body, 0),
+    // (a temperament is optional, G4: absent stays absent, so a creature written before it comes back as it
+    // went out; a tendency missing from one is 0)
+    ...(g.temper === undefined ? {} : { temper: validateTemper(g.temper) }),
   };
+}
+
+function validateTemper(o: unknown): Temper {
+  const t = obj(o, 'temper');
+  const out = {} as Temper;
+  for (const k of TEMPER_KEYS) out[k] = t[k] === undefined ? 0 : within(t[k], GENE_BOUNDS.temper, `temper.${k}`);
+  return out;
 }
 
 function validateCovering(o: unknown): Genome['covering'] {

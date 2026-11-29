@@ -81,7 +81,33 @@ export interface Genome {
    * = the limbs/proportions wander (deliberate uncanny). Optional; absent ⇒ fully coherent (1).
    */
   coherence?: number;
+  /**
+   * Its temperament (G4): how it tends to behave, beside how it is built. The grower never reads it; the
+   * world inherits it, varies it and selects on it (sim/temper.ts). Optional; absent ⇒ every tendency 0,
+   * which is how its body alone would have it behave, so a genome written before it behaves as it did.
+   */
+  temper?: Temper;
 }
+
+/**
+ * A few heritable tendencies, each −1 … 1 about 0: the behaviour its body gives it (its diet's herding, its
+ * eyes' hours…), moved one way or the other.
+ */
+export interface Temper {
+  /** −1 wary (runs from a hunter sooner) … 1 bold (lets it come nearer; a hunter, takes on bigger prey) */
+  bold: number;
+  /** −1 a loner … 1 keeps close to its own kind */
+  herd: number;
+  /** −1 its waking day earlier … 1 later, toward the night */
+  hours: number;
+  /** −1 keeps near … 1 ranges far */
+  roam: number;
+  /** −1 many young, left to fend … 1 fewer, born further along and kept close */
+  care: number;
+  /** −1 hunts … 1 scavenges (a meat-eater's) */
+  scav: number;
+}
+export const TEMPER_KEYS = ['bold', 'herd', 'hours', 'roam', 'care', 'scav'] as const satisfies readonly (keyof Temper)[];
 
 export interface SegmentGene {
   size: Vec3; // ellipsoid radii (bu) — proportions

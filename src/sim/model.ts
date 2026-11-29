@@ -227,6 +227,8 @@ export interface TrendSample {
   starved: number;
   eaten: number;
   aged: number;
+  /** its members' mean temperament, in TEMPER_KEYS' order (engine/genome.ts; absent: none of them had one) */
+  temper?: number[];
 }
 
 export interface Creature {
@@ -436,7 +438,9 @@ const BY_CONTENT_MAX = 600;
 export function bodyOf(genome: Genome): { phenotype: Phenotype; traits: Traits } {
   let b = BODY.get(genome);
   if (!b) {
-    const key = encodeGenome(genome);
+    // (by its body alone: a temperament changes nothing that grows, and young of one body that differ only
+    // in it are the same body to draw)
+    const key = encodeGenome(genome.temper ? { ...genome, temper: undefined } : genome);
     b = BY_CONTENT.get(key);
     if (b) {
       BY_CONTENT.delete(key); // refresh its place in the LRU order
@@ -585,10 +589,12 @@ export function log(w: World, kind: WorldEvent['kind'], text: string, species?: 
 export function speciesById(w: World, id: number): Species | undefined {
   return w.species.find((s) => s.id === id);
 }
-const DESCRIPTOR = new WeakMap<Genome, number[]>();
+// (by its grown body: genomes that differ only in their temperament share it)
+const DESCRIPTOR = new WeakMap<Phenotype, number[]>();
 export function descriptorOf(g: Genome): number[] {
-  let d = DESCRIPTOR.get(g);
-  if (!d) DESCRIPTOR.set(g, (d = describeMorph(bodyOf(g).phenotype)));
+  const ph = bodyOf(g).phenotype;
+  let d = DESCRIPTOR.get(ph);
+  if (!d) DESCRIPTOR.set(ph, (d = describeMorph(ph)));
   return d;
 }
 

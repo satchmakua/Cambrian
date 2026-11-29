@@ -3,7 +3,7 @@
  * pass (two groups apart → two species; a population drifted far from its founder → a new name), the seed
  * bank that lost stocks return from, each line's root, and how well a body is made against it.
  */
-import type { AppendageGene, Genome, SegmentGene } from '../engine/genome';
+import { TEMPER_KEYS, type AppendageGene, type Genome, type SegmentGene } from '../engine/genome';
 import { grow, type Phenotype } from '../engine/grow';
 import { coherence, describe as describeMorph, distance as morphDistance } from '../engine/morphospace';
 import { mix32, unitHash } from '../engine/rng';
@@ -14,6 +14,7 @@ import { BANK, bodyOf, canStand, DAY_LENGTH, descriptorOf, DIET_SHIFT, liveCount
 import { spawn, spawnPoint } from './population';
 import { done } from './motion';
 import type { Place } from './surface';
+import { strayed, TEMPER, TEMPER_VARIETY, temperOf } from './temper';
 
 export function speciesFor(w: World, genome: Genome, parent: number | null, label?: string): Species {
   const { phenotype } = bodyOf(genome);
@@ -92,6 +93,8 @@ export function fitOf(w: World, genome: Genome, sp: Species): number {
 export function variant(genome: Genome, seed: number): Genome {
   const g = mutate(genome, seed >>> 0, 0, VARIETY, true);
   holdDiet(g, genome, 1);
+  // (…and its temperament strayed as much as a young one's would, or a little more: temper.ts)
+  if (TEMPER.on) g.temper = strayed(temperOf(genome), TEMPER_VARIETY, mix32(seed, 0x7e4));
   return g;
 }
 
@@ -123,7 +126,7 @@ export function sampleTrends(w: World): void {
     const sp = speciesById(w, c.species);
     if (!sp || k % sp.trendStride !== 0) continue;
     let s = sums.get(sp.id);
-    if (!s) sums.set(sp.id, (s = [0, 0, 0, 0, 0, 0, 0, 0, 0]));
+    if (!s) sums.set(sp.id, (s = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]));
     const t = c.traits;
     s[0]++;
     s[1] += t.mass;
@@ -134,6 +137,11 @@ export function sampleTrends(w: World): void {
     s[6] += morphDistance(descriptorOf(c.genome), sp.descriptor);
     s[7] += t.diet === 'carnivore' || t.diet === 'omnivore' ? 1 : 0;
     s[8] += c.genome.covering.type === sp.founder.covering.type ? 1 : 0;
+    // its temperament (s[9]: how many have one at all)
+    if (c.genome.temper) {
+      s[9]++;
+      TEMPER_KEYS.forEach((k, i) => (s[10 + i] += c.genome.temper![k]));
+    }
   }
   for (const [id, s] of sums) {
     const sp = speciesById(w, id)!;
@@ -153,6 +161,9 @@ export function sampleTrends(w: World): void {
       starved: sp.causes.starvation,
       eaten: sp.causes.predation,
       aged: sp.causes.oldAge,
+      // (the members' mean temperament, those without one counted at 0; none at all: left out, as before)
+      // (a mean that rounds to −0 is kept as 0, as a save writes it)
+      ...(s[9] > 0 ? { temper: TEMPER_KEYS.map((_, i) => r3(s[10 + i] / n) || 0) } : {}),
     });
     if (sp.trend.length >= TREND_MAX) {
       // thin it to half: keep its first sample (its founding) and those on the doubled stride, which the

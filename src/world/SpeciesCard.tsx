@@ -6,6 +6,8 @@
 import { useMemo } from 'react';
 import { speciesProfile, type Relation, type SpeciesProfile } from '../sim/evolution';
 import { dayNumber, type TrendSample, type FilmFrame } from '../sim/world';
+import { TEMPER_KEYS, type Temper } from '../engine/genome';
+import { ENDS, tells, temperMoves, wakingDay } from '../sim/temper';
 import { usePortrait } from '../viewer/portrait';
 import { getWorld } from './worldStore';
 import { usePanel } from './usePanel';
@@ -79,6 +81,50 @@ function TrendRow({ row, trend, color }: { row: Row; trend: TrendSample[]; color
         {change !== null && Math.abs(change) >= 0.05 && <i className={change > 0 ? 'up' : 'down'}>{change > 0 ? '▲' : '▼'}{Math.round(Math.abs(change) * 100)}%</i>}
       </span>
     </div>
+  );
+}
+
+const TW = 92, TH = 12;
+const tx = (v: number) => ((v + 1) / 2) * TW;
+
+/** One tendency: its two ends, its members' mean (the dot) and their spread (the band), and a tick where it
+ *  stood when its trends began. */
+function TemperRow({ k, now, sd, at }: { k: keyof Temper; now: number; sd: number | null; at: number }) {
+  const [lo, hi] = ENDS[k];
+  const moved = Math.abs(now - at) >= 0.08;
+  return (
+    <div className="temper-row" title={`${now.toFixed(2)}${sd !== null ? ` ± ${sd.toFixed(2)}` : ''} (−1 ${lo} … 1 ${hi}); ${at.toFixed(2)} when its trends began`}>
+      <span className={`end${now < -0.15 ? ' on' : ''}`}>{lo}</span>
+      <svg viewBox={`0 0 ${TW} ${TH}`} width={TW} height={TH}>
+        <line x1={0} x2={TW} y1={TH / 2} y2={TH / 2} stroke="rgba(255,255,255,0.14)" strokeWidth={2} />
+        <line x1={TW / 2} x2={TW / 2} y1={2} y2={TH - 2} stroke="rgba(255,255,255,0.22)" strokeWidth={1} />
+        {sd !== null && <rect x={tx(Math.max(-1, now - sd))} width={Math.max(1, tx(Math.min(1, now + sd)) - tx(Math.max(-1, now - sd)))} y={TH / 2 - 2.5} height={5} rx={2.5} fill="rgba(207,214,226,0.28)" />}
+        {moved && <line x1={tx(at)} x2={tx(at)} y1={1} y2={TH - 1} stroke="#8a96a6" strokeWidth={1.4} />}
+        <circle cx={tx(now)} cy={TH / 2} r={3.4} fill="#cfd6e2" />
+      </svg>
+      <span className={`end hi${now > 0.15 ? ' on' : ''}`}>{hi}</span>
+    </div>
+  );
+}
+
+/** "a, b and c" */
+const listed = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
+
+/** Its temperament: each tendency its members share, and how it has moved since its trends began. */
+function Temperament({ t, meat }: { t: NonNullable<SpeciesProfile['temper']>; meat: boolean }) {
+  const moves = temperMoves(t.at, t.now, meat);
+  return (
+    <>
+      <h4>Its temperament</h4>
+      <div className="temper">
+        {TEMPER_KEYS.filter((k) => tells(k, meat)).map((k) => (
+          <TemperRow key={k} k={k} now={t.now[k]} sd={t.sd ? t.sd[k] : null} at={t.at[k]} />
+        ))}
+      </div>
+      <p>
+        Awake {wakingDay(t.nocturnal, t.now.hours)}.{moves.length > 0 && <> Since its trends began it {listed(moves.slice(0, 3))}.</>}
+      </p>
+    </>
   );
 }
 
@@ -282,6 +328,8 @@ export function SpeciesCard({ id, at, onClose, onPick, onFollow, onBoost, onAdop
           <Chips list={p.predators} onPick={onPick} />
         </div>
       )}
+
+      {p.temper && <Temperament t={p.temper} meat={p.diet === 'carnivore' || p.diet === 'omnivore'} />}
 
       <h4>Over time</h4>
       {p.trend.length < 2 ? (

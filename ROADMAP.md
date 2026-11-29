@@ -1760,11 +1760,69 @@ deep, but hard to read and without a pull onward. In order:
 
   Seen in the browser: feet planted and bodies lowered live with no broken bone, every kind of the valley
   calling through the new tract, and a fleeing canid with its ears laid back and out.
-- [ ] **G4 — Behaviour that evolves.** A few heritable tendencies beside the body: boldness, how much a kind
-  herds, its active hours, how far it ranges, care of its young, scavenging against hunting. Inherited,
-  mutated and selected like the rest, and shown on the card.
-  **Test:** in a seeded run, tendencies drift under selection (a hunted kind grows warier); saves carry
-  them, and an old save loads with today's behaviour as its genes.
+- [x] **G4 — Behaviour that evolves (2026-11-29).** A temperament beside the body (`Genome.temper`,
+  `sim/temper.ts`): six tendencies, each −1 … 1. At 0 each is the behaviour the body alone gave before them,
+  so a genome without one (every genome written before) behaves exactly as it did.
+  - **Boldness** is a prey animal's vigilance, and a trade:
+    - **What wariness buys:** a wary body runs from a hunter that is hunting at up to 2.5× the distance. It
+      watches for one half again as far as it looks for anything else, and sleeps lighter. A stalker it runs
+      from while still beyond its dash gives the stalk up.
+    - **What wariness costs:** it eats 5% slower, its head up between mouthfuls, and runs from more hunters
+      that were never after it.
+    - **A bold body** lets a stalker inside the dash before it runs.
+    - **In a hunter,** boldness takes on prey up to 1.3× as heavy and as well armed.
+  - **Herding** moves its diet's herding by ±0.4: the herd's pull, and whether an alarm runs through it.
+  - **Hours** move its waking day up to a third of a day earlier or later, over its eyes' day or night.
+  - **Roaming** takes its strolls up to 1.7× as far, and its search for a mate or a scent 1.3×.
+  - **Care:** a caring line has fewer young (its litter ×1.5^−care). They are born up to a quarter of the
+    way grown and kept close; a hunter rates a young one beside a caring parent as a worse target.
+  - **Scavenging against hunting** moves a meat-eater's choice between a carcass (or a clutch) and live prey.
+  - **Inherited:** a young one's temperament is its parents' mean, strayed by a normal 0.07 a tendency
+    (drawn from hashes of the birth, not the world's random stream). A stock's members (a release's kin,
+    immigrants) stray 0.1 from their genome. The breeder keeps a creature's temperament.
+  - **The first measure failed.** With wariness only seeing further, the eaten were barely bolder than the
+    living (by 0.01–0.09), and stocks held at their species' share drifted bolder under hunters as often as
+    not. A rodent a cat has chosen is caught at any head start short of the cat's dash, and the fast eaters
+    breed into the gaps the hunters open. The blown stalk and the cheaper watch made wariness pay.
+  - **Shown:**
+    - The creature panel names its plainest tendencies ("wary, ranges far"; "even" when none is marked).
+    - The species card's **Its temperament** draws each tendency as its members' mean and spread, with a tick
+      where it stood when its trends began. It says when the species is awake and how it has moved
+      ("Since its trends began it is warier and keeps closer together.").
+    - The trends keep the members' mean temperament four times a day.
+  **Test:** `tests/sim/temper.test.ts`, 13:
+  - a temperament travels in a creature string, clamped, and one written without it comes back without it;
+    it never changes a body;
+  - a young one's is its parents' mean with the spread asked for, and every birth in a running valley gives
+    one;
+  - each tendency at work (a wary body runs where a bold one feeds on; a scavenger takes the carcass and a
+    hunter the prey; a late riser is up in the evening and asleep after dawn; a caring line's young are fewer
+    and born further along);
+  - a temperament of all zeros runs a valley exactly as none does;
+  - **selected:** a stock of rodents half wary and half bold, not breeding, among two cats and two dogs for
+    a day and a half, on eight seeds. In every valley where the hunters killed, fewer of the wary half were
+    taken; the survivors' mean boldness fell from 0 below −0.1; unhunted, none were lost;
+  - saves carry every temperament and its trends;
+  - an old save loads with every creature at 0, and its young take temperaments from there.
+
+  The valley fingerprint with births giving no temperaments (`--temper off`) matches the one taken before
+  them on all 12 hashes. Over the years (`scripts/temper-report.ts`, three seeds, six years, each valley
+  beside itself without its cats and dogs), the land grazers' and small omnivores' lines:
+
+  | Year | 1 | 2 | 3 | 4 | 5 | 6 |
+  |---|---|---|---|---|---|---|
+  | Boldness, hunted (mean of three) | +0.00 | −0.04 | −0.06 | −0.06 | −0.10 | −0.16 |
+  | Boldness, unhunted | +0.02 | +0.00 | +0.02 | +0.01 | −0.02 | −0.03 |
+
+  The hunted lines grew warier on every seed, to −0.10, −0.09 and −0.30 by the sixth year. Without hunters
+  the same lines ended at −0.12, +0.04 and −0.01: drift, which is large in a species of a few dozen (a line's
+  other tendencies wander ±0.3 in six years).
+  A valley's step costs the same within noise (0.356 against 0.359 ms, four runs each); the fingerprint was
+  rebaselined for G4. Seen in the browser, four years passed in a valley:
+  - the canids' card drew all six tendencies, its members moved off their founding ticks toward waking early
+    and ranging far, and it said so;
+  - a grazer's card drew five (no scavenging);
+  - the creature panel named one canid "ranges far" and a founder "even".
 - [ ] **G5 — The first ten minutes.** A guided first game: breed three generations, release the result,
   watch it meet a hunter, pass a year, read the chronicle. Skippable, and never shown again once done.
   **Test:** a fresh profile is walked through it in under ten minutes; a returning one never sees it.

@@ -11,8 +11,10 @@ import { AIRBORNE, canStand, cellCenter, cellOf, DAY_LENGTH, DECIDE_EVERY, descr
 import { breed, die, roomToBreed } from './population';
 import { act } from './motion';
 import { conspicuity, showiness, weatherCost } from './selection';
+import { BOLD_PREY, FLIGHT, GUARD, HERD_SHIFT, hoursShift, ROAM, ROAM_SEARCH, SCAV, temperOf } from './temper';
 
 const NEAR: Creature[] = [];
+const WATCH: Creature[] = [];
 const FEEDING = new Set<Action>(['graze', 'filter', 'forage', 'scavenge', 'eat', 'hunt']);
 const SCENT_BUF: Creature[] = [];
 
@@ -27,11 +29,13 @@ export function preysOn(a: Creature, b: Creature): boolean {
   if (ta.habitat === 'water' && tb.habitat === 'land') return false;
   if (ta.habitat === 'land' && tb.habitat === 'water') return false;
   const ma = ta.mass * growthOf(a) ** 3, mb = tb.mass * growthOf(b) ** 3;
-  const limit = ta.diet === 'carnivore' ? 1.6 : 0.45;
+  // (a bold hunter takes on bigger prey, and more dangerous: temper.ts)
+  const dare = BOLD_PREY ** temperOf(a.genome).bold;
+  const limit = (ta.diet === 'carnivore' ? 1.6 : 0.45) * dare;
   if (mb > ma * limit) return false;
   // too well armed / armoured to be worth it?
   const threat = tb.attack * (1 - ta.defense) / Math.max(1, ta.maxHealth);
-  return threat < 0.12;
+  return threat < 0.12 * dare;
 }
 
 // --- one creature's life, one step ---------------------------------------------------------------
@@ -89,13 +93,22 @@ function decide(w: World, c: Creature): void {
   const S = w.surface;
   const t = c.traits;
   const asleep = c.action === 'sleep';
-  const sight = t.vision * (asleep ? 0.35 : 1) * (S.night(c, w.time) && !t.nocturnal ? 0.6 : 1);
+  // its temperament (temper.ts: each tendency 0 is the behaviour its body alone gives it)
+  const tp = temperOf(c.genome);
+  const herding = Math.min(1, Math.max(0, t.herding + HERD_SHIFT * tp.herd));
+  // (a wary body keeps watch: it runs from a hunter while it is further off, sees one further than it
+  // looks for anything else, and sleeps lighter; a bold one lets it come nearer — and eats the faster for
+  // keeping its head down: motion.ts)
+  const flight = FLIGHT ** -tp.bold;
+  const idleFlight = tp.bold === 0 ? 1 : Math.sqrt(flight);
+  const sight = t.vision * (asleep ? Math.min(1, 0.35 * flight) : 1) * (S.night(c, w.time) && !t.nocturnal ? 0.6 : 1);
   const near = nearby(w, c, sight, NEAR);
+  const watch = flight > 1 ? nearby(w, c, sight * Math.min(flight, 1.5), WATCH) : near;
 
   // 1. danger — the nearest thing that hunts us (or just bit us)
   let threat: Creature | null = null;
   let threatD = Infinity;
-  for (const o of near) {
+  for (const o of watch) {
     if (o === c) continue;
     const bitUs = o.id === c.attacker && w.time - c.attackedAt < 4;
     if (!bitUs && !preysOn(o, c)) continue;
@@ -111,7 +124,9 @@ function decide(w: World, c: Creature): void {
       const charging = hunting && o.chaseT > 0;
       // (a stalker matched to its ground creeps nearer before it is made out: see selection.ts)
       const reach = charging ? (o.target === c.id ? 1 : 0.6) : hunting ? 0.5 * (SEEN_FLOOR + (1 - SEEN_FLOOR) * seenAs(w, o)) : o.action === 'sleep' ? 0.15 : 0.4;
-      if (d > sight * reach) continue;
+      // (its temperament moves it most for a hunter that is hunting: a wary body that ran from every
+      // resting one as far off would spend its days running)
+      if (d > sight * reach * (hunting ? flight : idleFlight)) continue;
     }
     if (d < threatD) {
       threatD = d;
@@ -121,7 +136,7 @@ function decide(w: World, c: Creature): void {
   // an alarm runs through a herd: kin bolting from a hunter set the rest running from it too, before
   // they've seen it themselves (and wake the sleepers)
   let alarmed = false;
-  if (!threat && t.herding > 0.3) {
+  if (!threat && herding > 0.3) {
     for (const o of near) {
       // only close kin carry the alarm, and only about a hunter that is close enough to matter
       if (o === c || o.species !== c.species || o.action !== 'flee') continue;
@@ -173,8 +188,10 @@ function decide(w: World, c: Creature): void {
   if (c.action === 'mate' && c.breedCooldown <= 0) return;
 
   // 2. sleep — when tired at its time of day; a sleeper keeps sleeping until rested
+  // (its time of day: its eyes' day or night, moved earlier or later by its temperament's hours)
   const night = S.night(c, w.time);
-  const myNight = t.nocturnal ? !night : night;
+  const dark = tp.hours === 0 ? night : S.night(c, w.time - hoursShift(tp));
+  const myNight = t.nocturnal ? !dark : dark;
   if (asleep && c.fatigue > 0.1 && hunger < 0.9) return;
   if ((c.fatigue > 0.9 || (c.fatigue > 0.5 && myNight)) && hunger < 0.8) {
     // a flier roosts in the crown of the nearest broadleaf it can reach, out of reach of anything that
@@ -251,7 +268,7 @@ function decide(w: World, c: Creature): void {
     // no one in sight: call — head for the nearest of its kind within earshot (solitary hunters and
     // scattered shoals would otherwise never meet)
     // roaming hunters range far wider to find a mate than herd animals ever need to
-    const far = nearby(w, c, t.vision * SCENT * (t.diet === 'carnivore' ? 2 : 1), SCENT_BUF);
+    const far = nearby(w, c, t.vision * SCENT * (t.diet === 'carnivore' ? 2 : 1) * ROAM_SEARCH ** tp.roam, SCENT_BUF);
     let call: Creature | null = null;
     let cd = Infinity;
     for (const o of far) {
@@ -302,8 +319,16 @@ function decide(w: World, c: Creature): void {
       return;
     }
   }
+  // …and a caring parent keeps close to its young while they grow (it watches over them: see findFood)
+  if (tp.care > 0) {
+    const young = near.find((o) => o.parent === c.id && o.alive && o.age < o.traits.maturity);
+    if (young && S.dist(c, young) > 2 + t.radius * 2) {
+      S.aim(c, S.around(young, c.wanderSeed + w.time * 0.3, 1 + t.radius * 2));
+      return;
+    }
+  }
   if ((t.diet === 'carnivore' || t.diet === 'omnivore') && hunger > 0.45) {
-    const far = nearby(w, c, t.vision * SCENT, SCENT_BUF);
+    const far = nearby(w, c, t.vision * SCENT * ROAM_SEARCH ** tp.roam, SCENT_BUF);
     let best: Creature | null = null;
     let bd = Infinity;
     for (const o of far) {
@@ -319,12 +344,13 @@ function decide(w: World, c: Creature): void {
       return;
     }
   }
-  const herd = t.herding > 0 ? S.centroid(near, (o) => o !== c && o.species === c.species) : null;
+  const herd = herding > 0 ? S.centroid(near, (o) => o !== c && o.species === c.species) : null;
   // a well-fed flier sometimes ranges far — the trip is flown
   // (rolled at every deliberation, so the odds are per ~0.6 s: about one roam per half-minute adrift)
-  const wanderR = t.flies && hunger < 0.3 && w.rng() < 0.02 ? 24 + t.flySpeed * 3 : 6 + t.speed * 4;
+  // (a roamer's strolls reach further, a stay-at-home's less: temper.ts)
+  const wanderR = (t.flies && hunger < 0.3 && w.rng() < 0.02 ? 24 + t.flySpeed * 3 : 6 + t.speed * 4) * ROAM ** tp.roam;
   let to = S.ahead(c, (w.rng() - 0.5) * 1.6, wanderR);
-  if (herd && S.dist(c, herd) > 5) to = S.pull(to, herd, t.herding, 0.7);
+  if (herd && S.dist(c, herd) > 5) to = S.pull(to, herd, herding, 0.7);
   // keep the destination inside the world (a target past the edge was never reached: the walker
   // turned back at the wall, but a flier on a long trip slid along it forever)
   S.aim(c, S.keepInside(to, 10));
@@ -352,6 +378,8 @@ function findFood(w: World, c: Creature, near: Creature[], sight: number, hunger
   const eatsPlants = t.diet === 'herbivore' || t.diet === 'omnivore';
   const eatsFruit = t.diet === 'herbivore' || t.diet === 'omnivore' || t.diet === 'nectar';
   const eatsMeat = t.diet === 'carnivore' || t.diet === 'omnivore';
+  // (a scavenger's carcasses and clutches count for more, its prey for less; a hunter's the other way)
+  const scav = eatsMeat ? SCAV * temperOf(c.genome).scav : 0;
 
   let best = -Infinity;
   let pick: { action: Action; target: number; at: Place } | null = null;
@@ -367,7 +395,7 @@ function findFood(w: World, c: Creature, near: Creature[], sight: number, hunger
     for (const k of w.corpses) {
       const d = S.dist(c, k);
       if (d > sight || !reachable(w, c, k)) continue;
-      consider(30 - d * 0.5 + Math.min(20, k.meat * 0.1), 'scavenge', k.id, k);
+      consider(30 - d * 0.5 + Math.min(20, k.meat * 0.1) + scav, 'scavenge', k.id, k);
     }
     // a clutch left unguarded: eggs of another kind (raided only when properly hungry)
     if (hunger > 0.35) {
@@ -376,7 +404,7 @@ function findFood(w: World, c: Creature, near: Creature[], sight: number, hunger
         const d = S.dist(c, e);
         if (d > sight || !reachable(w, c, e)) continue;
         const guarded = w.creatures.some((o) => o.id === e.mother && o.alive && S.dist(e, o) < 3);
-        consider(22 - d * 0.6 - (guarded ? 14 : 0), 'scavenge', e.id, e);
+        consider(22 - d * 0.6 - (guarded ? 14 : 0) + 0.6 * scav, 'scavenge', e.id, e);
       }
     }
   }
@@ -396,7 +424,8 @@ function findFood(w: World, c: Creature, near: Creature[], sight: number, hunger
       // the easiest prey alone ate the valley's small kinds out and left the big ones be)
       const go = growthOf(o);
       const worth = 6 * Math.min(1, ((o.traits.maxEnergy * 0.8 + 30) * go * go) / (t.maxEnergy * 0.6));
-      consider((t.diet === 'carnivore' ? 22 : 8) - d * 0.6 + ease + worth, 'hunt', o.id, o);
+      // (a young one beside a caring parent is guarded: temper.ts)
+      consider((t.diet === 'carnivore' ? 22 : 8) - d * 0.6 + ease + worth - 0.8 * scav - guardOf(w, o, near), 'hunt', o.id, o);
     }
   }
   // fruit
@@ -476,6 +505,18 @@ function reachable(w: World, c: Creature, at: Place): boolean {
   if (t.ashore >= BREATHES_AIR || w.surface.height(at) <= w.surface.level(at) + 0.1) return true;
   const pace = t.speed * (t.locomotion === 'swim' ? 0.15 + 0.85 * t.walk : 1);
   return w.surface.dist(c, at) <= Math.max(0, t.ashore - c.dry) * pace * 0.3;
+}
+
+/** How well a young one is guarded: a caring parent of its kind close beside it makes it a worse target
+ *  (GUARD × its care; nothing for a grown one, or an uncaring parent's). */
+function guardOf(w: World, o: Creature, near: Creature[]): number {
+  if (o.parent === null || o.age >= o.traits.maturity) return 0;
+  for (const p of near) {
+    if (p.id !== o.parent) continue;
+    const care = temperOf(p.genome).care;
+    return care > 0 && p.alive && w.surface.dist(o, p) < 4 + p.traits.radius * 2 ? GUARD * care : 0;
+  }
+  return 0;
 }
 
 /** how far, at the least, a body is seen against its ground (× sight): the best-matched coat is still seen

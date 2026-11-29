@@ -9,6 +9,7 @@ import type { Place } from './surface';
 import { climateOf, AIRBORNE, ALGAE_ENERGY, aName, canStand, cellOf, CLIMB, COURT_TIME, EGG_ENERGY, FRUIT_ENERGY, GRASS_ENERGY, growthOf, INTAKE, log, MEAT_ENERGY, SINK, SOAR_BANK, speciesById, type Creature, type World } from './model';
 import { breed, die } from './population';
 import { COVER_MASS, hidden, nearestBush } from './behaviour';
+import { BLOWN, heedOf, temperOf } from './temper';
 
 /** Carry out the current action for one step: steer, move, and eat / bite / mate on arrival. */
 export function act(w: World, c: Creature, dt: number): void {
@@ -86,7 +87,7 @@ export function act(w: World, c: Creature, dt: number): void {
         // crop the cell underfoot
         const k = here;
         const per = c.action === 'graze' ? GRASS_ENERGY : ALGAE_ENERGY;
-        const rate = (INTAKE[t.diet][c.action === 'graze' ? 'grass' : 'algae'] ?? 1) * t.metabolism; // energy/s
+        const rate = (INTAKE[t.diet][c.action === 'graze' ? 'grass' : 'algae'] ?? 1) * t.metabolism * heedOf(c); // energy/s
         const bite = Math.min(field[k], (rate / per) * dt);
         field[k] -= bite;
         c.energy += bite * per;
@@ -110,7 +111,7 @@ export function act(w: World, c: Creature, dt: number): void {
         pace = 0.85;
       } else {
         // a fruit every ~1.2 s
-        const rate = (INTAKE[t.diet].fruit ?? 1) * t.metabolism;
+        const rate = (INTAKE[t.diet].fruit ?? 1) * t.metabolism * heedOf(c);
         const per = FRUIT_ENERGY * (1 + t.mass * 0.6); // a big animal strips a bush faster for the same fruit count
         const take = Math.min(p.fruit, (rate / per) * dt);
         p.fruit -= take;
@@ -151,7 +152,7 @@ export function act(w: World, c: Creature, dt: number): void {
         pace = 1;
       } else {
         c.action = 'eat';
-        const bite = Math.min(k.meat, (INTAKE[t.diet].meat ?? 1) * t.metabolism * dt);
+        const bite = Math.min(k.meat, (INTAKE[t.diet].meat ?? 1) * t.metabolism * heedOf(c) * dt);
         k.meat -= bite;
         c.energy += bite * MEAT_ENERGY;
         if (c.energy > t.maxEnergy * g * 0.97) done(c);
@@ -178,6 +179,13 @@ export function act(w: World, c: Creature, dt: number): void {
       // seconds, rather than run itself to death behind something faster
       const dash = reach + 2.5 + t.sprint * 0.9;
       const bolted = prey.action === 'flee' && prey.target === c.id;
+      // a stalk blown far off is given up: a wary animal (temper.ts) that spots the stalker while it is still
+      // well beyond its dash, and runs, has seen it in time (it is the only kind that sees one so far off)
+      if (bolted && c.action === 'hunt' && c.chaseT <= 0 && !t.flies && d > dash * BLOWN && temperOf(prey.genome).bold < 0) {
+        done(c);
+        c.decideIn = 2.5;
+        break;
+      }
       if (c.chaseT > 0 || d < dash || bolted || t.flies) {
         c.chaseT += dt;
         pace = t.sprint / t.speed;

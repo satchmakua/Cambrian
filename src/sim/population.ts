@@ -12,6 +12,7 @@ import { mix32, unitHash } from '../engine/rng';
 import { mutate } from '../engine/mutate';
 import { aName, ALGAE_ENERGY, bodyOf, canStand, CORPSE_LIFE, FRUIT_ENERGY, GRASS_ENERGY, DECIDE_EVERY, growthOf, GUILD_SHARE, guildOf, HATCH_TIME, liveCount, log, MUTATION_CHANCE, RARE, RARE_HUNTER, softPop, SPECIES_SHARE, speciesById, WORLD_MUTATION, type Creature, type DeathCause, type Egg, type Species, type World } from './model';
 import { fitOf, holdDiet, speciesFor, successorOf, variant } from './species';
+import { broodOf, HEAD_START, inherited, TEMPER, temperOf, withTemper } from './temper';
 
 /** Find a spawn point suited to a habitat, near a place if given (within `spread` of it, along both axes). */
 export function spawnPoint(w: World, t: Traits, near?: Place, spread = 14): Place {
@@ -62,6 +63,12 @@ export function spawn(w: World, genome: Genome, species: Species, at: Place, adu
     soarT: 0,
     dry: 0,
   };
+  // (a newborn of a caring line is born further along the way to grown: temper.ts)
+  const care = adult ? 0 : temperOf(genome).care;
+  if (care > 0) {
+    c.age = care * HEAD_START * traits.maturity;
+    c.breedCooldown -= c.age;
+  }
   w.creatures.push(c);
   species.alive++;
   species.born++;
@@ -305,7 +312,8 @@ export function breed(w: World, a: Creature, m: Creature | null): void {
   if (!sp) return;
   // an egg-layer's clutch runs one larger than a live-bearer's litter (eggs are cheaper, and many
   // never hatch)
-  const n = t.litter + (m && t.oviparous ? 1 : 0);
+  // (…and a caring one has fewer young, a careless one more: temper.ts)
+  const n = broodOf(t.litter + (m && t.oviparous ? 1 : 0), temperOf(a.genome).care, unitHash(w.seed, w.stepCount, a.id, 0xb700d));
   let nest: number | undefined;
   for (let i = 0; i < n && liveCount(w) < w.cap; i++) {
     // a pair's young are a cross of both (a budder's are its own genome); a mutation sometimes rides
@@ -319,6 +327,8 @@ export function breed(w: World, a: Creature, m: Creature | null): void {
       holdDiet(genome, from, unitHash(w.seed, w.stepCount, a.id, i, 0xd1e7));
       w.tally.mutations++;
     }
+    // its temperament: its parents' mean, strayed a little (never on a parent's own genome)
+    if (TEMPER.on) genome = withTemper(genome, inherited(a.genome, m ? m.genome : null, mix32(w.seed, w.stepCount, a.id, i, 0x7e3)), [a.genome, m ? m.genome : null]);
     const ct = bodyOf(genome).traits;
     // a body too far gone is never born (an egg of one never hatches: see hatch)
     if (!egg && fitOf(w, genome, species) < STILLBORN) {

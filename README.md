@@ -42,7 +42,10 @@ each species lives on the globe and replays how it spread over a century. Creatu
 build (a trot, a bound, a stride, a waddle, a scuttle) with their feet planted on the ground,
 uphill and down. They call through a vocal tract made from the body (a bear's long and low, a
 bird's short and bright), and their faces show what they are going through: eyes wide and ears
-laid back in flight, a stare on the stalk, a wince when bitten. The screens:
+laid back in flight, a stare on the stalk, a wince when bitten. Beside its body each has a **temperament**,
+inherited and selected as the body is: how bold it is, how close it keeps to its kind, when it wakes, how
+far it ranges, how it keeps its young, and whether a meat-eater hunts or scavenges. A hunted kind grows
+warier, and its species card shows how far it has moved. The screens:
 
 - **Breed.** The Biomorphs loop: nine divergent mutant offspring, click one to make it the parent;
   directed pressures, the Menagerie (MAP-Elites), lineage tree, `CAM2:` sharing, glTF export,
@@ -113,6 +116,9 @@ left; click an offspring on the right to make it the next parent; the family tre
 you revisit/branch from any ancestor. Copy the `CAM2:` string to share a creature, or paste one and
 hit Load to regrow it. The **Studio** and **World** tabs next to the title open the inspection bench
 and the ecosystem; `Esc` (or ☰) opens the menu.
+
+How temperaments move over the years, each starter valley beside itself without its hunters:
+`npx vite-node scripts/temper-report.ts -- --seeds 1,2,3 --years 6`.
 
 A valley run on for years with no browser, and what evolution did in it (species that last, bodies
 that hold together, the lines' depth in generations): `npx vite-node scripts/valley-report.ts -- --seeds

@@ -5,13 +5,15 @@
  *
  *   npx vite-node scripts/valley-fingerprint.ts -- --seeds 1,2,3 --days 24 --every 6
  *
- * Run it before the change and after it: the lines must be the same.
+ * Run it before the change and after it: the lines must be the same. `--temper off` runs it with births giving
+ * no temperaments (sim/temper.ts), which must match a fingerprint taken before there were any.
  */
 import { createHash } from 'node:crypto';
 import { createWorld, release, stepWorld, STEP, DAY_LENGTH } from '../src/sim/world';
 import { genomeOfMorphotype } from '../src/engine/random';
 import { starterCast } from '../src/sim/cast';
 import { saveWorld } from '../src/sim/persist';
+import { TEMPER } from '../src/sim/temper';
 
 const arg = (name: string, dflt: string) => {
   const i = process.argv.indexOf(`--${name}`);
@@ -20,6 +22,7 @@ const arg = (name: string, dflt: string) => {
 const seeds = arg('seeds', '1,2,3').split(',').map(Number);
 const days = Number(arg('days', '24'));
 const every = Number(arg('every', String(Math.max(1, Math.round(days / 4)))));
+TEMPER.on = arg('temper', 'on') !== 'off';
 
 for (const seed of seeds) {
   // (populated as a new game's standard valley is, and as the valley report does)

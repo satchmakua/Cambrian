@@ -18,6 +18,7 @@ import { TreeOfLife } from './TreeOfLife';
 import { SpeciesCard } from './SpeciesCard';
 import { useWorldUi, getWorld, populate, starterCast, strangerGenome, bumpVersion, changed, autosave, downloadWorld, isPlanet, readyWorld, simRate, worldSetup, type Snapshot } from './worldStore';
 import { DAY_LENGTH, YEAR_DAYS, bredFromHere, dayNumber, liveCount, release, speciesById, stepWorld, type Creature, type HistorySample, type World } from '../sim/world';
+import { temperOf, temperWords } from '../sim/temper';
 import { genomeOfMorphotype } from '../engine/random';
 import { MUTATION_DIAL, bloom, cull, forceWeather, glut, heal, makeBreed, setGodMode, setImmigration, setMutation, smite } from '../sim/god';
 import { inAdoptedLine } from '../sim/evolution';
@@ -950,6 +951,7 @@ export function WorldView({ founder, lineageRoot = null, onExit, onAdopt, onMenu
             <dt>armour</dt><dd>{Math.round(sel.traits.defense * 100)}%</dd>
             <dt>mass</dt><dd>{sel.traits.mass.toFixed(2)}</dd>
             <dt title="how well its body is made, against its line's first founder: a poorer one burns more and is passed over by mates">build</dt><dd>{Math.round(sel.fit * 100)}%</dd>
+            <dt title="its temperament: how it tends to behave, its parents' mean and a little of its own; it is inherited and selected as its body is">temper</dt><dd>{temperWords(temperOf(sel.genome), sel.traits.diet === 'carnivore' || sel.traits.diet === 'omnivore').join(', ') || 'even'}</dd>
             <dt>offspring</dt><dd>{sel.children}{sel.kills ? ` · ${sel.kills} kills` : ''}</dd>
           </dl>
           <Lineage genome={sel.genome} speciesId={sel.speciesId} />

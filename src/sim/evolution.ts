@@ -4,7 +4,9 @@
  *
  * Pure: reads a World, changes nothing.
  */
-import type { Genome } from '../engine/genome';
+import type { Genome, Temper } from '../engine/genome';
+import type { Phenotype } from '../engine/grow';
+import { meanTemper, temperFrom } from './temper';
 import type { Biome } from './terrain';
 import { howItDiffers } from './lineage';
 import { bodyOf, speciesById, type DeathTally, type Species, type TrendSample, type World, type FilmFrame } from './world';
@@ -53,6 +55,9 @@ export interface SpeciesProfile {
   film: FilmFrame[];
   /** the player has adopted its line (it, or a species it descends from) */
   adopted: boolean;
+  /** its temperament (temper.ts): its living members' mean and spread (its last trend sample's once it is
+   *  gone), and its members' mean when its trends began; null when none of it has ever had one */
+  temper: { now: Temper; sd: Temper | null; at: Temper; nocturnal: boolean } | null;
 }
 
 /** Is `id` in a line the player has adopted — that species, or one it descends from? */
@@ -78,11 +83,16 @@ export function speciesProfile(w: World, id: number): SpeciesProfile | null {
   const sp = speciesById(w, id);
   if (!sp) return null;
   const members = w.creatures.filter((c) => c.alive && c.species === id);
-  // the commonest body: offspring born without a mutation carry their parent's very genome object
-  const tally = new Map<Genome, number>();
-  for (const c of members) tally.set(c.genome, (tally.get(c.genome) ?? 0) + 1);
+  // the commonest body: offspring born without a mutation share their parent's body (by its grown body, not
+  // its genome object: young that differ only in their temperament are one body)
+  const tally = new Map<Phenotype, { g: Genome; n: number }>();
+  for (const c of members) {
+    const k = bodyOf(c.genome).phenotype, e = tally.get(k);
+    if (e) e.n++;
+    else tally.set(k, { g: c.genome, n: 1 });
+  }
   let now = sp.founder, best = 0;
-  for (const [g, n] of tally) if (n > best) [now, best] = [g, n];
+  for (const { g, n } of tally.values()) if (n > best) [now, best] = [g, n];
   const t = members.find((c) => c.genome === now)?.traits;
   const ground = new Map<Biome, number>();
   for (const c of members) {
@@ -124,5 +134,15 @@ export function speciesProfile(w: World, id: number): SpeciesProfile | null {
     causes: { ...sp.causes },
     differs: howItDiffers(sp.founder, now),
     trend: sp.trend,
+    temper: temperProfile(sp, members.map((c) => c.genome), ref.nocturnal),
   };
+}
+
+function temperProfile(sp: Species, genomes: Genome[], nocturnal: boolean): SpeciesProfile['temper'] {
+  const first = sp.trend.find((x) => x.temper);
+  const at = first?.temper ? temperFrom(first.temper) : temperFrom([]);
+  const m = meanTemper(genomes);
+  if (m) return { now: m.mean, sd: m.sd, at, nocturnal };
+  const last = [...sp.trend].reverse().find((x) => x.temper);
+  return last?.temper ? { now: temperFrom(last.temper), sd: null, at, nocturnal } : null;
 }

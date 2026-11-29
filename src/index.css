@@ -3606,6 +3606,33 @@ body,
   color: #d58a82;
 }
 
+.species-card .temper {
+  display: grid;
+  gap: 2px;
+}
+
+.species-card .temper-row {
+  display: grid;
+  grid-template-columns: 1fr 92px 1fr;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: #8a96a6;
+}
+
+.species-card .temper-row .end {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.species-card .temper-row .end.hi {
+  text-align: left;
+}
+
+.species-card .temper-row .end.on {
+  color: var(--fg);
+}
+
 .species-card .deaths-total {
   display: flex;
   height: 8px;

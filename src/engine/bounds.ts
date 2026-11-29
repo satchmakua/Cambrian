@@ -46,6 +46,7 @@ export const GENE_BOUNDS = {
     sat: [0, 1] as [number, number],
     light: [0.2, 0.8] as [number, number],
   },
+  temper: [-1, 1] as [number, number], // each tendency of a temperament (Genome.temper)
 } as const;
 
 /** Clamp a value to an inclusive [min, max] bound. */
