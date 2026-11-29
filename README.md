@@ -27,7 +27,11 @@ animal, planets and scenarios, and a weekly challenge gives everyone the same wo
 result code to compare. Evolution shows as it happens: a split, a new name, a discovery or the
 end of a line slows time, turns the camera to it and dissolves the ancestor's body into the
 descendant's. A pass of time ends on its moments replayed. On a planet, **◍ ranges** draws where
-each species lives on the globe and replays how it spread over a century. The screens:
+each species lives on the globe and replays how it spread over a century. Creatures go by their
+build (a trot, a bound, a stride, a waddle, a scuttle) with their feet planted on the ground,
+uphill and down. They call through a vocal tract made from the body (a bear's long and low, a
+bird's short and bright), and their faces show what they are going through: eyes wide and ears
+laid back in flight, a stare on the stalk, a wince when bitten. The screens:
 
 - **Breed.** The Biomorphs loop: nine divergent mutant offspring, click one to make it the parent;
   directed pressures, the Menagerie (MAP-Elites), lineage tree, `CAM2:` sharing, glTF export,

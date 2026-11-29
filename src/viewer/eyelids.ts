@@ -8,6 +8,10 @@ import { createContext } from 'react';
 export interface LidControl {
   /** 0 wide awake … 1 shut (asleep) */
   shut: number;
+  /** 0 … 1 the lids drawn back past their open rest, the whites showing (alarm) */
+  wide?: number;
+  /** 0 … 1 a squint (a stare, a wince) */
+  narrow?: number;
   /** false: no blinking (stills — a portrait must not catch the lids mid-blink) */
   blink?: boolean;
 }

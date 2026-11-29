@@ -10,6 +10,8 @@ import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
 import * as THREE from 'three';
 import { CreatureMesh } from '../../viewer/CreatureMesh';
 import { createRig, poseRig, SLEEP_DROP } from '../../viewer/rig';
+import { createPlant, plantFeet, type GroundFn } from '../../viewer/plant';
+import { EarContext, faceOf, type EarControl } from '../../viewer/expression';
 import { FlightContext, wingbeat, type FlightControl } from '../../viewer/flight';
 import { LidContext, type LidControl } from '../../viewer/eyelids';
 import { JawContext, type JawControl } from '../../viewer/mouths/jaw';
@@ -118,8 +120,17 @@ function Body({ c, world, R, selected, onPick }: { c: Creature; world: World; R:
   const place = rigOf(phenotype);
   const ref = useRef<THREE.Group>(null);
   const rig = useMemo(() => createRig(phenotype), [phenotype]);
+  // its feet, planted on the ground as it goes (viewer/plant.ts): the ground under a point is out along the
+  // planet's up there
+  const plant = useMemo(() => createPlant(rig), [rig]);
+  const groundAt = useMemo<GroundFn>(() => (p, up) => {
+    const h = world.surface.height({ x: p.x, y: p.y, z: p.z });
+    up.copy(p).normalize();
+    p.copy(up).multiplyScalar(R + h);
+  }, [world, R]);
   const jaw = useMemo<JawControl>(() => ({ open: 0 }), []);
-  const lids = useMemo<LidControl>(() => ({ shut: 0 }), []);
+  const lids = useMemo<LidControl>(() => ({ shut: 0, wide: 0, narrow: 0 }), []);
+  const ears = useMemo<EarControl>(() => ({ back: 0, up: 0 }), []);
   const flight = useMemo<FlightControl | null>(() => (traits.winged ? { spread: 0, flap: 0 } : null), [traits.winged]);
   const swimmer = traits.habitat === 'water' || traits.locomotion === 'swim' || traits.locomotion === 'drift';
   const P = useRef(null as unknown as { p: Vec3; f: Vec3; sleep: number; eat: number; alt: number; fly: number; beat: number; climb: number; display: number; stalk: number; turn: number; bob: number });
@@ -157,7 +168,6 @@ function Body({ c, world, R, selected, onPick }: { c: Creature; world: World; R:
     const turnNow = Math.atan2(dot(cross(was, S.f), S.p), dot(was, S.f)) / dt;
     S.turn += (turnNow - S.turn) * Math.min(1, dt * 4);
     S.sleep += ((c.action === 'sleep' ? 1 : 0) - S.sleep) * Math.min(1, dt * 2);
-    lids.shut = Math.min(1, S.sleep * 1.4);
     const feeding = c.action === 'graze' || c.action === 'eat' || c.action === 'forage' || c.action === 'filter';
     S.eat += ((feeding && c.speed < 0.6 ? 1 : 0) - S.eat) * Math.min(1, dt * 3);
     const s = growthOf(c);
@@ -204,9 +214,17 @@ function Body({ c, world, R, selected, onPick }: { c: Creature; world: World; R:
     g.position.set(S.p[0], S.p[1], S.p[2]).multiplyScalar(R + y);
     faceOn(g, S.p, S.f, -THREE.MathUtils.clamp(S.climb * 0.12, -0.35, 0.35) * S.fly, -THREE.MathUtils.clamp(S.turn * 0.45, -0.6, 0.6) * S.fly);
     g.scale.setScalar(s);
-    const open = c.action === 'hunt' ? 1.35 : c.action === 'flee' ? 0.55 : S.eat > 0.4 ? 0.3 + 0.45 * Math.max(0, Math.sin(S.bob * 9)) : 0;
+    if (lod.detail === 'full') plantFeet(rig, plant, dt, groundAt, swimmer || ground < L || S.alt > 0.01 ? 0 : 1);
+    // its face, as the valley's actors set theirs (viewer/expression.ts)
+    const face = faceOf({ action: c.action, sleep: S.sleep, eat: S.eat, chew: Math.max(0, Math.sin(S.bob * 9)), stalk: S.stalk, display: S.display, bitten: world.time - c.attackedAt, calling: 0 });
     S.bob += dt;
-    jaw.open += (open - jaw.open) * Math.min(1, dt * 8);
+    const ease = Math.min(1, dt * 8);
+    jaw.open += (face.jaw - jaw.open) * ease;
+    lids.shut = face.shut;
+    lids.wide! += (face.wide - lids.wide!) * ease;
+    lids.narrow! += (face.narrow - lids.narrow!) * ease;
+    ears.back += (face.earsBack - ears.back) * Math.min(1, dt * 6);
+    ears.up += (face.earsUp - ears.up) * Math.min(1, dt * 6);
   });
   return (
     <group ref={ref}>
@@ -214,7 +232,9 @@ function Body({ c, world, R, selected, onPick }: { c: Creature; world: World; R:
         <JawContext.Provider value={jaw}>
           <FlightContext.Provider value={flight}>
             <LidContext.Provider value={lids}>
-              <CreatureMesh phenotype={phenotype} skinMode={skin ? 'hybrid' : 'capsules'} quality={skin ?? plainSkin(lod.distant)} lazyShell={!skin} rig={rig} detail={lod.detail} carved={false} fur={selected && lod.detail === 'full'} />
+              <EarContext.Provider value={ears}>
+                <CreatureMesh phenotype={phenotype} skinMode={skin ? 'hybrid' : 'capsules'} quality={skin ?? plainSkin(lod.distant)} lazyShell={!skin} rig={rig} detail={lod.detail} carved={false} fur={selected && lod.detail === 'full'} />
+              </EarContext.Provider>
             </LidContext.Provider>
           </FlightContext.Provider>
         </JawContext.Provider>

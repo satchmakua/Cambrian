@@ -21,6 +21,7 @@ import { buildMeshData, type MeshFeature } from './meshData';
 import { dorsalSpikeGeometry, scutePlan, scuteGeometries, TAIL_STING } from './scutes';
 import { eyeVariant, earVariant } from './partStyles';
 import { earGeometry, lowEar } from './ear';
+import { EAR_BACK, EAR_OUT, EAR_UP, EarContext, LID_NARROW, LID_WIDE } from './expression';
 import { Mouth } from './mouths';
 import type { Carve } from './bodyField';
 import type { SkinSurface } from './mouthLine';
@@ -1181,7 +1182,9 @@ function Eye({ f, socket, iris, lid, seed, skin, phenotype }: { f: MeshFeature; 
   const phase = useMemo(() => ((seed >>> 0) % 997) / 997, [seed]);
   useFrame((st) => {
     if (!lidded || !upper.current || !lower.current) return;
-    const close = Math.max(lids ? lids.shut : 0, lids?.blink === false || brille ? 0 : blinkAt(st.clock.elapsedTime, phase));
+    // (a squint closes them part way, a stare of alarm draws them back past their open rest)
+    const wide = lids?.wide ?? 0;
+    const close = Math.max(lids ? lids.shut : 0, LID_NARROW * (lids?.narrow ?? 0), lids?.blink === false || brille ? 0 : blinkAt(st.clock.elapsedTime, phase)) - LID_WIDE * wide;
     // open: the upper margin rides ~35° above the eye's equator, the lower ~42° below; shut: they meet
     // a little below centre
     upper.current.rotation.x = open.upper + close * (LID_SHUT.upper - open.upper);
@@ -2308,6 +2311,15 @@ function Ear({ f, color, belly, skin, origin, bare = false, low = false, coat, f
   // in the shadow of a mouse's big round cup, a dark slot. Another's is the pale fur of its belly over
   // pink: in the coat's dark foot tone, maroon, a cat's and a dog's ears were dark paper triangles)
   // (a small low ear's hollow is furred, the coat paling toward the belly: no flesh shows in it — see lowEar)
+  // laid back or pricked as its owner's face sets them (expression.ts), turning about its base
+  const ears = useContext(EarContext);
+  const turn = useRef<THREE.Group>(null);
+  const side = origin[0] >= 0 ? 1 : -1;
+  useFrame(() => {
+    const g = turn.current;
+    if (!g || !ears) return;
+    g.rotation.set(-EAR_BACK * ears.back + EAR_UP * ears.up, 0, side * EAR_OUT * ears.back);
+  });
   const innerColor = useMemo(
     () =>
       bare
@@ -2318,7 +2330,7 @@ function Ear({ f, color, belly, skin, origin, bare = false, low = false, coat, f
     [belly, bare, low, coat, color],
   );
   return (
-    <group>
+    <group ref={turn}>
       {skin ? (
         <mesh geometry={geo.outer} material={skin} castShadow />
       ) : (
