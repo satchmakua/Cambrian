@@ -4,16 +4,27 @@
 > mutate across generations into wildly different forms: steer a blob toward a rodent, a
 > rodent toward a shark, a shark toward a tiger. Purely for fun and curiosity.
 
-![Twelve generations in the breeder: pick one of nine offspring and it becomes the next parent](docs/img/breed.gif)
+![Ten generations of a wyvern in the breeder: pick one of nine offspring and it becomes the next parent](docs/img/breed.gif)
 
 A 3D artificial-evolution toy. Creatures are *grown* from a generative genome, mutated and
 selected, either by you (a Biomorphs-style breeder) or by directed pressures, so you can
 walk a lineage from a scurrying blob to a finned giant to a striped quadruped. Then you
 can release them into a world and watch what becomes of them.
 
-![The World screen: a valley in the rain, with a census of the species living in it](docs/img/world.jpg)
+![Sixteen of the thirty body plans the genome grows: a cat, a dog, a deer, a bear, a hawk, a songbird, a dragon, a wyvern, a crocodile, a spider, an insect, a crab, an octopus, a shark, a tortoise and a ratite](docs/img/creatures.jpg)
 
-![The Studio screen: one creature from four views, with its measurements and body plan](docs/img/studio.png)
+![One line of wyverns bred for ten generations, with two branches: slate-blue turning violet along the main line, the first branch growing into a heavier, crested dragon](docs/img/tree.jpg)
+
+<p>
+  <img src="docs/img/planet.jpg" alt="A planet from orbit: continents and a sea, clouds from its weather fronts, ice at the poles, the atmosphere's rim" width="49%">
+  <img src="docs/img/designer.jpg" alt="The planet designer in the new-game menu: presets, the planet's map baked from its design, and the first creature shown behind the menu" width="49%">
+</p>
+<p>
+  <img src="docs/img/world.jpg" alt="The World screen: a valley in the rain, with a census of the species living in it" width="49%">
+  <img src="docs/img/ranges.jpg" alt="Ranges on the planet: where each species lives, in its census colour" width="49%">
+</p>
+
+![The Studio screen: a dragon from four views, with its measurements and body plan](docs/img/studio.jpg)
 
 **Status:** 🟢 Parts 1 and 2 are complete (the breeder, the creature grammar, fidelity), and
 **Part 3 is live: the creatures have a world** and evolve in it. That world is a valley, or
