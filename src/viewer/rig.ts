@@ -27,6 +27,30 @@ import type { Phenotype } from '../engine/grow';
 import type { Vec3 } from '../engine/genome';
 import { buildFieldPrims, roundConeDist } from './bodyField';
 
+/**
+ * How a body goes, read off its build (rigTemplate):
+ *   - trot: four column legs, long enough to reach — the diagonals together, and at a run a rotary gallop;
+ *   - bound: four short column legs (a rodent's, a weasel's) — a trot at a walk, and at a run the forelegs
+ *     strike together and the hind pair together half a cycle on, the back coiling and stretching between;
+ *   - stride: two long legs, one after the other;
+ *   - waddle: two short legs set wide (a duck's, a hawk's afoot), or a shelled sprawler's — short quick steps,
+ *     the body rocking over each foot as it takes the weight;
+ *   - scuttle: six legs and more — quick short steps in alternating tripods (a wave running forward down a
+ *     long body's many pairs);
+ *   - sprawl: four legs splayed out to the sides (a lizard's), the trunk swaying between them;
+ *   - legless: no legs at all.
+ */
+export type Gait = 'trot' | 'bound' | 'stride' | 'waddle' | 'scuttle' | 'sprawl' | 'walk' | 'legless';
+
+/** a waddler's rock over its feet (rad), a scuttler's and a waddler's shorter step (× the leg's), and a
+ *  bound's back flexing (rad) */
+const WADDLE_ROLL = 0.11;
+const STEP_SCUTTLE = 0.6;
+const STEP_WADDLE = 0.75;
+const BOUND_FLEX = 0.34;
+/** how much shorter a runner's foot is down (of its cycle, at half again its cruising speed) */
+const DUTY_RUN = 0.14;
+
 export type Role = 'spine' | 'leg' | 'arm' | 'tail' | 'wing' | 'fin' | 'tentacle' | 'other';
 
 export interface LegChain {
@@ -49,6 +73,9 @@ export interface LegChain {
   sleepLast: number;
   /** feeding: the hip, knee and ankle pitches that keep the foot planted while the chest dips */
   graze: [number, number, number];
+  /** how far the foot's node stands over the ground the body stands on, at rest (body units): where a
+   *  foot planted on uneven ground is held (see plant.ts) */
+  footUp: number;
 }
 
 export interface RigTemplate {
@@ -87,6 +114,10 @@ export interface RigTemplate {
   rest: RestLine | null;
   /** how each arm (parallel to `arms`) folds as the body lies down, and how it feeds */
   armPose: ArmPose[];
+  /** how it goes (see Gait) */
+  gait: Gait;
+  /** the ground the body stands on at rest, in its own frame (its lowest point: the World stands it there) */
+  minY: number;
 }
 
 /**
@@ -778,6 +809,7 @@ export function rigTemplate(p: Phenotype): RigTemplate {
         trunkAt: -1,
         sleepLast: 0,
         graze: [0, 0, 0],
+        footUp: foot.pos[1] - p.bounds.min[1],
       });
     } else if (r === 'tail') tails.push(chainOf(i));
     else if (r === 'arm') arms.push(chainOf(i));
@@ -793,6 +825,32 @@ export function rigTemplate(p: Phenotype): RigTemplate {
     l.offset = 0.5 * ((l.pair + (l.side > 0 ? 1 : 0)) % 2);
     // a rotary gallop: the two forelegs strike a beat apart, the hind pair half a cycle later
     l.gallop = zs.length === 2 && legs.length === 4 ? (l.pair === 0 ? 0 : 0.5) + (l.side > 0 ? 0.09 : 0) : l.offset;
+  }
+  const meanLegB = legs.length ? legs.reduce((t, l) => t + l.length, 0) / legs.length : 0;
+  const archedB = legs.length ? legs.filter((l) => l.arched).length / legs.length : 0;
+  const trunkZ = trunk.map((i) => p.nodes[i].pos[2]);
+  const trunkLen = trunkZ.length ? Math.max(...trunkZ) - Math.min(...trunkZ) : 0;
+  const hipW = legs.length ? 2 * Math.max(...legs.map((l) => Math.abs(p.nodes[l.nodes[0]].pos[0]))) : 0;
+  const column = legs.length === 4 && zs.length === 2 && archedB === 0;
+  const gait: Gait = !legs.length
+    ? 'legless'
+    : legs.length >= 6
+      ? 'scuttle'
+      : archedB > 0.5
+        ? meanLegB < 0.5 * hipW ? 'waddle' : 'sprawl'
+        : legs.length <= 2
+          ? meanLegB < 1.65 * hipW ? 'waddle' : 'stride'
+          : column
+            ? meanLegB < 0.85 || meanLegB < 0.64 * trunkLen ? 'bound' : 'trot'
+            : 'walk';
+  if (gait === 'bound') {
+    // (at a run: the forelegs together, the hind pair half a cycle on — a beat apart side to side, a half-bound)
+    for (const l of legs) l.gallop = (l.pair === 0 ? 0 : 0.5) + (l.side > 0 ? 0.04 : 0);
+  }
+  if (gait === 'scuttle' && zs.length > 4) {
+    // a long body's many pairs: each side's legs step one after another from the tail forward (a wave
+    // running down the body), the two sides half a cycle apart
+    for (const l of legs) l.offset = l.gallop = (((zs.length - 1 - l.pair) / zs.length) * 0.5 + (l.side > 0 ? 0.5 : 0)) % 1;
   }
   // the belly's clearance: the trunk's underside above the lowest foot
   let belly = 0;
@@ -817,7 +875,8 @@ export function rigTemplate(p: Phenotype): RigTemplate {
     // (a legless body's stride is its body wave's length: the wave then runs back along the body
     // exactly as fast as the body moves forward, so every part follows the head's path — at half the
     // trunk's length it ran a third as fast, and the body skated sideways over the ground)
-    stride: legs.length ? Math.max(0.6, meanLeg * 1.6) : Math.max(0.8, ((2 * Math.PI) / SLITHER_K) * meanLink(p, trunk)),
+    // (a scuttler and a waddler take quicker, shorter steps)
+    stride: legs.length ? Math.max(0.6, meanLeg * 1.6) * (gait === 'scuttle' ? STEP_SCUTTLE : gait === 'waddle' ? STEP_WADDLE : 1) : Math.max(0.8, ((2 * Math.PI) / SLITHER_K) * meanLink(p, trunk)),
     sprawl: legs.length >= 6 ? 1 : archedFrac > 0.5 ? 0.9 : 0.25,
     legless: legs.length === 0,
     gallops: legs.length === 4 && zs.length === 2 && archedFrac === 0,
@@ -831,6 +890,8 @@ export function rigTemplate(p: Phenotype): RigTemplate {
     flyLevel: legs.length <= 2 && roles.includes('wing') ? flightLevel(p) : 0,
     rest: null,
     armPose: [],
+    gait,
+    minY: p.bounds.min[1],
   };
 
   // a hand that reaches the mouth feeds it; anything else — a theropod on its little arms — brings
@@ -864,6 +925,20 @@ export interface RigInstance {
   /** scratch: this pose's resting-S joint yaws (trunk bones, main tail bones) */
   restT: number[];
   restTail: number[];
+  /** each leg (parallel to the template's) as this pose left it, for the feet's planting (plant.ts): where
+   *  it is in its cycle (0 … ½ its foot is down, ½ … 1 it swings), its hip's yaw, roll and pitch, its knee's
+   *  and its ankle's pitch */
+  legT: Float64Array;
+  legYaw: Float64Array;
+  legRoll: Float64Array;
+  legHip: Float64Array;
+  legKnee: Float64Array;
+  legAnkle: Float64Array;
+  /** how far this pose's feet may be planted: 0 (standing still, asleep, feeding, aloft, swimming) … 1 */
+  plantW: number;
+  /** the share of its cycle a foot is down: half at a walk and a trot, less at a run (a runner's feet are
+   *  in the air longer than on the ground) */
+  duty: number;
 }
 
 export function createRig(p: Phenotype): RigInstance {
@@ -885,7 +960,9 @@ export function createRig(p: Phenotype): RigInstance {
   });
   root.updateMatrixWorld(true);
   const skeleton = new THREE.Skeleton([root, ...bones]);
-  return { template, bones, root, skeleton, rest, phase: 0, t: 0, wag: 0, trunkYaw: [], restT: [], restTail: [] };
+  const nL = template.legs.length;
+  const legs = () => new Float64Array(nL);
+  return { template, bones, root, skeleton, rest, phase: 0, t: 0, wag: 0, trunkYaw: [], restT: [], restTail: [], legT: legs(), legYaw: legs(), legRoll: legs(), legHip: legs(), legKnee: legs(), legAnkle: legs(), plantW: 0, duty: 0.5 };
 }
 
 // --- skin weights --------------------------------------------------------------------------------
@@ -1133,10 +1210,20 @@ export function poseRig(r: RigInstance, inp: PoseInput): void {
   const show = (inp.display ?? 0) * awake;
   const stalk = (inp.stalk ?? 0) * awake;
   const strut = show * Math.sin(r.t * 5.2); // the display's rhythm
+  // a waddler rocks over each foot as it takes the weight (the top of its body leaning over the foot that is
+  // down: −roll leans it toward +X), its legs rolled back the other way to stay under it
+  const lead = T.legs[0];
+  const rock = T.gait === 'waddle' && lead ? -WADDLE_ROLL * moving * awake * lead.side * Math.cos(P + lead.offset * Math.PI * 2) : 0;
+  // its feet planted while it goes on them (plant.ts): not standing still (a turn on the spot would wring
+  // its legs), nor asleep, feeding, aloft, swimming or legless
+  r.plantW = T.legless || inp.swim ? 0 : smooth01((moving - 0.05) / 0.25) * grounded * awake * (1 - inp.eat);
+  r.duty = 0.5 - DUTY_RUN * smooth01((inp.speed / Math.max(inp.cruise, 1e-3) - 1) / 0.5);
   // (a frequency that changes multiplied by absolute time jumps the phase: integrate it instead)
   r.wag = (r.wag + inp.dt * (1.3 + 4 * show)) % (Math.PI * 2);
 
   for (const b of r.bones) b.quaternion.identity();
+  // (the feet's planting lowers the body a little where its legs cannot otherwise reach them: plant.ts)
+  r.root.position.set(0, 0, 0);
 
   // trunk: lateral undulation (sprawlers sway, slitherers/swimmers send a wave down the body)
   const nT = T.trunk.length;
@@ -1159,7 +1246,7 @@ export function poseRig(r: RigInstance, inp: PoseInput): void {
     const home = r.rest[T.trunk[0]];
     const tip = inp.eat * awake;
     rootBone.position.set(home.x, home.y + T.grazeShift[0] * tip, home.z + T.grazeShift[1] * tip);
-    if (!restOn) setRot(rootBone, (T.grazeRigid ? T.grazeDip * tip : 0) + T.flyLevel * fly, 0, 0);
+    if (!restOn) setRot(rootBone, (T.grazeRigid ? T.grazeDip * tip : 0) + T.flyLevel * fly, 0, rock);
   }
   for (let k = 1; k < nT; k++) {
     const u = k / Math.max(1, nT - 1);
@@ -1172,7 +1259,8 @@ export function poseRig(r: RigInstance, inp: PoseInput): void {
     else yaw = 0.05 * T.sprawl * moving * Math.sin(P - k * 0.8);
     yaw -= inp.turn * 0.06 * awake; // lean into turns
     // galloping, the back coils as the legs gather under the body and stretches as they reach out
-    const flex = k === Math.max(1, Math.floor(nT / 2)) ? 0.2 * gal * moving * Math.sin(P + 0.6) : 0;
+    // (a bounder's back works hardest: it is the spring between the two pairs)
+    const flex = k === Math.max(1, Math.floor(nT / 2)) ? (T.gait === 'bound' ? BOUND_FLEX : 0.2) * gal * moving * Math.sin(P + 0.6) : 0;
     // feeding, a long-legged grazer tips its chest down toward the grass (spread over the trunk's
     // joints, so the back curves rather than kinking at one; the legs fold to keep their feet planted)
     const dip = T.grazeRigid ? 0 : (T.grazeDip * inp.eat * awake) / Math.max(1, nT - 1);
@@ -1213,8 +1301,9 @@ export function poseRig(r: RigInstance, inp: PoseInput): void {
     setRot(r.bones[T.neck[k]], pitch + (first ? nod : 0) + lookPitch * awake, look * awake, 0);
   }
   // legs
-  for (const L of T.legs) {
+  T.legs.forEach((L, li) => {
     const ph = P + (L.offset + (L.gallop - L.offset) * gal) * Math.PI * 2;
+    r.legT[li] = ((((ph + Math.PI / 2) / (Math.PI * 2)) % 1) + 1) % 1;
     // the stroke, −1 … 1: a STEADY stance (the planted foot slides back at a constant rate, keeping
     // pace with the ground — on a sine it sped up and slowed down under the body, and skated) and a
     // quicker eased swing forward through the air
@@ -1234,7 +1323,12 @@ export function poseRig(r: RigInstance, inp: PoseInput): void {
       const lift = 0.3 * moving * swingPhase;
       const fold = L.sleepLast * inp.sleep; // the leg swings up to keep its foot on the floor as the body lies down
       const unsway = L.trunkAt >= 0 ? -r.trunkYaw[L.trunkAt] : 0;
-      setRot(hip, 0, sweep * awake + unsway, L.side * (lift * awake + fold));
+      // (a scuttler lifts its feet higher and quicker)
+      const roll = L.side * ((T.gait === 'scuttle' ? 1.3 : 1) * lift * awake + fold) - rock;
+      setRot(hip, 0, sweep * awake + unsway, roll);
+      r.legYaw[li] = sweep * awake + unsway;
+      r.legRoll[li] = roll;
+      r.legHip[li] = r.legKnee[li] = r.legAnkle[li] = 0;
     } else {
       // swing fore-aft at the hip; flex the knee (shin back and up) through the swing phase. In flight
       // the legs trail back along the belly with the feet folded up under the tail.
@@ -1257,17 +1351,19 @@ export function poseRig(r: RigInstance, inp: PoseInput): void {
       // folds its legs (as solved) to let its chest dip with its feet planted
       const eat = inp.eat * awake;
       const unsway = L.trunkAt >= 0 ? -r.trunkYaw[L.trunkAt] : 0;
-      setRot(hip, swing + hipLie * lie + 0.95 * fly - 0.28 * stalk + L.graze[0] * eat, unsway, 0);
-      if (L.nodes.length > 1) {
-        const knee = r.bones[L.nodes[1]];
-        setRot(knee, 0.6 * moving * swingPhase * awake + kneeLie * lie + 0.7 * fly + 0.5 * stalk + L.graze[1] * eat, 0, 0);
-      }
-      if (L.nodes.length > 2) {
-        const ankle = r.bones[L.nodes[2]];
-        setRot(ankle, -0.35 * moving * swingPhase * awake + ankleLie * lie + L.graze[2] * eat, 0, 0);
-      }
+      const hipPitch = swing + hipLie * lie + 0.95 * fly - 0.28 * stalk + L.graze[0] * eat;
+      const kneePitch = 0.6 * moving * swingPhase * awake + kneeLie * lie + 0.7 * fly + 0.5 * stalk + L.graze[1] * eat;
+      const anklePitch = -0.35 * moving * swingPhase * awake + ankleLie * lie + L.graze[2] * eat;
+      setRot(hip, hipPitch, unsway, -rock);
+      if (L.nodes.length > 1) setRot(r.bones[L.nodes[1]], kneePitch, 0, 0);
+      if (L.nodes.length > 2) setRot(r.bones[L.nodes[2]], anklePitch, 0, 0);
+      r.legYaw[li] = unsway;
+      r.legRoll[li] = -rock;
+      r.legHip[li] = hipPitch;
+      r.legKnee[li] = kneePitch;
+      r.legAnkle[li] = anklePitch;
     }
-  }
+  });
   // arms swing opposite the legs; lying down, an arm that reaches the floor swings forward to rest
   // its hand on it; feeding, one hand at a time carries the food up to the mouth and goes back for more
   const drop = T.belly * SLEEP_DROP * inp.sleep;

@@ -20,6 +20,8 @@ import { CreatureMesh, shellKey, type Detail } from '../viewer/CreatureMesh';
 import { hasGeometry, releaseGeometry, retainGeometry } from '../viewer/geometryCache';
 import { bestBuilt, buildSkins, plainSkin, requestSkin, SKIN_KEY as KEY, skinOrder, type Skin, type SkinOrder } from './skinQueue';
 import { createRig, LOOK_MAX, poseDead, poseRig, SLEEP_DROP } from '../viewer/rig';
+import { createPlant, plantFeet, type GroundFn } from '../viewer/plant';
+import { EarContext, faceOf, type EarControl } from '../viewer/expression';
 import { getQuality } from '../ui/settings';
 import { juvenileGenome, JUVENILE_UNTIL } from '../engine/juvenile';
 import { JawContext, type JawControl } from '../viewer/mouths/jaw';
@@ -210,6 +212,9 @@ function angleLerp(a: number, b: number, t: number): number {
   return a + d * t;
 }
 
+/** (dev: ?plant=0 leaves the feet to the gait alone — to measure what planting them costs) */
+const PLANT = !(import.meta.env.DEV && typeof location !== 'undefined' && new URLSearchParams(location.search).get('plant') === '0');
+
 // --- level of detail -------------------------------------------------------------------------------
 
 const START = new THREE.Vector3();
@@ -283,9 +288,18 @@ export function Actor({ c, world, onPick, selected }: { c: Creature; world: Worl
   const swimmer = traits.habitat === 'water' || traits.locomotion === 'swim' || traits.locomotion === 'drift';
   // each actor animates its own skeleton (bones can't be shared between skinned meshes)
   const rig = useMemo(() => createRig(phenotype), [phenotype]);
+  // its feet, planted on the ground as it goes (viewer/plant.ts)
+  const plant = useMemo(() => createPlant(rig), [rig]);
+  const groundAt = useMemo<GroundFn>(() => (p, up) => {
+    p.y = heightAt(world.terrain, p.x, p.z);
+    up.set(0, 1, 0);
+  }, [world]);
   const jaw = useMemo<JawControl>(() => ({ open: 0 }), []);
   const flight = useMemo<FlightControl | null>(() => (traits.winged ? { spread: 0, flap: 0 } : null), [traits.winged]);
-  const lids = useMemo<LidControl>(() => ({ shut: 0 }), []);
+  const lids = useMemo<LidControl>(() => ({ shut: 0, wide: 0, narrow: 0 }), []);
+  const ears = useMemo<EarControl>(() => ({ back: 0, up: 0 }), []);
+  // (when it last called, in the world's time: its jaw opens on the call)
+  const calledAt = useRef(-1e9);
   // (judged from the body's own eased position, which is right from the moment it mounts: the group
   // is only placed by this actor's first frame, and a poll that ran before it measured from the
   // world's origin — a newborn across the valley could order a fine skin, or one at the camera's
@@ -335,7 +349,6 @@ export function Actor({ c, world, onPick, selected }: { c: Creature; world: Worl
     P.z += (c.z - P.z) * k;
     P.h = angleLerp(P.h, c.heading, Math.min(1, dt * 6));
     P.sleep += ((c.action === 'sleep' ? 1 : 0) - P.sleep) * Math.min(1, dt * 2);
-    lids.shut = Math.min(1, P.sleep * 1.4); // eyes close as it settles to sleep
     const feeding = c.action === 'graze' || c.action === 'eat' || c.action === 'forage' || c.action === 'filter';
     P.eat += ((feeding && c.speed < 0.6 ? 1 : 0) - P.eat) * Math.min(1, dt * 3);
     const s = growthOf(c);
@@ -425,6 +438,8 @@ export function Actor({ c, world, onPick, selected }: { c: Creature; world: Worl
       body.current.position.z = lunge * place.height * 0.22;
       body.current.rotation.z = hit * 0.12 * Math.sin(world.time * 47);
     }
+    // its feet on the ground, near the camera (not wading out of its depth, nor aloft)
+    if (detail === 'full' && dt > 0 && PLANT) plantFeet(rig, plant, dt, groundAt, swimmer || ground < WATER_LEVEL || P.alt > 0.01 ? 0 : 1);
     // its calls: on the moments worth hearing, near the camera, at most one every ~1.5 s each
     if (SOUND.running && detail !== 'none') {
       const H = heard.current;
@@ -438,6 +453,7 @@ export function Actor({ c, world, onPick, selected }: { c: Creature; world: Worl
       if (call && world.time - H.last > 1.5) {
         H.last = world.time;
         SOUND.call(call, voice, { x: P.x, y: y + place.height * s * 0.6, z: P.z });
+        calledAt.current = world.time;
       }
     }
     // the mood bubble: pops in when the mood changes, bobs above the head; near creatures only
@@ -461,14 +477,27 @@ export function Actor({ c, world, onPick, selected }: { c: Creature; world: Worl
         bubble.current.position.set(0, place.height - place.lift + size * 0.75 + Math.sin(world.time * 2.2 + c.id) * 0.05 / s, 0);
       }
     }
-    // the jaw: shut while walking or asleep, chewing while it feeds, agape on the hunt or in flight
-    const want =
-      c.action === 'hunt' ? 1.35 :
-      c.action === 'flee' ? 0.55 :
-      P.eat > 0.4 ? 0.3 + 0.45 * Math.max(0, Math.sin(P.bob * 9)) :
-      0.0;
+    // its face (viewer/expression.ts): the lids, the jaw and the ears as what it is going through sets them — eyes
+    // wide and ears flat in flight, a stare on the stalk, the jaws open in the chase, a wince when bitten, the jaw
+    // on its call, chewing as it feeds, the eyes shut asleep
+    const face = faceOf({
+      action: c.action,
+      sleep: P.sleep,
+      eat: P.eat,
+      chew: Math.max(0, Math.sin(P.bob * 9)),
+      stalk: P.stalk,
+      display: P.display,
+      bitten: world.time - c.attackedAt,
+      calling: (world.time - calledAt.current) / 0.6,
+    });
     P.bob += dt;
-    jaw.open += (want - jaw.open) * Math.min(1, dt * 8);
+    const ease = Math.min(1, dt * 8);
+    jaw.open += (face.jaw - jaw.open) * ease;
+    lids.shut = face.shut;
+    lids.wide! += (face.wide - lids.wide!) * ease;
+    lids.narrow! += (face.narrow - lids.narrow!) * ease;
+    ears.back += (face.earsBack - ears.back) * Math.min(1, dt * 6);
+    ears.up += (face.earsUp - ears.up) * Math.min(1, dt * 6);
     if (ring.current) {
       ring.current.visible = selected;
       ring.current.position.y = ground - y + 0.06;
@@ -496,11 +525,13 @@ export function Actor({ c, world, onPick, selected }: { c: Creature; world: Worl
             <JawContext.Provider value={jaw}>
               <FlightContext.Provider value={flight}>
                 <LidContext.Provider value={lids}>
+                  <EarContext.Provider value={ears}>
                   {/* the creature you're watching up close gets the fine skin: at the herd's low resolution
                       a bird's thin shanks broke into jagged shards a cell or two across */}
                   {/* (in the kit, a shelled body draws a shell only if one is built already: the scheduler
                       builds it with the skin — see lazyShell) */}
                   <CreatureMesh phenotype={phenotype} skinMode={skin ? 'hybrid' : 'capsules'} quality={skin ?? plainSkin(lod.distant)} lazyShell={!skin} rig={rig} detail={detail} carved={false} fur={selected && detail === 'full'} />
+                  </EarContext.Provider>
                 </LidContext.Provider>
               </FlightContext.Provider>
             </JawContext.Provider>

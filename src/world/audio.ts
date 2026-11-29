@@ -1,42 +1,20 @@
 /**
  * The World's sound — all synthesized with Web Audio (no recordings): a bed of wind, birdsong by
  * day and crickets by night, and creature CALLS spatialised from where they happen relative to the
- * camera. Each creature's voice is read off its body the way its traits are: big bodies call low and
- * slow, small ones high and quick; a fanged maw growls (noisy, low-passed), a beak chirps (pure,
- * swooping), a grazer's mouth lows, mandibles click. Calls fire on moments worth hearing — bolting in
- * alarm, closing on prey, courting, being bitten, hatching — rate-limited per creature and overall.
+ * camera. Each creature's voice is a vocal tract made from its body (voice.ts): a long one low, a
+ * short one bright, a beak's whistling, a maw's growling, mandibles clicking. Calls fire on moments
+ * worth hearing — bolting in alarm, closing on prey, courting, being bitten, hatching — rate-limited
+ * per creature and overall; each kind's calls are rendered once (a few variants) and kept.
  *
- * The context starts suspended until the user turns sound on (browsers require a gesture).
+ * The context starts suspended until the player turns sound on (browsers require a gesture).
  */
-import type { Traits } from '../sim/traits';
+import { renderCall, voiceOf, type Call, type Voice } from './voice';
 
-export type Call = 'alarm' | 'hunt' | 'court' | 'hurt' | 'young';
+export { voiceOf, type Call, type Voice };
 
-interface Voice {
-  pitch: number; // base frequency (Hz)
-  noisy: number; // 0 pure … 1 rasping
-  swoop: number; // pitch glide (×)
-  click: boolean; // percussive (mandibles)
-}
-
-export function voiceOf(t: Traits): Voice {
-  const size = Math.cbrt(Math.max(0.05, t.mass));
-  const pitch = 820 / Math.pow(size, 1.2);
-  switch (t.mouth) {
-    case 'fanged':
-    case 'maw':
-      return { pitch: pitch * 0.45, noisy: 0.7, swoop: 0.85, click: false };
-    case 'beak':
-      return { pitch: pitch * 2.2, noisy: 0.05, swoop: 1.6, click: false };
-    case 'herbivore':
-    case 'trunk':
-      return { pitch: pitch * 0.6, noisy: 0.25, swoop: 0.9, click: false };
-    case 'mandibles':
-      return { pitch: pitch * 2.5, noisy: 0.9, swoop: 1, click: true };
-    default:
-      return { pitch: pitch * 1.1, noisy: 0.4, swoop: 1.2, click: false };
-  }
-}
+/** how many takes of each kind's call are kept to choose from, and the most rendered calls kept at once */
+const TAKES = 3;
+const KEPT = 240;
 
 class Engine {
   ctx: AudioContext | null = null;
@@ -204,6 +182,29 @@ class Engine {
     o.stop(t + 0.2);
   }
 
+  /** the calls rendered so far, by voice and call (each a few takes) */
+  private calls = new Map<string, AudioBuffer[]>();
+
+  /** One take of a voice's call, rendered the first time it is wanted and kept. */
+  private take(kind: Call, v: Voice): AudioBuffer {
+    const ctx = this.ctx!;
+    const key = `${kind}:${v.f0.toFixed(1)}:${v.sections}:${v.mouth}:${v.snout}:${v.snoutWidth}:${v.rough}:${v.breath}:${v.click}`;
+    let takes = this.calls.get(key);
+    if (!takes) {
+      takes = [];
+      this.calls.set(key, takes);
+      if (this.calls.size > KEPT) this.calls.delete(this.calls.keys().next().value as string);
+    }
+    const i = Math.floor(Math.random() * TAKES);
+    if (!takes[i]) {
+      const data = renderCall(v, kind, ctx.sampleRate, i + 1);
+      const buf = ctx.createBuffer(1, data.length, ctx.sampleRate);
+      buf.copyToChannel(data, 0);
+      takes[i] = buf;
+    }
+    return takes[i];
+  }
+
   /** A creature's call at a world position (respecting the per-second limiter). */
   call(kind: Call, v: Voice, pos: { x: number; y: number; z: number }): void {
     const ctx = this.ctx;
@@ -223,50 +224,17 @@ class Engine {
     }
     const out = ctx.createGain();
     out.connect(pan).connect(this.master!);
-    // call shapes: [duration, pitch ×, glide ×, volume, repeats]
-    const shape: Record<Call, [number, number, number, number, number]> = {
-      alarm: [0.18, 1.5, v.swoop * 1.2, 0.5, 2],
-      hunt: [0.55, 0.8, 0.8, 0.45, 1],
-      court: [0.35, 1.15, v.swoop, 0.3, 2],
-      hurt: [0.22, 1.7, 0.7, 0.55, 1],
-      young: [0.12, 2.4, 1.3, 0.25, 3],
-    };
-    const [dur, pm, glide, vol, reps] = shape[kind];
-    for (let i = 0; i < reps; i++) {
-      const t0 = t + i * (dur * 1.25);
-      const f0 = v.pitch * pm * (0.95 + Math.random() * 0.1);
-      const env = ctx.createGain();
-      env.gain.setValueAtTime(0, t0);
-      env.gain.linearRampToValueAtTime(vol, t0 + (v.click ? 0.004 : 0.03));
-      env.gain.exponentialRampToValueAtTime(0.0001, t0 + (v.click ? dur * 0.3 : dur));
-      env.connect(out);
-      // the tonal body
-      const o = ctx.createOscillator();
-      o.type = v.noisy > 0.5 ? 'sawtooth' : 'triangle';
-      o.frequency.setValueAtTime(f0, t0);
-      o.frequency.exponentialRampToValueAtTime(Math.max(30, f0 * glide), t0 + dur);
-      const lp = ctx.createBiquadFilter();
-      lp.type = 'lowpass';
-      lp.frequency.value = f0 * (2 + 4 * (1 - v.noisy));
-      o.connect(lp).connect(env);
-      o.start(t0);
-      o.stop(t0 + dur + 0.05);
-      // a rasp of noise for the growlers and the clickers
-      if (v.noisy > 0.3 && this.noise) {
-        const n = ctx.createBufferSource();
-        n.buffer = this.noise;
-        const bp = ctx.createBiquadFilter();
-        bp.type = 'bandpass';
-        bp.frequency.value = f0 * 1.5;
-        bp.Q.value = 1.2;
-        const ng = ctx.createGain();
-        ng.gain.value = v.noisy * 0.9;
-        n.connect(bp).connect(ng).connect(env);
-        n.start(t0, Math.random());
-        n.stop(t0 + dur + 0.05);
-      }
-    }
-    setTimeout(() => out.disconnect(), (reps * dur * 1.25 + 0.5) * 1000);
+    // each call its own weight (a bitten animal's yelp loudest, a young one's squeak softest)
+    const vol: Record<Call, number> = { alarm: 0.5, hunt: 0.45, court: 0.32, hurt: 0.55, young: 0.25 };
+    const src = ctx.createBufferSource();
+    src.buffer = this.take(kind, v);
+    // (no two quite alike)
+    src.playbackRate.value = 0.96 + Math.random() * 0.08;
+    out.gain.value = vol[kind];
+    src.connect(out);
+    src.start(t);
+    const dur = src.buffer.duration / src.playbackRate.value;
+    setTimeout(() => out.disconnect(), (dur + 0.5) * 1000);
   }
 }
 

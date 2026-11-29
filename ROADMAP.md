@@ -1689,15 +1689,77 @@ deep, but hard to read and without a pull onward. In order:
   - ten years passed in a small valley gave 22 moments, the chronicle replaying 8 with their bodies;
   - on a planet, the ranges drawn every species at once and one alone, and the century's and one
     species' spread replayed.
-- [ ] **G3 — Creatures that feel alive.** Purposeful motion only: idle sway read as wobble and was
-  taken out (M25, 2026-07-18), and stays out.
-  - **Feet that plant:** a foot holds the ground while the body passes over it, then steps (ground-contact
-    IK on the existing rig), and a gait by build: a trot, a bound, a waddle, a scuttle.
-  - **Voices:** calls through a vocal-tract model whose length and mouth come from the body (a bear's tract
-    long and low, a bird's short and bright), in place of the present oscillators (see the tools below).
-  - **Faces:** expression in the face's parts that exist already: lids, the jaw, ears laid back.
-  **Test:** feet stay put in contact frames (a measured slip under a set bound); every morphotype calls;
-  frame budgets hold on both GPUs.
+- [x] **G3 — Creatures that feel alive (2026-11-28).** Purposeful motion only: idle sway read as wobble and
+  was taken out (M25, 2026-07-18), and stays out.
+  - **Feet that plant** (`viewer/plant.ts`): run after the gait, for each body drawn whole near the camera.
+    - **Pinned where it lands:** each foot is held where it came down, on the ground there, until the gait
+      lifts it.
+    - **Column legs** (a mammal's, a bird's) bend by an exact two-bone solve at the hip and the knee. The
+      ankle keeps the foot's angle, and the hip rolls to keep the foot under a rocking body.
+    - **Arched legs** (an arthropod's, a lizard's) turn at the hip and bend in their own upright plane. A
+      turn alone could only carry the foot round a circle, and it slid.
+    - **The body comes down:** a straight leg cannot reach a foot planted ahead of its hip, so the body is
+      lowered as a walking animal's is at each end of its stride, by at most 12% of its leg. A foot still
+      out of reach lifts.
+    - **At a run** a foot is down for a shorter share of its cycle (half at cruising speed, a third at half
+      as fast again). It lands only where its leg can reach, and lifts clear over the longer swing.
+    - **Slopes:** in the air the foot eases from where it lifted to where the gait carries it, raised or
+      lowered with the ground under it.
+    - **On a planet** the ground is out along the planet's up.
+  - **A gait by build** (`rig.ts` `Gait`), read off the legs:
+    - **trot:** long column legs; a rotary gallop at a run.
+    - **bound:** four short ones (a rodent's, a weasel's, an otter's); at a run the forelegs strike
+      together and the hind pair half a cycle on, the back flexing more.
+    - **stride:** two long legs.
+    - **waddle:** two short legs set wide (a hawk's afoot), or a shelled sprawler's; shorter steps, the
+      body rocking over each foot.
+    - **scuttle:** six legs and more; quick short steps, higher lift, and a wave down a long body's pairs.
+    - **sprawl:** a lizard's.
+  - **Voices** (`world/voice.ts`): a Kelly-Lochbaum vocal tract, written here, no library.
+    - **The tube:** glottal pulses through a tube of sections. Its length comes from the body's size, so its
+      first resonance runs from about 1.8 kHz (a bird) to about 300 Hz (a bear). A beak adds a narrow tube
+      past the mouth, a trunk a long one, and mandibles click.
+    - **The calls:** each of the five (alarm, hunt, court, hurt, young) is syllables of pitch and vowel. A
+      kind's calls are rendered once, in three takes, and kept (audio.ts).
+    - **Two fixes:**
+      - The tract runs at twice the rate and is averaged down: a tube of whole-sample sections mirrors its
+        response at half the rate, and a bear's growl came out the brightest call of all.
+      - Its breath is filtered twice to its throat's size.
+  - **Faces** (`viewer/expression.ts`), in the parts the face has:
+    - **in flight:** eyes wide, the lids drawn past their rest; ears laid flat back and out; the mouth open.
+    - **stalking:** the stare and a shut mouth; in the chase, ears forward and the jaws agape.
+    - **just bitten:** a wince for 0.7 s.
+    - **courting:** ears up.
+    - **calling:** the jaw opens on the call.
+    - The ears turn about their base (an `EarContext` beside the lids and the jaw).
+  **Test:** feet (`tests/viewer/plant.test.ts`, 10):
+  - every legged body plan walks on the level with its feet down for over 80% of their stance, sliding
+    under 3% of its speed and standing within 4% of a leg of the ground;
+  - the same at a walk, a trot and a run (down over 60% of the stance at a run), and under 6% through a
+    turn;
+  - on a slope of 1 in 5 the feet stand on the hill, within 5% of a leg, at under half the gait-alone
+    error;
+  - no frame's foot move is more than 1.7× the gait's own;
+  - each gait by its body.
+
+  Voices (`tests/world/voice.test.ts`, 5): every body plan's five calls are heard and finite. The bear's
+  calls centre at 270–740 Hz and the bird's at 5–10 kHz. The same seed renders the same call, in under
+  40 ms.
+
+  Faces (`tests/viewer/expression.test.ts`, 6).
+
+  Frame times:
+  - **Planting's cost:** 0.24 ms a frame for 40 bodies (headless). It updates the bones alone: at first it
+    updated each body's whole tree, with the features on its bones, and a crowded valley lost 7 fps.
+  - **Seen in headless Chrome,** planting off (dev `?plant=0`) against on:
+
+    | GPU | A valley, following a canid | 330 animals |
+    |---|---|---|
+    | RTX 5070 Ti | 58 / 59 fps | 42–43 / 43–44 fps |
+    | Radeon 610M | 28 / 27 fps | 22 / 22 fps |
+
+  Seen in the browser: feet planted and bodies lowered live with no broken bone, every kind of the valley
+  calling through the new tract, and a fleeing canid with its ears laid back and out.
 - [ ] **G4 — Behaviour that evolves.** A few heritable tendencies beside the body: boldness, how much a kind
   herds, its active hours, how far it ranges, care of its young, scavenging against hunting. Inherited,
   mutated and selected like the rest, and shown on the card.
