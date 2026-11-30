@@ -10,7 +10,7 @@
  * The stage never holds the page. Nothing is drawn until its shaders are compiled (off the page's
  * thread, where the browser can); it then starts still, and turns only once a frame has been
  * measured cheap (FramePace). Where a frame is dear the creature stays a picture — redrawn on a drag
- * or a change, a recorded gait stepped a frame at a time — and says so; and if that was the stage's
+ * or a change, a walk stepped a frame at a time — and says so; and if that was the stage's
  * first measurement, the graphics are lowered once, if the player lets the game adjust them. Where
  * the browser is known to draw without a graphics card, or in safe mode, it is a picture from the
  * start and nothing is measured.
@@ -74,11 +74,10 @@ function Framer({ size, focus }: { size: number; focus: Focus | null }) {
   return null;
 }
 import type { Phenotype } from '../engine/grow';
-import type { Trajectory } from '../physics/fitness';
-import type { SkinMode } from '../ui/store';
+import type { SkinMode, StageMotion } from '../ui/store';
 import { CreatureMesh } from './CreatureMesh';
 import { createRig, poseRig } from './rig';
-import { traitsOf } from '../sim/traits';
+import { traitsOf, type Traits } from '../sim/traits';
 import { noGpu } from '../ui/gpu';
 import { HARNESS, dprOf, useQuality, useSettings } from '../ui/settings';
 import { useStore } from '../ui/store';
@@ -86,7 +85,7 @@ import { useStore } from '../ui/store';
 export function CreatureViewer({
   phenotype,
   skinMode = 'capsules',
-  trajectory = null,
+  motion = 'stand',
   backdrop = false,
   paused = false,
   onSlow,
@@ -95,7 +94,8 @@ export function CreatureViewer({
 }: {
   phenotype: Phenotype;
   skinMode?: SkinMode;
-  trajectory?: Trajectory | null;
+  /** standing, or walking or running in place on its own gait (a smooth skin's rig: the capsule kit stands) */
+  motion?: StageMotion;
   /** the main menu's backdrop: drawn cheaply until it is known to be cheap — the coat goes without
    *  its shells of fur, which are most of a frame, unless a frame was measured with room to spare */
   backdrop?: boolean;
@@ -201,10 +201,10 @@ export function CreatureViewer({
       terminals,
       covering: phenotype.genomeRef.covering.type,
       skin: skinMode,
-      gait: trajectory ? `playback(${trajectory.frameCount}f)` : 'static',
+      motion,
       pace,
     };
-  }, [phenotype, skinMode, trajectory, pace]);
+  }, [phenotype, skinMode, motion, pace]);
 
   // explicit framing from the creature's bounds
   const { center, size, groundY } = useMemo(() => {
@@ -234,6 +234,8 @@ export function CreatureViewer({
   }, [phenotype, center]);
 
   const dist = size * 1.65;
+  const alive = !frozen && skinMode !== 'capsules';
+  const moving = alive && motion !== 'stand';
 
   return (
     <>
@@ -259,7 +261,7 @@ export function CreatureViewer({
             }}
           />
         )}
-        {trajectory && pace === 'still' && !idle && <StepFrames />}
+        {moving && pace === 'still' && !idle && <StepFrames />}
         <color attach="background" args={['#0f1116']} />
         <hemisphereLight args={['#cfe0ff', '#2a2620', 0.55]} />
         <ambientLight intensity={0.22} />
@@ -275,7 +277,7 @@ export function CreatureViewer({
 
         {/* centre the creature at the origin so the auto-rotate orbits its middle, not its tail */}
         <group position={[-center[0], -center[1], -center[2]]}>
-          <IdleCreature phenotype={phenotype} skinMode={skinMode} trajectory={trajectory} alive={!frozen && !trajectory && skinMode !== 'capsules'} best={quality.heroSkin} fur={backdrop && !lush ? 0 : quality.furShells} />
+          <IdleCreature phenotype={phenotype} skinMode={skinMode} motion={motion} alive={alive} best={quality.heroSkin} fur={backdrop && !lush ? 0 : quality.furShells} />
         </group>
         {quality.contactShadow > 0 && (
           <ContactShadows key={quality.contactShadow} position={[0, groundY, 0]} scale={size * 2.4} blur={2.2} opacity={0.5} far={size} resolution={quality.contactShadow} />
@@ -313,9 +315,9 @@ function FirstFrame({ onDrawn }: { onDrawn: () => void }): null {
 }
 
 /**
- * A recorded gait on a stage that does not loop: drawn a frame at a time, the page left to itself
- * for twice as long as each took (and a quarter of a second at the least) before the next — the
- * gait keeps its own speed, at whatever frame rate that comes to.
+ * A walk on a stage that does not loop: drawn a frame at a time, the page left to itself for twice
+ * as long as each took (and a quarter of a second at the least) before the next — the gait keeps its
+ * own speed, at whatever frame rate that comes to.
  */
 function StepFrames(): null {
   const invalidate = useThree((s) => s.invalidate);
@@ -341,19 +343,32 @@ function StepFrames(): null {
   return null;
 }
 
-/** The hero creature, alive at rest: on a smooth skin it is rigged and idles — breathes, shifts its
- *  weight, glances about, swishes its tail, blinks (the eyes blink on their own). Frozen headless
- *  captures and the capsule kit stay static. */
-function IdleCreature({ phenotype, skinMode, trajectory, alive, best, fur }: { phenotype: Phenotype; skinMode: SkinMode; trajectory: Trajectory | null; alive: boolean; best: 'high' | 'low'; fur: number }) {
+/** Whether a body swims on the stage (it sculls at rest, and swims where a walker walks). */
+export function swimsOnStage(t: Traits): boolean {
+  return t.habitat === 'water' || t.locomotion === 'swim';
+}
+
+/** a walk on the stage, as a share of its cruising speed (the run is its sprint) */
+const STROLL = 0.6;
+/** the longest frame the gait is moved on by: a stage stepped a frame at a time keeps its pace, and one
+ *  back from a hidden tab does not leap */
+const STEP_MAX = 0.3;
+
+/** The hero creature, alive: on a smooth skin it is rigged and idles — breathes, shifts its weight,
+ *  glances about, swishes its tail, blinks (the eyes blink on their own) — or walks or runs in place on
+ *  its own gait, the one it has in the valley (rig.ts: trot, bound, stride, waddle, scuttle, sprawl; a
+ *  swimmer swims). Frozen headless captures and the capsule kit stay static. */
+function IdleCreature({ phenotype, skinMode, motion, alive, best, fur }: { phenotype: Phenotype; skinMode: SkinMode; motion: StageMotion; alive: boolean; best: 'high' | 'low'; fur: number }) {
   const rig = useMemo(() => (alive ? createRig(phenotype) : null), [phenotype, alive]);
-  const swim = useMemo(() => {
-    const t = traitsOf(phenotype);
-    return t.habitat === 'water' || t.locomotion === 'swim';
-  }, [phenotype]);
+  const traits = useMemo(() => traitsOf(phenotype), [phenotype]);
+  const swim = swimsOnStage(traits);
   useFrame((_, dt) => {
     if (!rig) return;
-    // a swimmer idles with a slow fin-and-tail scull; a walker stands
-    poseRig(rig, { dt: Math.min(dt, 0.05), speed: swim ? 0.25 : 0, cruise: 1, sleep: 0, eat: 0, swim, turn: 0, idle: 1 });
+    // (a body's speeds in its own units, as the valley gives them at full growth)
+    const speed = motion === 'run' ? traits.sprint : motion === 'walk' ? traits.speed * STROLL : swim ? 0.25 : 0;
+    // at rest a swimmer sculls slowly with its fins and tail, and a walker stands
+    poseRig(rig, { dt: Math.min(dt, STEP_MAX), speed, cruise: traits.speed, sleep: 0, eat: 0, swim, turn: 0, idle: motion === 'stand' ? 1 : 0 });
+    if (import.meta.env.DEV) (window as unknown as { __cambrianGait?: unknown }).__cambrianGait = { gait: rig.template.gait, motion, phase: +rig.phase.toFixed(3) };
   });
   // A pick should show the new creature at once: its skin is first built at the thumbnails' quality
   // (a fraction of the cost), and the full one replaces it a moment later — off the click's frame.
@@ -369,5 +384,5 @@ function IdleCreature({ phenotype, skinMode, trajectory, alive, best, fur }: { p
     return () => clearTimeout(t);
   }, [phenotype, alive]);
   // (the full skin is a graphics option: at low creature detail the hero keeps the thumbnails' skin)
-  return <CreatureMesh phenotype={phenotype} skinMode={skinMode} trajectory={trajectory} rig={rig} carved={!rig} quality={full ? best : 'low'} fur={fur} />;
+  return <CreatureMesh phenotype={phenotype} skinMode={skinMode} rig={rig} carved={!rig} quality={full ? best : 'low'} fur={fur} />;
 }

@@ -551,7 +551,8 @@ added; smooth skin elevated). See [ROADMAP.md](ROADMAP.md) for Test steps.
   the robust capsule path. The capsule-union is the #1 thing keeping the look kit-like.
 - **M16 — Dials & polish.** Surface the new axes in the UI; tune the distribution; grow the tables.
 
-Still gated: physics fitness (Rapier), `.glb` export.
+Still gated: physics fitness (Rapier), `.glb` export. *(Both were built later; physics fitness was
+removed again on 2026-11-30: see ROADMAP M6.)*
 
 ---
 
@@ -585,7 +586,7 @@ Still gated: physics fitness (Rapier), `.glb` export.
   **MAP-Elites**); **Novelty Search / NSLC** (Lehman & Stanley); *Quality Diversity: A New
   Frontier* (Pugh, Soros, Stanley). The basis for §11.
 - **Karl Sims, *Evolved Virtual Creatures* (1994)** — graph-genome creatures evolved in physics;
-  ancestor of the genre and of our gated physics-fitness mode.
+  ancestor of the genre and of the physics-fitness mode this project had for a while.
 - **Framsticks** — long-running 3D creature-evolution simulator (bodies + brains via GA).
 - **Theoretical morphology / Raup's morphospace** — a parameter space of possible forms with
   occupied and empty regions; the conceptual basis for §11's morphospace.

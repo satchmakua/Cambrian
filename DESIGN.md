@@ -11,7 +11,7 @@ which almost all major animal body plans first appeared: the best-known burst of
 different forms." Alternates: *Mutagen, Speciate, Phylo, Driftwood*.
 
 > **IP / licensing note.** Every dependency is permissively licensed (three.js, R3F, drei,
-> Zustand — MIT; Rapier — Apache-2.0), so this is commercial-safe. *Spore* is a Maxis/EA
+> Zustand — MIT), so this is commercial-safe. *Spore* is a Maxis/EA
 > trademark — it is **inspiration only**; use no Spore names, assets, or marks. Biomorphs
 > and Karl Sims' work are cited as prior art, not copied.
 
@@ -101,7 +101,7 @@ pinned and current as of **2026-06-27**.
 | Layer | Choice | Why |
 |---|---|---|
 | Language | **TypeScript 5.6** | Engine is pure logic (ideal for typed unit tests); viewer is WebGL. One language end to end. |
-| Build/dev | **Vite 5.4** + `@vitejs/plugin-react` | House standard; instant HMR; trivial WASM/lazy-chunk support for the optional physics module. |
+| Build/dev | **Vite 5.4** + `@vitejs/plugin-react` | House standard; instant HMR; lazy chunks for the screens a game fetches when they are first opened. |
 | Tests | **Vitest 2.1** | House standard; runs the headless engine tests with zero browser. |
 | Evolution engine | **Pure TS module** (no deps) | Genome, grow, mutate, select, lineage. Zero rendering/physics deps → fully unit-testable, deterministic, fast. |
 | RNG | **Inline `mulberry32`** (≈6 lines, no dep) | seedrandom is effectively unmaintained (npm frozen ~2019); a tiny audited PRNG we own removes a stale dependency and guarantees control over the only source of randomness. |
@@ -110,7 +110,7 @@ pinned and current as of **2026-06-27**.
 | 3D helpers | **drei 9.114** | `OrbitControls`, `Environment`, `Stage`, `Bounds` — frames any creature size automatically. |
 | UI | **React 18.3** | Offspring gallery, pressure panel, lineage tree, seed box. |
 | State | **Zustand 5** | Holds lineage + current generation; serializable; the engine stays pure and is *called by* the store. |
-| Physics *(stretch, M6)* | **`@dimforge/rapier3d-deterministic-compat`** 0.19.x | The *deterministic* Rapier build *guarantees* identical cross-platform results — mandatory for reproducible fitness. `-compat` inlines the WASM (base64) so Vite bundles it with no config. Lazy-loaded; absent from the core bundle. |
+| Motion | **Procedural rig** (`src/viewer/rig.ts`, no dependency) | A skeleton for each body with a gait chosen by its build (trot, bound, stride, waddle, scuttle, sprawl), feet planted on the ground. It replaced the M6 Rapier ragdoll, removed 2026-11-30: only the body evolved, under a fixed drive on loose joints, so its walkers flailed. |
 
 > **Version posture.** This deliberately tracks the React 18 / R3F 8 house stack rather than
 > React 19 / R3F 9, for consistency with the other R3F projects and the planned shared shell.
@@ -139,7 +139,7 @@ sharing, tests) depends on these definitions being precise.
   across it. Radial symmetry arrays around the **+Z body axis**.
 - **Units are abstract "body units" (bu)**, ~roughly decimeters. Baseline segment radius
   `≈ 0.5 bu`. The grown creature is always recentered and the camera auto-frames via drei
-  `<Bounds>`, so absolute scale only matters for the optional physics step.
+  `<Bounds>`, so on the breeder's stage absolute scale does not show.
 - Growth starts at the origin and extends the **spine** along +Z (optionally curving via
   per-segment pitch/yaw). Appendages branch off segments.
 
@@ -321,7 +321,6 @@ run in a Node test, and keeps Pillars 1 & 3 honest.
 │              Evolution Engine  (pure TypeScript, no deps)     │
 │   Genome ──grow()──▶ Phenotype     mutate() · select() ·      │
 │   lineage · pressures.score() · mulberry32 RNG                 │
-│        ▲ (optional) physics adapter ─ Rapier (lazy)            │
 └───────────────────────────────────────────────────┬───────────┘
                                                      │ Phenotype
 ┌─────────────────────────────────────────────────────▼─────────┐
@@ -339,7 +338,6 @@ src/
     rng.ts  genome.ts  bounds.ts  grow.ts  mutate.ts  selection.ts  lineage.ts  share.ts
   viewer/        # R3F: meshFromPhenotype, animation, CreatureViewer
   ui/            # React components + Zustand store
-  fitness/       # (M6, lazy) rapier locomotion adapter
 tests/           # engine unit + determinism + fuzz tests (Vitest, no browser)
 ```
 
@@ -347,7 +345,7 @@ tests/           # engine unit + determinism + fuzz tests (Vitest, no browser)
 
 ## 6. Core systems
 
-### 6.1 Selection — two modes in v1 (physics is M6)
+### 6.1 Selection — two modes in v1
 
 ```ts
 // Breeder (primary, Biomorphs-style): 3×3 mutant grid → pick one → new parent.
@@ -453,6 +451,7 @@ Top-down and independently runnable; scaffold turns these straight into `ROADMAP
   procedural undulation/walk, palette/materials. *Proves the aesthetic.*
 - **M6 — (stretch) Physics fitness.** `@dimforge/rapier3d-deterministic-compat`, lazy-loaded;
   oscillating muscle drive; distance-traveled fitness; select the movers. A small Karl-Sims homage.
+  *(Built 2026-06-29, removed 2026-11-30: see ROADMAP M6.)*
 - **M7 — (stretch) Metaball skin.** `MarchingCubes` smooth surface over the node field;
   optional `.glb` export.
 
@@ -470,14 +469,12 @@ Top-down and independently runnable; scaffold turns these straight into `ROADMAP
   iteration breaks reproducibility. → One central `mulberry32`; ESLint `no-restricted-globals`
   + grep test banning `Math.random` in `engine/`; snapshot test that a seed reproduces a
   lineage across runs.
-- **Directed/physics search plateaus.** GA can get stuck in a local optimum. → Macro-mutation
+- **Directed search plateaus.** GA can get stuck in a local optimum. → Macro-mutation
   (§4.5) injects occasional large structural jumps to escape.
 - **Headless fast-forward cost.** Many generations must be cheap. → Engine is graphics-free,
   `NODE_MAX` caps growth, thumbnails are off during fast-forward and rendered lazily after.
 - **Scope creep toward an ecosystem.** The gravity well of this whole genre. → Explicit
   non-goal (§2); resist predators/food/world in v1. That's *Omnia*, not Cambrian.
-- **Open: physics determinism in practice.** Rapier's deterministic build claims cross-platform
-  reproducibility; verify empirically in M6 before relying on shared physics-evolved lineages.
 
 ---
 
@@ -486,13 +483,10 @@ Top-down and independently runnable; scaffold turns these straight into `ROADMAP
 - **Biomorphs — Dawkins, *The Blind Watchmaker* (1986)** — interactive cumulative selection of
   branching forms; the model for breeder mode.
 - **Evolved Virtual Creatures — Karl Sims (1994)** — directed-graph genomes evolved in physics
-  for locomotion; the model for the M6 fitness stretch.
+  for locomotion; the model for the M6 fitness stretch (since removed).
 - **L-systems (Lindenmayer)** — rule-based growth; inspiration for the genome→phenotype step.
 - **three.js `MarchingCubes`** — `three/addons/objects/MarchingCubes.js`; the M7 smooth-skin
   algorithm. *(verified 2026-06-27)*
-- **`@dimforge/rapier3d-deterministic-compat`** (Apache-2.0) — the *deterministic* Rapier build;
-  guarantees cross-platform-identical physics, base64-inlined WASM for clean Vite bundling.
-  *(verified 2026-06-27)*
 - **mulberry32** — tiny fast deterministic 32-bit PRNG; replaces the unmaintained `seedrandom`.
   *(verified 2026-06-27)*
 - **Spore — Creature Creator (Maxis, 2008)** — adjacent inspiration for the make-an-alien joy.

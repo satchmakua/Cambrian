@@ -184,6 +184,12 @@ body,
   background: #11201c;
 }
 
+.hud .modes button:disabled {
+  opacity: 0.45;
+  cursor: default;
+  border-color: var(--line);
+}
+
 /* --- breeder gallery --- */
 
 .gallery {
@@ -195,7 +201,7 @@ body,
   display: flex;
   flex-direction: column;
   gap: 14px;
-  /* the rail scrolls: the panels (M16 sliders + M6 physics + share) no longer squeeze the
+  /* the rail scrolls: the panels (M16 sliders + share) no longer squeeze the
      gallery so its rows clip — all nine thumbnails stay at a usable size (M20). */
   overflow-y: auto;
 }
@@ -391,79 +397,6 @@ body,
 .pressures-run button:disabled {
   opacity: 0.55;
   cursor: default;
-}
-
-/* --- physics panel --- */
-
-.physics-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-top: 2px;
-}
-
-.physics-row label {
-  font-size: 12px;
-  color: var(--muted);
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.physics-row input[type='number'] {
-  width: 52px;
-  background: #0c0e13;
-  border: 1px solid var(--line);
-  color: var(--fg);
-  border-radius: 6px;
-  padding: 5px 7px;
-  font-size: 13px;
-}
-
-.physics-row button {
-  flex: 1;
-  cursor: pointer;
-  border: 1px solid var(--line);
-  background: #11201c;
-  color: var(--accent);
-  padding: 7px 12px;
-  border-radius: 7px;
-  font-size: 13px;
-  transition: border-color 0.15s ease;
-}
-
-.physics-row button:hover:not(:disabled) {
-  border-color: var(--accent);
-}
-
-.physics-row button:disabled {
-  opacity: 0.55;
-  cursor: default;
-}
-
-.physics-result {
-  margin-top: 6px;
-  font-size: 12px;
-  color: var(--accent);
-  font-variant-numeric: tabular-nums;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.replay-toggle {
-  cursor: pointer;
-  border: 1px solid var(--line);
-  background: #11201c;
-  color: var(--accent);
-  padding: 4px 9px;
-  border-radius: 6px;
-  font-size: 12px;
-}
-
-.replay-toggle:hover {
-  border-color: var(--accent);
 }
 
 /* --- share bar --- */

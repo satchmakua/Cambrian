@@ -182,6 +182,16 @@ morphotype → trait → part → covering grammar. Takes priority over the M6/M
   improves with elitism + replays identically; in-browser "Evolve to walk" lazy-loaded Rapier and
   evolved an 8-gen walker travelling 3.76 bu, lineage advanced, no console errors. **The roadmap is
   complete.** Pending a visual read)_
+  **Removed 2026-11-30.** The visual read, months on, was a shambling, twitching mass of legs, for
+  four reasons: only the body evolved, under a drive fixed by each joint's place in a list; the joints
+  were loose ball joints with no limits and no stiffness, and the limbs passed through each other; the
+  score counted toppling over as distance; and playback replaced the body's pose with each node's raw
+  physics position, so the creature lost its shape. Since G3 every body has a rig with a gait by its
+  build, and that is what the breeder now shows: its stage's **motion** buttons (stand, walk, run; a
+  swimmer holds, swims, darts) run the rig in place at a stroll (0.6× its cruising speed) or at its
+  sprint, as the valley would. The physics module, its panel, its three tests and the Rapier dependency
+  are gone. Making the walkers good would have meant evolving the drive with the body, jointed limits,
+  motors, self-collision and an upright score, and such walkers tend to read as toys.
 
 - [x] **M7 — (stretch) glTF export.** `src/viewer/exportGltf.ts` bakes the current creature
   (capsule-union *or* the M15 smooth surface) + simplified feature solids into a static THREE.Group
@@ -344,9 +354,8 @@ deterministic; growth stays bounded & meshable; the 4000-genome fuzz test stays 
   its keep, so creatures now hold the static rest pose `grow()` produces. Building *more* gaits on
   top of a deleted system is moot. **Do not pick this up as "the next milestone."** Reviving it means
   first re-litigating whether idle motion belongs at all.
-  _(Physics fitness (M6) and its recorded-gait playback are untouched and still live — evolving
-  walkers by distance is a selection pressure, and playback is the one thing that still moves a
-  creature.)_
+  _(Physics fitness (M6) and its recorded-gait playback were left in place then; both were removed on
+  2026-11-30, when the breeder's stage took up the valley's rig and gaits: see M6.)_
   <sub>Original scope, for the record: **hop** (crouch→launch→land), **trot/gallop** (with a body
   bound), **glide** (wings held, slow bank), **jet** (mantle pulse), **writhe/hover** (uncanny idles);
   plus Spore-style **motion primitives keyed by limb role** (author abstract gaits, retarget per

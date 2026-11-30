@@ -6,14 +6,12 @@
 import { create } from 'zustand';
 import { mix32 } from '../engine/rng';
 import type { Genome } from '../engine/genome';
-import { grow } from '../engine/grow';
 import { randomGenome, genomeOfMorphotype, type SymmetryMode } from '../engine/random';
 import { breederLitter } from '../engine/selection';
 import { decodeGenome } from '../engine/share';
 import { runGenerations, ZERO_PRESSURE, type Pressure } from '../engine/pressures';
 import type { LineageNode, LineageNodes } from '../engine/lineage';
 import { archiveAll, descriptorsOf, type Menagerie } from '../viewer/archive';
-import type { Trajectory } from '../physics/fitness';
 import { DEFAULT_SETUP, checkSetup, cleanName, type BreederSave, type GameSetup } from './saves';
 
 const LITTER = 9;
@@ -23,6 +21,10 @@ const VIEW_KEY = 'cambrian.lastView'; // the screen a game was left on (Continue
 
 /** capsules (the kit) · smooth (organic SDF, body only) · hybrid (organic SDF over every part). */
 export type SkinMode = 'capsules' | 'smooth' | 'hybrid';
+
+/** What the breeder's creature is doing on its stage: standing, or walking or running in place on its
+ *  own gait (the rig the valley moves it with). */
+export type StageMotion = 'stand' | 'walk' | 'run';
 
 /** A screen of the game itself: breed (the Biomorphs loop) · studio (inspect one specimen) · world (ecosystem). */
 export type GameView = 'breed' | 'studio' | 'world';
@@ -120,6 +122,8 @@ interface AppState extends Session {
   pressure: Pressure; // directed-evolution target (M4)
   skinMode: SkinMode; // capsules / smooth / hybrid (M15 + the hybrid)
   setSkinMode: (mode: SkinMode) => void;
+  motion: StageMotion; // the breeder's creature standing, walking or running in place
+  setMotion: (motion: StageMotion) => void;
   morphoFilter: string | null; // bias "New random creature" to one morphotype, or null for the full sampler (M16)
   setMorphoFilter: (id: string | null) => void;
   newCreature: () => void;
@@ -138,13 +142,6 @@ interface AppState extends Session {
   /** Dev/headless only: root the lineage at a deterministic seed (+ optional morphotype) so a
    *  screenshot harness can request an exact creature via URL params. */
   devLoad: (seed: number, morph: string | null, sym: SymmetryMode) => void;
-  physicsRunning: boolean; // a physics-fitness run is in flight (M6)
-  physicsDistance: number | null; // distance the latest evolved walker travelled (bu)
-  /** Evolve for locomotion in a lazy-loaded physics sim; appends the path to the tree (M6). */
-  runPhysics: (generations: number) => Promise<void>;
-  playback: (Trajectory & { seed: number }) | null; // the evolved walker's recorded gait
-  playbackOn: boolean; // play the recorded gait in the viewer instead of procedural motion
-  togglePlayback: () => void;
 }
 
 const seed32 = () => (Math.random() * 0xffffffff) >>> 0; // UI-layer only; engine RNG is seeded
@@ -270,9 +267,8 @@ export function saveSessionNow(): void {
 export const useStore = create<AppState>((set, get) => {
   const commit = (s: Session) => {
     persistSoon(s);
-    set({ ...s, playback: null, playbackOn: false }); // a new creature invalidates the recorded gait
+    set(s);
   };
-  const CLEAR_GAIT = { playback: null, playbackOn: false } as const; // for the set-callback actions
   return {
     ...loadInitial(),
     menuOpen: false,
@@ -298,7 +294,7 @@ export const useStore = create<AppState>((set, get) => {
       const next = rootedAt(structuredClone(founder), mode, {}); // (first: a founder that will not grow changes nothing)
       GAME = game;
       commit(next);
-      set({ game, hasGame: true, pressure: ZERO_PRESSURE, physicsDistance: null });
+      set({ game, hasGame: true, pressure: ZERO_PRESSURE });
       replacing = true;
       flushSave();
     },
@@ -308,7 +304,7 @@ export const useStore = create<AppState>((set, get) => {
       return (game) => {
         GAME = game;
         commit(next);
-        set({ game, hasGame: true, pressure: ZERO_PRESSURE, physicsDistance: null });
+        set({ game, hasGame: true, pressure: ZERO_PRESSURE });
         replacing = true;
         flushSave();
       };
@@ -326,12 +322,8 @@ export const useStore = create<AppState>((set, get) => {
     pressure: ZERO_PRESSURE,
     skinMode: loadSkinMode(),
     morphoFilter: null,
-    physicsRunning: false,
-    physicsDistance: null,
-    playback: null,
-    playbackOn: false,
-
-    togglePlayback: () => set((s) => ({ playbackOn: !s.playbackOn })),
+    motion: 'stand',
+    setMotion: (motion) => set({ motion }),
 
     setMorphoFilter: (id) => set({ morphoFilter: id }),
 
@@ -362,7 +354,7 @@ export const useStore = create<AppState>((set, get) => {
         const nodes = { ...state.nodes, [id]: node };
         const b = batch(nodes, id, state.counter + 1, state.symmetryMode, state.menagerie);
         persistSoon(b);
-        return { ...b, ...CLEAR_GAIT };
+        return b;
       }),
 
     selectNode: (id) =>
@@ -370,7 +362,7 @@ export const useStore = create<AppState>((set, get) => {
         if (!state.nodes[id]) return state;
         const b = batch(state.nodes, id, state.counter, state.symmetryMode, state.menagerie);
         persistSoon(b);
-        return { ...b, ...CLEAR_GAIT };
+        return b;
       }),
 
     reroll: () =>
@@ -398,7 +390,7 @@ export const useStore = create<AppState>((set, get) => {
         // re-batch from the same streamSeed so the offspring track the new coherence too
         const b = batch(nodes, cur.id, state.counter, state.symmetryMode, state.menagerie, state.streamSeed);
         persistSoon(b);
-        return { ...b, ...CLEAR_GAIT };
+        return b;
       }),
 
     runDirected: (generations) =>
@@ -425,7 +417,7 @@ export const useStore = create<AppState>((set, get) => {
         }
         const b = batch(nodes, parentId, counter, state.symmetryMode, state.menagerie);
         persistSoon(b);
-        return { ...b, ...CLEAR_GAIT };
+        return b;
       }),
 
     loadCell: (key) => {
@@ -436,45 +428,6 @@ export const useStore = create<AppState>((set, get) => {
     devLoad: (seed, morph, sym) => {
       const g = morph ? genomeOfMorphotype(seed >>> 0, morph) : randomGenome(seed >>> 0, sym);
       commit(rootedAt(g, sym, get().menagerie));
-    },
-
-    runPhysics: async (generations) => {
-      if (get().physicsRunning) return;
-      const startId = get().currentId;
-      const startNode = get().nodes[startId];
-      const lock = get().symmetryMode !== 'auto';
-      set({ physicsRunning: true });
-      try {
-        // lazy import keeps the Rapier WASM chunk out of the main bundle until now
-        const { runPhysicsGenerations, simulateTrajectory } = await import('../physics/fitness');
-        const { path, distances } = await runPhysicsGenerations(startNode.genome, generations, seed32(), {
-          lockSymmetry: lock,
-        });
-        const winner = path[path.length - 1];
-        const traj = await simulateTrajectory(grow(winner)); // record the best walker's gait for playback
-        set((state) => {
-          let nodes = state.nodes;
-          let counter = state.counter;
-          let parentId = startId;
-          for (let i = 1; i < path.length; i++) {
-            const id = String(counter++);
-            nodes = { ...nodes, [id]: { id, genome: path[i], parentId, generation: startNode.generation + i } };
-            parentId = id;
-          }
-          const b = batch(nodes, parentId, counter, state.symmetryMode, state.menagerie);
-          persistSoon(b);
-          return {
-            ...b,
-            physicsRunning: false,
-            physicsDistance: distances[distances.length - 1],
-            playback: { ...traj, seed: winner.seed },
-            playbackOn: true,
-          };
-        });
-      } catch (e) {
-        set({ physicsRunning: false });
-        throw e;
-      }
     },
   };
 });

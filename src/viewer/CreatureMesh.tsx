@@ -2,12 +2,10 @@
  * Renders a Phenotype and gives it life (DESIGN §6.3/§6.4, M5 motion).
  *
  * The body is a capsule-union skinned with the shared countershaded material, plus
- * features (eyes, mouth, feet, claws, fins), rendered in the static rest pose grow() produced.
- *
- * There is no idle animation: the procedural undulation/gait pass was removed deliberately — it
- * read as wobble rather than life and obscured the silhouette. The ONLY thing that moves a
- * creature now is playback of a physics-recorded gait (M6), which re-poses the nodes from the
- * recorded trajectory. Pure viewer concern either way: grow() stays static and deterministic.
+ * features (eyes, mouth, feet, claws, fins), in the rest pose grow() produced. Given a rig (rig.ts:
+ * the valley's bodies, and the breeder's on a smooth skin) the smooth skin is bound to its skeleton
+ * and every feature rides its node's bone, so the body moves with its gait; the capsule kit stays in
+ * the rest pose. Pure viewer concern either way: grow() stays static and deterministic.
  */
 import { useContext, useEffect, useMemo, useRef } from 'react';
 import { useFrame, createPortal } from '@react-three/fiber';
@@ -49,7 +47,6 @@ import { getGeometry, retainGeometry, releaseGeometry, hasGeometry } from './geo
 import { drawnMouths, mouthCarves, surfacePrims } from './mouthLine';
 import { SHORT_WING_SEAT } from './wings';
 import { gillCoverFlap, gillCutOf, gillGeometry, gillMarks, gillRadiusOf, gillSlits } from './gills';
-import { sampleTrajectory, type Trajectory } from '../physics/fitness';
 import type { SkinMode } from '../ui/store';
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -206,7 +203,6 @@ export function prebuildSkin(phenotype: Phenotype, mode: 'smooth' | 'hybrid', qu
 export function CreatureMesh({
   phenotype,
   skinMode = 'capsules',
-  trajectory = null,
   quality = 'high',
   rig = null,
   detail = 'full',
@@ -216,7 +212,6 @@ export function CreatureMesh({
 }: {
   phenotype: Phenotype;
   skinMode?: SkinMode;
-  trajectory?: Trajectory | null;
   quality?: SkinQuality;
   /** level of detail (World): 'full' everything · 'lite' drops tiny features (teeth/mouth parts, toes,
    *  whiskers, gills) and simplifies eyes · 'none' keeps only silhouette parts (wings, fins, horns, crests) */
@@ -270,9 +265,7 @@ export function CreatureMesh({
   }, [fur, cov, skinMode, phenotype, pal, seed, data, face, headMask, shaggy, dapple]);
   useEffect(() => () => furMats.forEach((m) => m.dispose()), [furMats]);
 
-  // physics playback (post-roadmap): when a recorded gait is present, capsules re-pose from it
-  // each frame — so the body must be the capsule kit (the smooth mesh is static), and it animates.
-  const showSmooth = skinMode !== 'capsules' && !trajectory;
+  const showSmooth = skinMode !== 'capsules';
   const full = skinMode === 'hybrid'; // hybrid meshes every part; smooth just the locomotor body
 
   // mouth overhaul: the cavity carves — subtracted from the smooth skin so the maw is a true
@@ -335,8 +328,6 @@ export function CreatureMesh({
   }, [hasShell, pal, cov, seed, phenotype]);
   useEffect(() => () => shellMat?.dispose(), [shellMat]);
 
-  const playing = !!trajectory; // the recorded physics gait is the only motion left
-
   const footColor = useMemo(
     () => coatDark(pal).getHex(),
     [pal],
@@ -357,9 +348,6 @@ export function CreatureMesh({
     () => (isApe(phenotype) ? new THREE.Color().setHSL(0.07 + 0.03 * unitHash(seed, 0xa9e), 0.55, 0.12).getHex() : irisFor(seed, animalEye)),
     [seed, phenotype, animalEye],
   );
-
-  // scratch buffer the trajectory sampler writes each played-back frame into
-  const animScratch = useMemo(() => new Float32Array(data.nodes.length * 3), [data]);
 
   // base capsule transforms for the initial (pre-animation) frame
   const baseCaps = useMemo(() => {
@@ -417,11 +405,11 @@ export function CreatureMesh({
       return g;
     });
   }, [data, baseCaps, phenotype]);
-  // A static kit (no recorded gait to play) is ONE merged mesh — the capsule kit is ~20–60 parts, and
-  // as separate meshes it cost a draw call each (the World's fallback while smooth skins build).
+  // The kit is ONE merged mesh — it is ~20–60 parts, and as separate meshes it cost a draw call each
+  // (the World's fallback while smooth skins build).
   const kitGeo = useMemo(() => {
-    // a playing gait re-poses the individual parts every frame; a smooth skin replaces the kit
-    if (trajectory || showSmooth) return null;
+    // (a smooth skin replaces the kit)
+    if (showSmooth) return null;
     const parts: THREE.BufferGeometry[] = [];
     data.bodySpheres.forEach((i, k) => {
       const g = sphereGeos[k].clone();
@@ -442,7 +430,7 @@ export function CreatureMesh({
     parts.forEach((g) => g.dispose());
     // (aLeg rides along from the parts)
     return merged;
-  }, [trajectory, showSmooth, data, sphereGeos, capsuleGeos, baseCaps]);
+  }, [showSmooth, data, sphereGeos, capsuleGeos, baseCaps]);
   useEffect(() => () => kitGeo?.dispose(), [kitGeo]);
   useEffect(
     () => () => {
@@ -451,69 +439,6 @@ export function CreatureMesh({
     },
     [sphereGeos, capsuleGeos],
   );
-
-  const sphereRefs = useRef<THREE.Mesh[]>([]);
-  const capsuleRefs = useRef<THREE.Mesh[]>([]);
-  const featureRefs = useRef<THREE.Object3D[]>([]);
-  // truncate on creature change — the `if (el)` ref guards never clear, so without this a big
-  // creature's detached meshes (and their CPU attribute arrays) outlive it in the tail slots
-  useEffect(() => {
-    sphereRefs.current.length = data.bodySpheres.length;
-    capsuleRefs.current.length = data.edges.length;
-    featureRefs.current.length = data.features.length;
-  }, [data]);
-
-  const a = useMemo(() => new THREE.Vector3(), []);
-  const b = useMemo(() => new THREE.Vector3(), []);
-  const dir = useMemo(() => new THREE.Vector3(), []);
-  const q = useMemo(() => new THREE.Quaternion(), []);
-
-  // how far into the recorded gait the playback is, s (−1: not begun). Kept here, not read off the
-  // canvas's clock: that starts again from zero whenever the stage changes between looping and
-  // holding still, and the gait would start over with it.
-  const gaitAt = useRef(-1);
-  useEffect(() => {
-    gaitAt.current = -1;
-  }, [trajectory]);
-  useFrame((_, dt) => {
-    if (!playing || !trajectory) return; // no gait recorded → the creature simply stands still
-    gaitAt.current = gaitAt.current < 0 ? 0 : gaitAt.current + dt;
-    const anim = sampleTrajectory(trajectory, gaitAt.current, animScratch);
-    const { bodySpheres, edges, features } = data;
-
-    if (import.meta.env.DEV) {
-      // dev-only motion probe: the live played-back position of the last node
-      const li = (data.nodes.length - 1) * 3;
-      (window as unknown as { __cambrianAnim?: number[] }).__cambrianAnim = [
-        +anim[li].toFixed(3),
-        +anim[li + 1].toFixed(3),
-        +anim[li + 2].toFixed(3),
-      ];
-    }
-
-    for (let s = 0; s < bodySpheres.length; s++) {
-      const i = bodySpheres[s];
-      const m = sphereRefs.current[s];
-      if (m) m.position.set(anim[i * 3], anim[i * 3 + 1], anim[i * 3 + 2]);
-    }
-    for (let e = 0; e < edges.length; e++) {
-      const m = capsuleRefs.current[e];
-      if (!m) continue;
-      const { a: ia, b: ib } = edges[e];
-      a.set(anim[ia * 3], anim[ia * 3 + 1], anim[ia * 3 + 2]);
-      b.set(anim[ib * 3], anim[ib * 3 + 1], anim[ib * 3 + 2]);
-      dir.subVectors(b, a);
-      const len = dir.length() || 1e-3;
-      dir.divideScalar(len);
-      m.position.set((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
-      m.quaternion.copy(q.setFromUnitVectors(UP, dir));
-    }
-    for (let f = 0; f < features.length; f++) {
-      const i = features[f].idx;
-      const o = featureRefs.current[f];
-      if (o) o.position.set(anim[i * 3], anim[i * 3 + 1], anim[i * 3 + 2]);
-    }
-  });
 
   // rigged (World): the shared smooth surface gains skin weights once, and each creature binds its own
   // skeleton to it. Bones are children of the skinned mesh ('attached' bind mode follows the actor).
@@ -606,10 +531,9 @@ export function CreatureMesh({
   ) : null;
 
   // a crocodile's armour — rows of keeled scutes down the back and the crest of the tail — in the
-  // skin's own material, each link's plates hung from that link (not drawn at a distance, nor on a
-  // recorded gait's re-posed kit)
+  // skin's own material, each link's plates hung from that link (not drawn at a distance)
   const scuteSurface = showSmooth ? (full ? 'hybrid' : 'smooth') : 'kit';
-  const armoured = detail !== 'none' && !trajectory;
+  const armoured = detail !== 'none';
   const scutes = useMemo(
     () => (armoured ? scuteGeometries(phenotype, scutePlan(phenotype, scuteSurface)) : []),
     [phenotype, armoured, scuteSurface],
@@ -648,13 +572,7 @@ export function CreatureMesh({
     // rigged: the feature sits at its bone's origin (= its node at rest) and moves with it
     if (skinned && rig) return <group key={`f${k}`}>{createPortal(el, rig.bones[f.idx])}</group>;
     return (
-      <group
-        key={`f${k}`}
-        ref={(o) => {
-          if (o) featureRefs.current[k] = o;
-        }}
-        position={data.nodes[f.idx].pos}
-      >
+      <group key={`f${k}`} position={data.nodes[f.idx].pos}>
         {el}
       </group>
     );
@@ -689,35 +607,7 @@ export function CreatureMesh({
         </>
       ) : kitGeo ? (
         <mesh geometry={kitGeo} material={bodyMat} castShadow receiveShadow />
-      ) : (
-        <>
-          {data.bodySpheres.map((i, s) => (
-            <mesh
-              key={`s${s}`}
-              ref={(el) => {
-                if (el) sphereRefs.current[s] = el;
-              }}
-              geometry={sphereGeos[s]}
-              position={data.nodes[i].pos}
-              material={bodyMat}
-              castShadow
-            />
-          ))}
-          {data.edges.map((_e, k) => (
-            <mesh
-              key={`c${k}`}
-              ref={(el) => {
-                if (el) capsuleRefs.current[k] = el;
-              }}
-              geometry={capsuleGeos[k]}
-              position={baseCaps[k].pos}
-              quaternion={baseCaps[k].quat}
-              material={bodyMat}
-              castShadow
-            />
-          ))}
-        </>
-      )}
+      ) : null}
       {shellGeo && shellMat && <mesh geometry={shellGeo} material={shellMat} castShadow receiveShadow />}
       {featureNodes}
       {scuteNodes}

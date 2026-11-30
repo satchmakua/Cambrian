@@ -49,7 +49,7 @@ warier, and its species card shows how far it has moved. The screens:
 
 - **Breed.** The Biomorphs loop: nine divergent mutant offspring, click one to make it the parent;
   directed pressures, the Menagerie (MAP-Elites), lineage tree, `CAM2:` sharing, glTF export,
-  physics-evolved walkers.
+  and the creature walking or running in place on the gait it has in the valley.
 - **Studio.** A naturalist's bench: the creature from lateral / anterior / dorsal plates (true
   orthographic proportions, scale bars) and a face close-up, an x-ray skeleton, an inspector, a
   motion preview (walk / run / eat / sleep), and a **Bestiary** of every morphotype side by side.

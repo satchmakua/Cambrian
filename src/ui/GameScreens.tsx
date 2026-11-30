@@ -11,13 +11,14 @@ import { coherence, describe } from '../engine/morphospace';
 import { CreatureViewer } from '../viewer/CreatureViewer';
 import { OffspringGallery } from '../viewer/OffspringGallery';
 import { PressurePanel } from '../viewer/PressurePanel';
-import { PhysicsPanel } from '../viewer/PhysicsPanel';
 import { ShareBar } from '../viewer/ShareBar';
 import { LineageTree } from '../viewer/LineageTree';
 import { Menagerie } from '../viewer/Menagerie';
 import { binKey, MENAGERIE_GRID } from '../viewer/archive';
 import { downloadCreatureGlb } from '../viewer/exportGltf';
 import { MORPHOTYPE_IDS } from '../engine/random';
+import { traitsOf } from '../sim/traits';
+import { swimsOnStage } from '../viewer/CreatureViewer';
 // The valley and the Studio are loaded when they are first opened: neither is needed to draw the
 // breeder.
 // (a fetch that fails is tried once more; one that keeps failing is shown by the screen boundary)
@@ -77,12 +78,8 @@ export function Game() {
   const morphoFilter = useStore((s) => s.morphoFilter);
   const profile = useProfile();
   const setMorphoFilter = useStore((s) => s.setMorphoFilter);
-  const physicsRunning = useStore((s) => s.physicsRunning);
-  const physicsDistance = useStore((s) => s.physicsDistance);
-  const runPhysics = useStore((s) => s.runPhysics);
-  const playback = useStore((s) => s.playback);
-  const playbackOn = useStore((s) => s.playbackOn);
-  const togglePlayback = useStore((s) => s.togglePlayback);
+  const motion = useStore((s) => s.motion);
+  const setMotion = useStore((s) => s.setMotion);
   const view = useStore((s) => s.view);
   const setView = useStore((s) => s.setView);
   const worldEpoch = useWorldUi((s) => s.epoch);
@@ -101,6 +98,8 @@ export function Game() {
   const phenotype = useMemo(() => grow(genome), [genome]);
   // every hook runs before the screen-switching returns below (rules of hooks)
   const vibe = useMemo(() => coherence(phenotype), [phenotype]);
+  // (a swimmer swims in place where a walker walks)
+  const swimmer = useMemo(() => swimsOnStage(traitsOf(phenotype)), [phenotype]);
   const currentCell = useMemo(() => binKey(describe(phenotype)), [phenotype]);
 
   // the in-game menu: Esc (or a screen's ☰) opens it over whichever screen is up
@@ -235,14 +234,12 @@ export function Game() {
     );
   }
   const menagerieCount = Object.keys(menagerie).length;
-  // play the recorded gait only while it belongs to the creature on screen
-  const activeGait = playbackOn && playback && playback.seed === genome.seed ? playback : null;
 
   return screen(
     <div className="app">
       <div className="top">
         <main className="stage-wrap">
-          <CreatureViewer phenotype={phenotype} skinMode={skinMode} trajectory={activeGait} onShown={onHeroShown} onStatus={onHeroStatus} />
+          <CreatureViewer phenotype={phenotype} skinMode={skinMode} motion={motion} onShown={onHeroShown} onStatus={onHeroStatus} />
           <header className="hud">
             <div className="title-row">
               <h1>Cambrian</h1>
@@ -309,6 +306,21 @@ export function Game() {
                 </button>
               ))}
             </div>
+            {/* (its own gait, in place: the rig the valley moves it with, which the capsule kit has not) */}
+            <div className="modes">
+              <span>motion</span>
+              {(['stand', 'walk', 'run'] as const).map((m, i) => (
+                <button
+                  key={m}
+                  className={(skinMode === 'capsules' ? 'stand' : motion) === m ? 'active' : ''}
+                  onClick={() => setMotion(m)}
+                  disabled={skinMode === 'capsules' && m !== 'stand'}
+                  title={skinMode === 'capsules' ? 'the capsule kit has no skeleton to move: choose the smooth or hybrid skin' : MOTION_TITLE[i]}
+                >
+                  {swimmer ? SWIM_WORDS[i] : m}
+                </button>
+              ))}
+            </div>
             {/* (the game lowered the graphics itself — perhaps a moment ago, on this very stage) */}
             <LoweredNotice onSettings={openSettings} />
           </header>
@@ -322,14 +334,6 @@ export function Game() {
             onRun={runDirected}
             coherence={genome.coherence ?? 1}
             onCoherence={setCoherence}
-          />
-          <PhysicsPanel
-            running={physicsRunning}
-            distance={physicsDistance}
-            onRun={runPhysics}
-            canReplay={!!(playback && playback.seed === genome.seed)}
-            replaying={!!activeGait}
-            onToggleReplay={togglePlayback}
           />
           <ShareBar
           genome={genome}
@@ -364,6 +368,10 @@ export function Game() {
 function ScreenLoading() {
   return <div className="screen-loading">Loading…</div>;
 }
+
+/** the motion buttons' words for a swimmer, and what each shows */
+const SWIM_WORDS = ['hold', 'swim', 'dart'] as const;
+const MOTION_TITLE = ['at rest', 'its own gait, at a stroll, in place', 'its own gait, at its sprint, in place'] as const;
 
 function hex(n: number): string {
   return '0x' + (n >>> 0).toString(16).padStart(8, '0');
