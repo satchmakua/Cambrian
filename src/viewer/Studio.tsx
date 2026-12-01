@@ -661,7 +661,7 @@ export function Studio({
           ))}
           {tab === 'bestiary' && <button onClick={() => setBestiarySeed((s) => s + 1)}>↻ new specimens</button>}
           <span className="sep" />
-          <button onClick={onExit}>← back to breeding</button>
+          <button onClick={onExit} data-guide="breed-tab">← back to breeding</button>
           {onMenu && <button className="menu-btn" onClick={onMenu} title="menu: save, load, settings, exit (Esc)" aria-label="Menu">☰</button>}
         </div>
       </header>

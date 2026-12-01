@@ -32,6 +32,10 @@ import { scenarioById } from '../sim/scenarios';
 import { checkDesign, PLANET_CAPS, type PlanetDesign } from '../sim/planetDesign';
 import { WEEK } from './challenge';
 export type { CastEntry, Ecosystem, PlanetDesign };
+
+/** Where the browser keeps the game in progress (the breeder's side: store.ts). Its being there at all says
+ *  this browser has played before. */
+export const SESSION_KEY = 'cambrian.session.v2c'; // bumped for the M12 covering genes
 export const ECOSYSTEMS: readonly Ecosystem[] = ['standard', 'sparse', 'empty'];
 
 export interface GameSetup {

@@ -1832,9 +1832,60 @@ deep, but hard to read and without a pull onward. In order:
     and ranging far, and it said so;
   - a grazer's card drew five (no scavenging);
   - the creature panel named one canid "ranges far" and a founder "even".
-- [ ] **G5 — The first ten minutes.** A guided first game: breed three generations, release the result,
-  watch it meet a hunter, pass a year, read the chronicle. Skippable, and never shown again once done.
-  **Test:** a fresh profile is walked through it in under ten minutes; a returning one never sees it.
+- [x] **G5 — The first ten minutes (2026-11-30).** A guided first game: breed three generations, release the
+  result, watch it meet a hunter, pass a year, read the chronicle. Skippable, and never shown again once done.
+  - **Offered on New game** to a player who has not had it, switched on. The guided game is played in the
+    starter valley, from the breeder; its world options are folded away. Turned off, the guide counts as
+    turned down. Settings → Game can offer it again.
+  - **The card** (`ui/GuideCard.tsx`) sits over whichever screen is up and outlines what it points at: the
+    litter, the World tab, + release, ⏩ pass time, the chronicle. Each control it can point at carries a
+    `data-guide` naming its spot. Most steps move on by themselves as the player does what they ask (the
+    steps are pure functions in `ui/guide.ts`). Six steps:
+    1. **Breed** three generations.
+    2. **Let it go:** open the World and release the line. The valley holds the bred creature back on its
+       first visit, so the release is the player's to make.
+    3. **Watch:** time at 16×, the camera on one of the line, until a hunter goes after it, or until the line
+       goes hunting if it hunts. Then 1×, the camera on the hunt, to its end: caught, or got away. A hunter
+       that lets its prey be within 5 s was never on the hunt, and the looking goes on. After three days with
+       no hunter, the card offers to go on without one.
+    4. **Pass a year.**
+    5. **Read the chronicle:** the card says what became of the player's line in the year.
+    6. **The end:** what the game is, and the codex.
+  - **Kept:**
+    - The profile's `guide` ('fresh' or 'done') is kept across games.
+    - The run in progress is kept beside the session, so a reload picks it up. It belongs to its game, by the
+      world's seed.
+    - Leaving the guide, from any step, is finishing it.
+  - **Who counts as returning:** a profile kept from before the guide, or a browser that holds a game but no
+    profile (a profile is kept only once something is earned, bought or set).
+  **Test:** `tests/ui/guide.test.ts`, 11:
+  - who is offered it: a new player is; a returning one never is, nor one who finished or left it;
+  - the steps in order, each moved on by what it asks, several at once where done at once;
+  - the bred creature held back only in its own game, and only until released;
+  - a kept run read back;
+  - the line found by what it is, not by which object;
+  - a hunt the line is in, followed, retargeted, caught or let be;
+  - the hunter step as the card runs it, on twelve starter valleys:
+    - rodents, grazers and birds all met a hunter within its patience, most within a day;
+    - of random creatures, two of three did; the third, a big omnivore, was let be for eleven days, which is
+      what the patience is for;
+    - every hunt was watched to its end within a minute.
+
+  Seen in the browser with a fresh profile, on the Radeon 610M:
+  - New game offered the guide, switched on.
+  - **A random swimmer:**
+    - the valley opened without it;
+    - released, it was hunting a fish within 5 s at 16×, and its fish got away;
+    - the year passed in 13 s, and the chronicle said the line had died out;
+    - the whole guide took 2.5 minutes, clicking as soon as each card was read.
+  - **A rodent, on a second run:**
+    - reloaded at its second generation, Continue picked the guide up where it was;
+    - placed where clicked, the placing ended with the release;
+    - a hunter found the line and it got away;
+    - the year took 20 s, and the card counted five of the line left.
+  - Once done, New game no longer offers it. A browser holding a game but no profile is not offered it either.
+  - Left at its first card, it was gone for good. Turned off on New game, it counted as turned down.
+  - No console errors.
 - [ ] **G6 — Speed.**
   - [x] **Fur in one pass (2026-11-28).** Fur was twelve shells: the body drawn twelve times over, each
     pixel of each working out the coat and the light wherever a strand was cut. It is now one layer at the

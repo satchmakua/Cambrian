@@ -11,6 +11,9 @@
  * world's seed, its id and the moment it was made: a game loaded back and played again counts nothing twice,
  * and neither does a valley replayed bit for bit from the same seed.
  *
+ * It also keeps whether the player has had the guided first game (ui/guide.ts): offered to a fresh profile,
+ * never again once it is finished or left.
+ *
  * Kept in localStorage beside the settings (it is a few kilobytes), and exported and imported as a file from
  * the codex. Everything read back is checked field by field; what will not read starts a fresh profile.
  */
@@ -18,6 +21,7 @@ import { create } from 'zustand';
 import type { Found } from '../sim/discoveries';
 import { DISCOVERIES, discoveryById } from '../sim/discoveries';
 import { better, readResult } from './challenge';
+import { SESSION_KEY } from './saves';
 
 export const PROFILE_KEY = 'cambrian.profile.v1';
 export const PROFILE_FORMAT = 'cambrian-profile';
@@ -41,9 +45,13 @@ export interface Profile {
   sandbox: boolean;
   /** the best result of each weekly challenge played (week → its result code) */
   results: Record<string, string>;
+  /** the guided first game: still to be offered ('fresh'), or finished or left ('done') */
+  guide: GuideMark;
 }
 
-export const emptyProfile = (): Profile => ({ earned: 0, spent: 0, codex: {}, counted: [], unlocked: [], sandbox: false, results: {} });
+export type GuideMark = 'fresh' | 'done';
+
+export const emptyProfile = (): Profile => ({ earned: 0, spent: 0, codex: {}, counted: [], unlocked: [], sandbox: false, results: {}, guide: 'fresh' });
 
 /** the most counted keys kept (the oldest let go: a game that old is not played back to the moment) */
 const COUNTED_MAX = 2000;
@@ -164,11 +172,13 @@ export function earn(p: Profile, f: Found, at: { seed: number; doubled: boolean;
 
 const num = (v: unknown, lo = 0, hi = 1e9): number => (typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, Math.round(v))) : lo);
 
-/** A profile from anything read back: each field checked, what will not read left at its default. */
+/** A profile from anything read back: each field checked, what will not read left at its default. (One
+ *  written before the guide was, kept or exported, is a player's who has played already: theirs is done.) */
 export function checkProfile(v: unknown): Profile {
   const out = emptyProfile();
   if (!v || typeof v !== 'object') return out;
   const o = v as Record<string, unknown>;
+  out.guide = o.guide === 'fresh' ? 'fresh' : 'done';
   out.earned = num(o.earned);
   out.spent = Math.min(num(o.spent), out.earned);
   if (o.codex && typeof o.codex === 'object') {
@@ -221,12 +231,23 @@ export function codexCount(p: Profile): { made: number; of: number } {
   return { made: DISCOVERIES.filter((d) => p.codex[d.id]).length, of: DISCOVERIES.length };
 }
 
-function load(): Profile {
+/** The profile this browser keeps: `stored` (null: none kept), and whether it holds a game in progress. A
+ *  browser with no profile that has played already (a profile is kept only once something is earned, bought
+ *  or set) is a returning player's: the guided game is not for them. */
+export function profileFrom(stored: string | null, played: boolean): Profile {
   try {
-    const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(PROFILE_KEY) : null;
-    if (raw) return checkProfile(JSON.parse(raw));
+    if (stored) return checkProfile(JSON.parse(stored));
   } catch {
     /* unreadable: a fresh profile */
+  }
+  return { ...emptyProfile(), guide: played ? 'done' : 'fresh' };
+}
+
+function load(): Profile {
+  try {
+    if (typeof localStorage !== 'undefined') return profileFrom(localStorage.getItem(PROFILE_KEY), localStorage.getItem(SESSION_KEY) !== null);
+  } catch {
+    /* storage blocked: a fresh profile */
   }
   return emptyProfile();
 }
@@ -246,9 +267,11 @@ interface ProfileStore extends Profile {
   setSandbox: (on: boolean) => void;
   record: (code: string) => void;
   replace: (p: Profile) => void;
+  /** the guided first game finished or left ('done'), or to be offered again ('fresh') */
+  setGuide: (mark: GuideMark) => void;
 }
 
-const current = (s: Profile): Profile => ({ earned: s.earned, spent: s.spent, codex: s.codex, counted: s.counted, unlocked: s.unlocked, sandbox: s.sandbox, results: s.results });
+const current = (s: Profile): Profile => ({ earned: s.earned, spent: s.spent, codex: s.codex, counted: s.counted, unlocked: s.unlocked, sandbox: s.sandbox, results: s.results, guide: s.guide });
 
 export const useProfile = create<ProfileStore>((set, get) => {
   const apply = (p: Profile) => {
@@ -281,6 +304,9 @@ export const useProfile = create<ProfileStore>((set, get) => {
       if (q !== p) apply(q);
     },
     replace: (p) => apply(checkProfile(p)),
+    setGuide: (guide) => {
+      if (get().guide !== guide) apply({ ...current(get()), guide });
+    },
   };
 });
 

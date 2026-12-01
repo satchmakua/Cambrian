@@ -33,6 +33,7 @@ import { droughtOf, spell, weatherAt } from '../sim/weather';
 import { dprOf, useQuality, useSettings } from '../ui/settings';
 import { useStore } from '../ui/store';
 import { useProfile } from '../ui/profile';
+import { holdsRelease, useGuide } from '../ui/guide';
 import { resultCode } from '../ui/challenge';
 import { discoveryById } from '../sim/discoveries';
 import { spreadFrom } from '../sim/ranges';
@@ -195,6 +196,11 @@ export function WorldView({ founder, lineageRoot = null, onExit, onAdopt, onMenu
   const [releaseN, setReleaseN] = useState(6);
   // (the species the breeder's line was bred from, if its first creature was taken home from here)
   const bredFrom = useMemo(() => (lineageRoot ? bredFromHere(getWorld(), lineageRoot) : null), [lineageRoot, snap?.time]);
+  // (the guided game's release made: its card has done its work)
+  const guideStep = useGuide((s) => s.run?.step);
+  useEffect(() => {
+    if (guideStep === 'hunter') setReleasing(false);
+  }, [guideStep]);
   // (a count changed while placing applies to the next click; leaving the valley ends the placing)
   useEffect(() => {
     const p = useWorldUi.getState().placing;
@@ -480,7 +486,8 @@ export function WorldView({ founder, lineageRoot = null, onExit, onAdopt, onMenu
     }
     const w = getWorld();
     if (w.creatures.length === 0 && w.species.length === 0) {
-      populate(w, founder);
+      // (in the guided game the player lets their creature in: it is a step of the guide's)
+      populate(w, holdsRelease(useGuide.getState().run, worldSetup().worldSeed) ? null : founder);
     }
     // Dev/headless: ?warm=SECONDS fast-forwards the sim; ?follow=KIND selects + follows the first
     // creature whose species name contains KIND (or any, with follow=1; one in flight, with
@@ -563,7 +570,7 @@ export function WorldView({ founder, lineageRoot = null, onExit, onAdopt, onMenu
       <header className="world-bar" ref={bar}>
         <h1>Cambrian</h1>
         <nav className="tabs">
-          <button onClick={onExit}>Breed</button>
+          <button onClick={onExit} data-guide="breed-tab">Breed</button>
           <button className="active">World</button>
           {onMenu && <button className="menu-btn" onClick={onMenu} title="menu: save, load, settings, exit (Esc)" aria-label="Menu">☰</button>}
           <button className="hud-btn" onClick={() => useWorldUi.getState().setHud(false)} title="hide every panel and this bar: the world alone (H brings them back)" aria-label="Hide the panels">▢</button>
@@ -582,7 +589,7 @@ export function WorldView({ founder, lineageRoot = null, onExit, onAdopt, onMenu
           ))}
         </div>
         <div className="skip">
-          <button className={passOpen ? 'active' : ''} disabled={!!ff} onClick={() => setPassOpen(!passOpen)} title="pass time: the world runs on at full speed for as long as you choose — a day, a year, a century — and then you see what happened">⏩ pass time</button>
+          <button className={passOpen ? 'active' : ''} disabled={!!ff} onClick={() => setPassOpen(!passOpen)} data-guide="pass" title="pass time: the world runs on at full speed for as long as you choose — a day, a year, a century — and then you see what happened">⏩ pass time</button>
         </div>
         <div className="releases">
           <button className={sound ? 'active' : ''} onClick={() => setSound(!sound)} title="synthesized wind, birdsong and crickets, and the creatures' own calls">{sound ? '♪ sound' : '♪ sound off'}</button>
@@ -596,8 +603,8 @@ export function WorldView({ founder, lineageRoot = null, onExit, onAdopt, onMenu
               ◍ ranges
             </button>
           )}
-          <Menu label="+ release" title="release new animals into the valley">
-            <button onClick={() => setReleasing(true)} title="release the creature you're breeding: as many as you like, where you click">{bredFrom ? `your line, bred from ${bredFrom.name}…` : 'your creature…'}</button>
+          <Menu label="+ release" title="release new animals into the valley" guide="release">
+            <button onClick={() => setReleasing(true)} data-guide="release" title="release the creature you're breeding: as many as you like, where you click">{bredFrom ? `your line, bred from ${bredFrom.name}…` : 'your creature…'}</button>
             <button onClick={() => releaseGenome(strangerGenome((Date.now() * 2654435761) >>> 0), 6)} title="release six of a random new species">six strangers</button>
           </Menu>
           {snap && (
@@ -786,10 +793,10 @@ export function WorldView({ founder, lineageRoot = null, onExit, onAdopt, onMenu
               <b>{releaseN}</b>
               <button onClick={() => setReleaseN(Math.min(30, releaseN + 1))} aria-label="more">+</button>
             </span>
-            <button className={placing?.kind === 'release' ? 'active' : ''} onClick={() => setPlacing(placing?.kind === 'release' ? null : { kind: 'release', genome: founder, count: releaseN, root: lineageRoot })} title="each click on the ground releases them there">
+            <button className={placing?.kind === 'release' ? 'active' : ''} onClick={() => setPlacing(placing?.kind === 'release' ? null : { kind: 'release', genome: founder, count: releaseN, root: lineageRoot })} data-guide="release" title="each click on the ground releases them there">
               {placing?.kind === 'release' ? 'placing: click the ground' : 'where I click'}
             </button>
-            <button onClick={() => releaseGenome(founder, releaseN, null, lineageRoot)} title="where its kind can live">anywhere</button>
+            <button onClick={() => releaseGenome(founder, releaseN, null, lineageRoot)} data-guide="release" title="where its kind can live">anywhere</button>
           </div>
         </div>
       )}
@@ -820,7 +827,7 @@ export function WorldView({ founder, lineageRoot = null, onExit, onAdopt, onMenu
               <option value="seasons">seasons</option>
               <option value="years">years</option>
             </select>
-            <button className="primary" onClick={pass}>pass {spanWords(passSeconds).toLowerCase()}</button>
+            <button className="primary" onClick={pass} data-guide="pass">pass {spanWords(passSeconds).toLowerCase()}</button>
           </div>
           <small className="pass-eta">{passRate ? `About ${realWords(passSeconds / passRate)} here, at the pace the world runs now (it slows as it fills).` : 'How long it takes here depends on how many live in it: it says as it goes.'}</small>
         </div>
@@ -840,7 +847,7 @@ export function WorldView({ founder, lineageRoot = null, onExit, onAdopt, onMenu
         </div>
       )}
       {chron && !ff && (
-        <div className="chronicle">
+        <div className="chronicle" data-guide="chronicle">
           <button className="close" onClick={dismissChronicle} title="dismiss">✕</button>
           <h3>{spanWords(chron.seconds)} went by</h3>
           <p>
@@ -1051,7 +1058,7 @@ function someOf(names: string[], most = 12): string {
 }
 
 /** A small dropdown: a button that opens a column of actions (closing on a pick or a click away). */
-function Menu({ label, title, children }: { label: string; title?: string; children: React.ReactNode }) {
+function Menu({ label, title, guide, children }: { label: string; title?: string; guide?: string; children: React.ReactNode }) {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -1064,7 +1071,7 @@ function Menu({ label, title, children }: { label: string; title?: string; child
   }, [open]);
   return (
     <div className="menu" ref={box}>
-      <button className={open ? 'active' : ''} onClick={() => setOpen(!open)} title={title}>
+      <button className={open ? 'active' : ''} onClick={() => setOpen(!open)} title={title} data-guide={guide}>
         {label}
       </button>
       {open && (

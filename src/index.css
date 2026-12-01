@@ -4011,3 +4011,144 @@ body,
 .world.photo .ranges-pill {
   display: none !important;
 }
+
+/* --- the guided first game (ui/GuideCard.tsx) ------------------------------------------------------- */
+
+.guide {
+  position: fixed;
+  z-index: 7;
+  width: min(340px, calc(100vw - 32px));
+  padding: 11px 14px 10px;
+  border-radius: 12px;
+  background: rgba(16, 19, 27, 0.96);
+  border: 1px solid rgba(127, 209, 185, 0.55);
+  box-shadow: 0 10px 34px rgba(0, 0, 0, 0.5);
+  color: var(--fg);
+  font-size: 13px;
+  line-height: 1.45;
+  animation: guide-in 0.4s ease-out;
+}
+
+/* over the breeder's stage, clear of the litter and the lineage; in the valley, clear of the moments */
+.guide.at-breed {
+  left: 24px;
+  bottom: 212px;
+}
+
+.guide.at-world,
+.guide.at-studio {
+  right: 14px;
+  bottom: 14px;
+}
+
+@keyframes guide-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+.guide-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 5px;
+}
+
+.guide-head b {
+  color: var(--accent);
+  font-size: 13.5px;
+  letter-spacing: 0.02em;
+}
+
+.guide-dots {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.guide-dots i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--line);
+}
+
+.guide-dots i.done {
+  background: rgba(127, 209, 185, 0.45);
+}
+
+.guide-dots i.now {
+  background: var(--accent);
+}
+
+.guide p {
+  margin: 0 0 6px;
+}
+
+.guide .guide-more {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.guide-foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.guide-foot button {
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  border-radius: 6px;
+  padding: 5px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(20, 24, 33, 0.82);
+  color: var(--fg);
+}
+
+.guide-foot button.primary {
+  border-color: var(--accent);
+  background: #11201c;
+  color: var(--accent);
+}
+
+.guide-foot button:hover {
+  border-color: var(--accent);
+}
+
+.guide-foot button.guide-leave {
+  margin-right: auto;
+  border: 0;
+  background: none;
+  padding: 0;
+  color: var(--muted);
+  font-size: 11.5px;
+}
+
+.guide-foot button.guide-leave:hover {
+  color: var(--fg);
+}
+
+/* what the guide points at */
+[data-spot] {
+  outline: 2px solid var(--accent) !important;
+  outline-offset: 2px;
+  animation: guide-spot 1.4s ease-in-out infinite;
+}
+
+@keyframes guide-spot {
+  50% {
+    outline-color: rgba(127, 209, 185, 0.25);
+  }
+}
+
+.newgame .guide-note {
+  margin: 14px 0 6px;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.45;
+}

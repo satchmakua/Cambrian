@@ -45,7 +45,7 @@ export function OffspringGallery({ offspring, generation, onPick, onReroll, onPr
     [tell],
   );
   return (
-    <div className="gallery-body" ref={body}>
+    <div className="gallery-body" ref={body} data-guide="litter">
       <div className="gallery-head">
         <span>
           Gen {generation} → {generation + 1}

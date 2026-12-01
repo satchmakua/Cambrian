@@ -12,10 +12,10 @@ import { decodeGenome } from '../engine/share';
 import { runGenerations, ZERO_PRESSURE, type Pressure } from '../engine/pressures';
 import type { LineageNode, LineageNodes } from '../engine/lineage';
 import { archiveAll, descriptorsOf, type Menagerie } from '../viewer/archive';
-import { DEFAULT_SETUP, checkSetup, cleanName, type BreederSave, type GameSetup } from './saves';
+import { DEFAULT_SETUP, SESSION_KEY, checkSetup, cleanName, type BreederSave, type GameSetup } from './saves';
 
 const LITTER = 9;
-const STORAGE_KEY = 'cambrian.session.v2c'; // bumped for the M12 covering genes
+const STORAGE_KEY = SESSION_KEY;
 const SKIN_KEY = 'cambrian.skinMode.v2'; // a render preference, persisted on its own (v2: hybrid default)
 const VIEW_KEY = 'cambrian.lastView'; // the screen a game was left on (Continue returns there)
 

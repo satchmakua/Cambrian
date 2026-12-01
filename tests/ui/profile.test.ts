@@ -85,7 +85,8 @@ describe('the profile read back', () => {
     expect(() => parseProfile('{nope')).toThrow(/valid JSON/);
     expect(() => parseProfile('{"format":"other"}')).toThrow(/Not a Cambrian profile/);
     const bad = checkProfile({ earned: -5, spent: 99, codex: { flight: 'x', nonesuch: { first: 1, text: 'a', times: 1 } }, unlocked: ['kind:ursid', 'kind:ursid', 'bogus', 4], counted: [1, 'a'], sandbox: 'yes' });
-    expect(bad).toEqual({ earned: 0, spent: 0, codex: {}, counted: ['a'], unlocked: ['kind:ursid'], sandbox: false, results: {} });
+    // (a profile from before the guided game was, is a player's who has played: theirs is done)
+    expect(bad).toEqual({ earned: 0, spent: 0, codex: {}, counted: ['a'], unlocked: ['kind:ursid'], sandbox: false, results: {}, guide: 'done' });
     expect(checkProfile(null)).toEqual(emptyProfile());
   });
 });

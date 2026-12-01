@@ -69,6 +69,7 @@ export function SettingsPanel() {
   const g = useSettings((s) => s.graphics);
   const a = useSettings((s) => s.audio);
   const p = useSettings((s) => s.gameplay);
+  const guide = useProfile((s) => s.guide);
   const { setPreset, setGraphics, setAuto, setAudio, setGameplay, resetDefaults } = useSettings.getState();
   const [full, setFull] = useState(() => typeof document !== 'undefined' && !!document.fullscreenElement);
   useEffect(() => {
@@ -153,6 +154,13 @@ export function SettingsPanel() {
         </Row>
         <Row label="Moments" hint="A split, a new name, a discovery or the end of a line slows time and turns the camera to it.">
           <Toggle label="Moments" on={p.moments} onChange={(v) => setGameplay({ moments: v })} />
+        </Row>
+        <Row label="The guided first game" hint={guide === 'done' ? 'Not offered on a new game.' : 'Offered when you next start a new game: about ten minutes, from breeding to a year passed.'}>
+          {guide === 'done' ? (
+            <button className="plain" onClick={() => useProfile.getState().setGuide('fresh')}>Offer it again</button>
+          ) : (
+            <button className="plain" onClick={() => useProfile.getState().setGuide('done')}>Don't offer it</button>
+          )}
         </Row>
       </section>
       <div className="panel-foot">
@@ -508,6 +516,11 @@ export function NewGamePanel({ onPreview, onStart, staged, slow }: { onPreview: 
   const edited = useMemo(() => JSON.stringify(cast) !== JSON.stringify(castOf(ecosystem)), [cast, ecosystem]);
   const [startIn, setStartIn] = useState<GameView>('breed');
   const [confirm, setConfirm] = useState(false);
+  // the guided first game: offered to a player who has not had it (on unless they turn it off), played in
+  // the starter valley from the breeder
+  const offered = profile.guide === 'fresh';
+  const [guidedOn, setGuided] = useState(true);
+  const guided = offered && guidedOn;
   // a default name the save list doesn't hold yet
   useEffect(() => {
     let live = true;
@@ -523,7 +536,11 @@ export function NewGamePanel({ onPreview, onStart, staged, slow }: { onPreview: 
   useEffect(() => onPreview(founder), [founder, onPreview]);
   const start = () => {
     if (starting) return;
-    const o: NewGameOptions = { name: cleanName(name, 'Game 1'), founder, symmetry, worldSeed, ecosystem, ...(edited ? { cast } : {}), ...(capacity !== CAPACITIES[0] ? { capacity } : {}), ...(sc ? { scenario: sc.id } : {}), ...(planet ? { planet: design } : {}), startIn };
+    const o: NewGameOptions = guided
+      ? { name: cleanName(name, 'Game 1'), founder, symmetry, worldSeed, ecosystem: 'standard', startIn: 'breed', guided: true }
+      : { name: cleanName(name, 'Game 1'), founder, symmetry, worldSeed, ecosystem, ...(edited ? { cast } : {}), ...(capacity !== CAPACITIES[0] ? { capacity } : {}), ...(sc ? { scenario: sc.id } : {}), ...(planet ? { planet: design } : {}), startIn };
+    // (the guide turned down is the guide left: it is not offered again, unless asked for in the settings)
+    if (offered && !guided) useProfile.getState().setGuide('done');
     const r = onStart(o);
     if (!r) return;
     // (a planet is made first, off the page: the button says so meanwhile)
@@ -534,6 +551,11 @@ export function NewGamePanel({ onPreview, onStart, staged, slow }: { onPreview: 
   const place = planet ? 'planet' : 'valley';
   return (
     <div className="newgame">
+      {offered && (
+        <Row label="A guided first game" hint={guided ? 'About ten minutes: breed three generations, let them into a valley, watch them meet a hunter, then pass a year and read what it did. You can leave the guide at any step.' : 'Set up the game yourself.'}>
+          <Toggle label="A guided first game" on={guided} onChange={setGuided} />
+        </Row>
+      )}
       <Row label="Name">
         <input value={name} maxLength={NAME_MAX} aria-label="Game name" onChange={(e) => setName(e.target.value)} />
       </Row>
@@ -555,6 +577,10 @@ export function NewGamePanel({ onPreview, onStart, staged, slow }: { onPreview: 
           </Row>
         )}
       </section>
+      {guided ? (
+        <p className="guide-note">The guided game is played in a valley with its usual wildlife, starting in the breeder. Turn the guide off to choose a planet, a scenario or the cast.</p>
+      ) : (
+      <>
       <section>
         <h3>The world</h3>
         <Row label="World" hint={planet ? 'A whole world of your design: life starts in a homeland and spreads out over the generations.' : 'A valley 200 bu across: a lake, a river, woods and meadows.'}>
@@ -611,6 +637,8 @@ export function NewGamePanel({ onPreview, onStart, staged, slow }: { onPreview: 
       <Row label="Begin in" hint={slow || lowered !== null ? VALLEY_SLOW : undefined}>
         <Choice<GameView> label="Begin in" value={startIn} options={[{ v: 'breed', label: 'The breeder' }, { v: 'world', label: planet ? 'The planet' : 'The valley' }]} onChange={setStartIn} />
       </Row>
+      </>
+      )}
       <div className="panel-foot">
         {startErr && <span className="warn">{startErr}</span>}
         {starting ? (

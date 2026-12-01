@@ -15,6 +15,7 @@ import {
   cleanName, newSaveId, packGame, parseSave, saveFileName, serializeSave, type CastEntry, type Ecosystem, type GameSetup, type PlanetDesign, type SavedGame, type SaveHeader, type SaveStore, type SaveSummary,
 } from './saves';
 import { lastGameView, saveSessionNow, useStore, type GameView } from './store';
+import { useGuide } from './guide';
 
 export interface NewGameOptions {
   name: string;
@@ -33,6 +34,8 @@ export interface NewGameOptions {
   /** the weekly challenge this game is (its seed, scenario and planet given above) */
   challenge?: string;
   startIn: GameView;
+  /** played with the guided first game (ui/guide.ts) */
+  guided?: boolean;
 }
 
 /** The creature a new game would start from: a kind's, or anything at all. */
@@ -64,6 +67,9 @@ export function startNewGame(o: NewGameOptions): void {
   grow(o.founder); // (a founder that will not grow stops here, with nothing replaced)
   installWorld(setup, null);
   useStore.getState().newGame(o.founder, o.symmetry, { id: null, name: cleanName(o.name), setup });
+  // (a guide left running in the last game goes with it)
+  if (o.guided) useGuide.getState().begin(setup.worldSeed);
+  else useGuide.getState().clear();
   useStore.getState().setView(o.startIn);
 }
 

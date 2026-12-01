@@ -35,6 +35,7 @@ import { PauseMenu } from './menu/PauseMenu';
 import { LoweredNotice, VALLEY_SLOW, useSlowMachine } from './menu/panels';
 import { HARNESS } from './settings';
 import { LoadingGate } from './LoadingGate';
+import { Guide } from './GuideCard';
 import { NO_REPORTS, foundSlow, gateSteps, type GateReports } from './gate';
 import type { StageStatus } from '../viewer/pace';
 
@@ -204,6 +205,8 @@ export function Game() {
       <div ref={behind} className="screen-behind">
         {s}
       </div>
+      {/* (the guided first game's card, over whichever screen is up: not over the menu or a loading screen) */}
+      <Guide hidden={paused || gated} />
       {pause}
       {gate}
     </>
@@ -246,7 +249,7 @@ export function Game() {
               <nav className="view-tabs">
                 <button className="active">Breed</button>
                 <button onClick={() => setView('studio')} title="inspect this creature from every angle">Studio</button>
-                <button onClick={() => setView('world')} title={slowMachine ? VALLEY_SLOW : 'release creatures into a living ecosystem'}>
+                <button onClick={() => setView('world')} data-guide="world-tab" title={slowMachine ? VALLEY_SLOW : 'release creatures into a living ecosystem'}>
                   World{slowMachine && <small> · slow here</small>}
                 </button>
                 <button className="menu-btn" onClick={openMenu} title="menu: save, load, settings, exit (Esc)" aria-label="Menu">☰</button>

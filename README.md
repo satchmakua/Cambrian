@@ -31,7 +31,9 @@ can release them into a world and watch what becomes of them.
 **a planet of your own design**. The game opens on a **main menu**: Continue, New game (name,
 first creature, a valley or a planet, its seed, its cast, its size, or a scenario), Load
 game, Codex, Settings, Controls, Quit. `Esc` opens the in-game menu (save, load, settings,
-exit) over any of its three screens. The **Codex** keeps what your worlds discover by their
+exit) over any of its three screens. A new player's first game can be **guided**: ten minutes or less from
+breeding three generations to letting them into a valley, watching them meet a hunter, passing a year and
+reading what it did. The **Codex** keeps what your worlds discover by their
 own evolution across every game (a line that takes to the air, fish that come ashore, a new
 body plan, a line a century old…). Each discovery earns insight, which unlocks kinds of
 animal, planets and scenarios, and a weekly challenge gives everyone the same world, with a
@@ -158,7 +160,8 @@ src/viewer/   # R3F: creature mesh + smooth skin + rig, materials, wings, Studio
 src/world/    # the World screen: landscape, actors and markers, sky/day-night, HUD; the simulation
               # worker and its host (simWorker.ts, simHost.ts)
 src/ui/       # React + Zustand store (lineage tree + current + litter + view, localStorage),
-              # the menus (ui/menu), saved games (saves.ts, game.ts) and settings (settings.ts)
+              # the menus (ui/menu), saved games (saves.ts, game.ts), settings (settings.ts), the
+              # player's codex and unlocks (profile.ts) and the guided first game (guide.ts)
 tests/        # engine / sim / viewer: determinism, fuzz, anatomy, rig, ecosystem behaviour
 ```
 
