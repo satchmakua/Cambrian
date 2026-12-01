@@ -14,7 +14,7 @@
  *
  * Nothing of the 3D library is imported here: the menu shows it while the game's code is fetched.
  */
-import { useEffect, useRef, useState } from 'react';
+import { type ReactElement, useEffect, useRef, useState } from 'react';
 import type { GateStep } from './gate';
 
 /** (s) before the hint saying why it can take long, and before the way in regardless */
@@ -27,6 +27,10 @@ const FADE_MS = 300;
 // the game's code is fetched and the one shown while its screen gets ready are one wait to the player.
 let clock: { screen: string; since: number } | null = null;
 
+/**
+ * The loading screen in front of a game screen: it says what is being done and how long it has taken, and
+ * lifts once the screen behind is ready.
+ */
 export function LoadingGate({
   screen,
   steps,
@@ -45,7 +49,7 @@ export function LoadingGate({
   onMenu: () => void;
   /** go in before the screen is ready (offered after GATE_ENTER_S) */
   onEnter?: () => void;
-}) {
+}): ReactElement | null {
   const [since] = useState(() => {
     if (!clock || clock.screen !== screen) clock = { screen, since: Date.now() };
     return clock.since;

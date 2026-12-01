@@ -8,7 +8,7 @@
  *               take it home to the breeder
  *   bottom      the field journal: births, kills, starvation, speciation, extinction as they happen
  */
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { type ReactElement, Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas } from '@react-three/fiber';
 import type { Genome } from '../engine/genome';
 import { WorldScene, captureStill } from './WorldScene';
@@ -57,7 +57,11 @@ const PASS_PICKS: { n: number; unit: PassUnit; label: string }[] = [
   { n: 100, unit: 'years', label: 'a century' },
 ];
 
-/** "40 seconds", "3 minutes", "2 hours" — how long something takes here, roughly */
+/**
+ * "40 seconds", "3 minutes", "2 hours" — how long something takes here, roughly
+ *
+ * @param s - The length, in seconds.
+ */
 function realWords(s: number): string {
   if (s < 50) return `${Math.max(5, Math.round(s / 5) * 5)} seconds`;
   if (s < 3000) return `${Math.max(1, Math.round(s / 60))} minute${Math.round(s / 60) === 1 ? '' : 's'}`;
@@ -92,12 +96,20 @@ function capital(s: string): string {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
-/** "a rodent", "an ungulate" */
+/**
+ * "a rodent", "an ungulate"
+ *
+ * @param name - The name.
+ */
 function an(name: string): string {
   return (/^[aeiou]/i.test(name) ? 'an ' : 'a ') + name;
 }
 
-/** The lower-third line for documentary mode: what the subject is doing, and to whom. */
+/**
+ * The lower-third line for documentary mode: what the subject is doing, and to whom.
+ *
+ * @param c - The selected creature.
+ */
 function narrate(c: NonNullable<Snapshot['selected']>): string {
   const a = c.about;
   if (c.raiding) return a ? `raids ${an(a)} nest` : 'raids a nest';
@@ -170,7 +182,11 @@ function Bar({ label, v, color }: { label: string; v: number; color: string }) {
   );
 }
 
-export function WorldView({ founder, lineageRoot = null, onExit, onAdopt, onMenu, onStatus }: { founder: Genome; lineageRoot?: Genome | null; onExit: () => void; onAdopt: (g: Genome) => void; onMenu?: () => void; onStatus?: (s: StageStatus) => void }) {
+/**
+ * The world's screen: the scene, the HUD, the panels and cards, the clock, the god-mode tools and the
+ * chronicle.
+ */
+export function WorldView({ founder, lineageRoot = null, onExit, onAdopt, onMenu, onStatus }: { founder: Genome; lineageRoot?: Genome | null; onExit: () => void; onAdopt: (g: Genome) => void; onMenu?: () => void; onStatus?: (s: StageStatus) => void }): ReactElement {
   const running = useWorldUi((s) => s.running);
   const speed = useWorldUi((s) => s.speed);
   const follow = useWorldUi((s) => s.follow);
@@ -267,7 +283,11 @@ export function WorldView({ founder, lineageRoot = null, onExit, onAdopt, onMenu
   const ranges = useWorldUi((s) => s.ranges);
   const rangeOf = useWorldUi((s) => s.rangeOf);
   const replay = useWorldUi((s) => s.replay);
-  /** Replay a species' spread (or, `id` null, every species' over the last century) on the globe. */
+  /**
+   * Replay a species' spread (or, `id` null, every species' over the last century) on the globe.
+   *
+   * @param id - The species' id, or null for every species.
+   */
   const replaySpread = (id: number | null) => {
     const w = getWorld();
     const sp = id !== null ? speciesById(w, id) : undefined;
@@ -283,8 +303,12 @@ export function WorldView({ founder, lineageRoot = null, onExit, onAdopt, onMenu
     ui.setReplay({ from, to, species: id });
     seeFromAbove(id);
   };
-  /** The camera let go and up to orbit (over where a species lives, if one is given): ranges are seen from
-   *  above. */
+  /**
+   * The camera let go and up to orbit (over where a species lives, if one is given): ranges are seen from
+   * above.
+   *
+   * @param id - The species' id, or null.
+   */
   const seeFromAbove = (id: number | null) => {
     const ui = useWorldUi.getState();
     if (ui.follow) ui.setFollow(false);
@@ -1064,7 +1088,11 @@ function saveStill(): void {
   useWorldUi.getState().notify('Still saved');
 }
 
-/** "A day", "3 days", "A season", "2 years", "A century"… for the chronicle's heading and the pass */
+/**
+ * "A day", "3 days", "A season", "2 years", "A century"… for the chronicle's heading and the pass
+ *
+ * @param seconds - The length, in sim seconds.
+ */
 function spanWords(seconds: number): string {
   const days = Math.round(seconds / DAY_LENGTH);
   if (days <= 0) return 'A few hours';
@@ -1079,7 +1107,12 @@ function spanWords(seconds: number): string {
   return `${days} days`;
 }
 
-/** A long list said short: the first dozen, and how many more. */
+/**
+ * A long list said short: the first dozen, and how many more.
+ *
+ * @param names - The names.
+ * @param most - How many to list.
+ */
 function someOf(names: string[], most = 12): string {
   return names.length <= most ? names.join(', ') : `${names.slice(0, most).join(', ')} and ${names.length - most} more`;
 }
@@ -1110,8 +1143,10 @@ function Menu({ label, title, guide, children }: { label: string; title?: string
   );
 }
 
-/** Where this animal's species came from, and how it differs from the species' founder — two
- *  portraits side by side when they differ (evolution you can see), in words underneath. */
+/**
+ * Where this animal's species came from, and how it differs from the species' founder — two
+ * portraits side by side when they differ (evolution you can see), in words underneath.
+ */
 function Lineage({ genome, speciesId }: { genome: Genome; speciesId: number }) {
   const w = getWorld();
   const sp = speciesById(w, speciesId);
@@ -1186,8 +1221,10 @@ function Narration({ subject, doing, id }: { subject: string; doing: string; id:
   return null;
 }
 
-/** The line of descent as a strip of founders: the original released stock, each species it branched
- *  into on the way, down to this one's (only drawn when there is a line to draw). */
+/**
+ * The line of descent as a strip of founders: the original released stock, each species it branched
+ * into on the way, down to this one's (only drawn when there is a line to draw).
+ */
 function AncestryStrip({ speciesId }: { speciesId: number }) {
   const w = getWorld();
   const chain: { id: number; name: string }[] = [];

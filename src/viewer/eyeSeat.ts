@@ -22,19 +22,29 @@ const SEAT_MAX_SINK = 2.0;
 export const SEAT_DEPTH = 0.52;
 /** …and a frog's: its eyes bulge from the crown, half the ball proud */
 export const BULGE_DEPTH = 0.06;
-/** …and an octopus's (a radial body's slit eye): raised on the side of its head in a turret of its own
- *  skin — its round lids — most of the ball proud. (Seated a third out like a mammal's, flush in the
- *  mantle, it was a pale disc with a dark bar across it: a mouth.) */
+/**
+ * …and an octopus's (a radial body's slit eye): raised on the side of its head in a turret of its own
+ * skin — its round lids — most of the ball proud. (Seated a third out like a mammal's, flush in the
+ * mantle, it was a pale disc with a dark bar across it: a mouth.)
+ */
 export const TURRET_DEPTH = 0.2;
-/** …and an insect's compound eye: a low dome on the side of its head, most of the ball under the
- *  cuticle. (Stood on its node unseated, riding proud of the head, it was a black marble bolted on.) */
+/**
+ * …and an insect's compound eye: a low dome on the side of its head, most of the ball under the
+ * cuticle. (Stood on its node unseated, riding proud of the head, it was a black marble bolted on.)
+ */
 export const COMPOUND_DEPTH = 0.4;
 /** …and a spider's simple eye: a glossy lens, half its ball out of the carapace, unpressed (see isOcellus) */
 export const OCELLUS_DEPTH = 0.4;
 
-/** A SPIDER's eye: one on a face that is its CEPHALOTHORAX — a body section past the trunk carrying legs too
- *  (as its chelicerae are: mouths/mandibles isChelicerate). A simple eye, a lens: a glossy black dome out of
- *  the carapace, no lids, no iris, at its own size (grow's OCELLI: the small ones are beads). */
+/**
+ * A SPIDER's eye: one on a face that is its CEPHALOTHORAX — a body section past the trunk carrying legs too
+ * (as its chelicerae are: mouths/mandibles isChelicerate). A simple eye, a lens: a glossy black dome out of
+ * the carapace, no lids, no iris, at its own size (grow's OCELLI: the small ones are beads).
+ *
+ * @param p - The grown body.
+ * @param idx - The eye's node.
+ * @returns True for a spider's eye.
+ */
 export function isOcellus(p: Phenotype, idx: number): boolean {
   const e = p.edges.find(([, b]) => b === idx);
   const base = e ? p.nodes[e[0]] : undefined;
@@ -42,9 +52,15 @@ export function isOcellus(p: Phenotype, idx: number): boolean {
   return p.edges.some(([a, b]) => p.nodes[b].part?.kind === 'leg' && p.nodes[a].kind === 'spine' && p.nodes[a].segment === base.segment);
 }
 
-/** A frog's or a toad's eye: bare skin, a walker (not a fish), looking up out of the top of the head.
- *  A crocodile's too (an armoured body — see scutes): its eyes ride raised on the skull's upper
- *  edges, the last of it to go under. (Sunk in the flat skull like a lizard's they were two dots.) */
+/**
+ * A frog's or a toad's eye: bare skin, a walker (not a fish), looking up out of the top of the head.
+ * A crocodile's too (an armoured body — see scutes): its eyes ride raised on the skull's upper
+ * edges, the last of it to go under. (Sunk in the flat skull like a lizard's they were two dots.)
+ *
+ * @param p - The grown body.
+ * @param aim - The eye's aim.
+ * @returns True when it bulges.
+ */
 export function bulgingEye(p: Phenotype, aim: readonly number[]): boolean {
   if (aim[1] <= 0.45 || isSwimmer(p)) return false;
   return p.genomeRef.covering.type === 'skin' || armoured(p);
@@ -52,12 +68,14 @@ export function bulgingEye(p: Phenotype, aim: readonly number[]): boolean {
 /** the most a seated eye's aim may stray from the face normal (rad) */
 export const SEAT_MAX_TILT = 0.5;
 
-/** Where a lidded face eye really sits. First it turns to within ~29° of the face's normal: the
- *  grown aim can run oblique to the skull (a forward gaze set on a rounded head), and the opening the
- *  skin cuts round the ball then sits off the iris — a crescent of bare eyeball to one side. Then it
- *  marches along that aim until its centre lies ~0.42r under the surface, so about a third of the
- *  ball shows: a fixed sink buried eyes the head already half-swallowed (under a deer's brow) and
- *  left proud ones bulging (a lizard's, a bird's). Cached per phenotype (the fur shells read it too). */
+/**
+ * Where a lidded face eye really sits. First it turns to within ~29° of the face's normal: the
+ * grown aim can run oblique to the skull (a forward gaze set on a rounded head), and the opening the
+ * skin cuts round the ball then sits off the iris — a crescent of bare eyeball to one side. Then it
+ * marches along that aim until its centre lies ~0.42r under the surface, so about a third of the
+ * ball shows: a fixed sink buried eyes the head already half-swallowed (under a deer's brow) and
+ * left proud ones bulging (a lizard's, a bird's). Cached per phenotype (the fur shells read it too).
+ */
 export interface EyeSeat {
   quat: readonly number[];
   sink: number;
@@ -66,14 +84,18 @@ export interface EyeSeat {
   flat?: EyeFlat | null;
 }
 
-/** The most a seated face eye stands out of its skin (× its radius). Seated a third of the ball proud, every
- *  lidded eye was a dome 0.3r high (a glowing one 0.5r), and on the side of a round head the far eye crossed
- *  the head's outline — a goggle on a bird's, a hawk's, a mouse's, a crystal beast's head. What stands further
- *  out is pressed down along the skin's normal: the opening keeps its size, the dome over it flattens to a
- *  cornea's. */
+/**
+ * The most a seated face eye stands out of its skin (× its radius). Seated a third of the ball proud, every
+ * lidded eye was a dome 0.3r high (a glowing one 0.5r), and on the side of a round head the far eye crossed
+ * the head's outline — a goggle on a bird's, a hawk's, a mouse's, a crystal beast's head. What stands further
+ * out is pressed down along the skin's normal: the opening keeps its size, the dome over it flattens to a
+ * cornea's.
+ */
 export const EYE_PROUD = 0.12;
-/** …toward the skin's mean height over a ring this far round the eye (× its radius): on a round head the skin
- *  falls away under the eye's rim, and pressed only toward the skin at its middle, the rim still stood off */
+/**
+ * …toward the skin's mean height over a ring this far round the eye (× its radius): on a round head the skin
+ * falls away under the eye's rim, and pressed only toward the skin at its middle, the rim still stood off
+ */
 export const EYE_RING = 0.7;
 /** A squash by `s` along `n` about the plane through `at` (body space): x' = x + n·((x − at)·n)·(s − 1). */
 export interface EyeFlat {
@@ -103,6 +125,15 @@ function eyeFlat(prims: FieldPrims, centre: Vec3, aim: readonly number[], r: num
   return s < 0.999 ? { at, n: [n[0], n[1], n[2]], s } : null;
 }
 const SEATS = new WeakMap<Phenotype, Map<number, EyeSeat>>();
+/**
+ * Where an eye sits in its head (see `EyeSeat`), cached per body.
+ *
+ * @param p - The grown body.
+ * @param idx - The eye's node.
+ * @param quat0 - The eye's grown orientation.
+ * @param r - The eye's radius.
+ * @returns The seat.
+ */
 export function eyeSeat(p: Phenotype, idx: number, quat0: readonly number[], r: number): EyeSeat {
   let per = SEATS.get(p);
   if (!per) SEATS.set(p, (per = new Map()));
@@ -180,6 +211,9 @@ export const BROW_TILT = 0.25;
  * gene tilts it. A tilted eye's lids slant down toward the bill, and a ridge of brow is drawn over
  * the upper one — a hawk's scowl. (Round and wide open under a bare forehead, a bird of prey's eye
  * was a dove's.)
+ *
+ * @param quat - The eye's orientation.
+ * @returns The roll, in radians.
  */
 export function eyeTilt(quat: readonly number[]): number {
   const aim = qRotateV(quat, [0, 0, 1]);
@@ -189,7 +223,12 @@ export function eyeTilt(quat: readonly number[]): number {
   return a > Math.PI ? 2 * Math.PI - a : a;
 }
 
-/** A swimmer: fins and no legs (a fish, a shark) — its eyes are lidless and lie flush with the head. */
+/**
+ * A swimmer: fins and no legs (a fish, a shark) — its eyes are lidless and lie flush with the head.
+ *
+ * @param p - The grown body.
+ * @returns True for a swimmer.
+ */
 export function isSwimmer(p: Phenotype): boolean {
   let fins = false;
   for (const n of p.nodes) {
@@ -199,7 +238,13 @@ export function isSwimmer(p: Phenotype): boolean {
   return fins;
 }
 
-/** A vertebrate eye set in the face (lidded, on a spine node — not up a stalk). */
+/**
+ * A vertebrate eye set in the face (lidded, on a spine node — not up a stalk).
+ *
+ * @param p - The grown body.
+ * @param f - The eye's feature.
+ * @returns True when it is.
+ */
 export function isFaceEye(p: Phenotype, f: MeshFeature): boolean {
   const v = eyeVariant(f.style);
   if (v !== 'round' && v !== 'beady' && v !== 'slit') return false;
@@ -207,12 +252,21 @@ export function isFaceEye(p: Phenotype, f: MeshFeature): boolean {
   return !!e && p.nodes[e[0]].kind === 'spine';
 }
 
-/** A slug's eye (an eye up a stalk on a slime body) is the tip of a FEELER: the stalk swells to a knob
- *  in its own skin, FEELER_KNOB × the eye's radius, and the eye is a dark spot in its point —
- *  FEELER_SPOT: how far out along the stalk, and its radius, both × the eye's radius. No lids, no
- *  eyeball. (A lidded vertebrate eyeball on each stalk, set in green lids, was a pair of visors.) */
+/**
+ * A slug's eye (an eye up a stalk on a slime body) is the tip of a FEELER: the stalk swells to a knob
+ * in its own skin, FEELER_KNOB × the eye's radius, and the eye is a dark spot in its point —
+ * FEELER_SPOT: how far out along the stalk, and its radius, both × the eye's radius. No lids, no
+ * eyeball. (A lidded vertebrate eyeball on each stalk, set in green lids, was a pair of visors.)
+ */
 export const FEELER_KNOB = 0.8;
 export const FEELER_SPOT: readonly [number, number] = [0.62, 0.3];
+/**
+ * Whether an eye is a slug's feeler tip: an eye on a slime body's stalk.
+ *
+ * @param p - The grown body.
+ * @param idx - The eye's node.
+ * @returns True when it is.
+ */
 export function feelerTip(p: Phenotype, idx: number): boolean {
   if (p.genomeRef.covering.type !== 'slime' || p.nodes[idx]?.terminal !== 'eye') return false;
   const e = p.edges.find(([, b]) => b === idx);
@@ -221,6 +275,14 @@ export function feelerTip(p: Phenotype, idx: number): boolean {
 
 /** The fur shells' bare rings: each eye's seated centre + radius (xyz r, flat; at most MAX_EYE_CLEAR). */
 export const MAX_EYE_CLEAR = 8; // (a spider's eight)
+/**
+ * The fur shells' bare rings round the eyes: each eye's seated centre and radius, flat, at most
+ * `MAX_EYE_CLEAR`.
+ *
+ * @param p - The grown body.
+ * @param features - The body's features.
+ * @returns The rings, as x, y, z, r.
+ */
 export function eyeClearings(p: Phenotype, features: readonly MeshFeature[]): number[] {
   const out: number[] = [];
   for (const f of features) {

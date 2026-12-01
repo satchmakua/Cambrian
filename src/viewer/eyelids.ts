@@ -5,6 +5,7 @@
  */
 import { createContext } from 'react';
 
+/** How an eye's lids stand: how shut, and drawn wide or narrowed. */
 export interface LidControl {
   /** 0 wide awake … 1 shut (asleep) */
   shut: number;
@@ -18,8 +19,14 @@ export interface LidControl {
 
 export const LidContext = createContext<LidControl | null>(null);
 
-/** A blink envelope 0..1 at time `t` (s) for a creature-specific phase: a quick close-open every
- *  ~3–6 s, occasionally doubled. */
+/**
+ * A blink envelope 0..1 at time `t` (s) for a creature-specific phase: a quick close-open every
+ * ~3–6 s, occasionally doubled.
+ *
+ * @param t - The time, in seconds.
+ * @param phase - The creature's phase.
+ * @returns How shut, 0 to 1.
+ */
 export function blinkAt(t: number, phase: number): number {
   const period = 3.4 + 2.2 * ((phase * 7.13) % 1);
   const u = (t + phase * 11.7) % period;

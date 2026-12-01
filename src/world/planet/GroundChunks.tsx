@@ -5,7 +5,7 @@
  * from the ground, is never drawn. A chunk's finer levels are made as the camera first comes near it, a
  * few a frame, and kept; until then it is drawn at the finest it has.
  */
-import { useEffect, useMemo, useRef } from 'react';
+import { type ReactElement, useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { CHUNK_CELLS, CHUNKS, chunkBounds, chunkGeometry } from './planetMesh';
@@ -13,8 +13,11 @@ import type { PlanetGround } from '../../sim/planetGround';
 
 /** how near (bu, from the camera to a chunk's nearest ground) its finer levels come in */
 const NEAR = [170, 1100];
-/** how long a frame may spend making chunks (ms; always at least one). Three a frame, as it was, is 150 ms on a
- *  laptop for the finest, and the camera coming down to the ground asks for several at once. */
+/**
+ * how long a frame may spend making chunks (ms; always at least one). Three a frame, as it was, is 150 ms on
+ * a
+ * laptop for the finest, and the camera coming down to the ground asks for several at once.
+ */
 const MAKE_MS = 6;
 /** how often (s) the levels are judged again */
 const JUDGE = 0.15;
@@ -33,7 +36,8 @@ interface Chunk {
   mesh: THREE.Mesh | null;
 }
 
-export function GroundChunks({ ground, material }: { ground: PlanetGround; material: THREE.Material }) {
+/** A planet's ground in chunks, each drawn finer as the camera comes near. */
+export function GroundChunks({ ground, material }: { ground: PlanetGround; material: THREE.Material }): ReactElement {
   const group = useRef<THREE.Group>(null);
   const camera = useThree((s) => s.camera);
   // every chunk, at once at its coarsest (some 30 thousand points in all)

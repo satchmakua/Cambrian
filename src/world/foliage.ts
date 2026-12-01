@@ -26,10 +26,12 @@ export const FOLIAGE_TIME = { value: 0 };
  */
 export const FOLIAGE_CUT = { value: new THREE.Vector4(0, 0, 0, 0) };
 
-/** GLSL: true where a fragment at world position `w` lies in the see-through tunnel (needs uCut). Leaves
- *  within uCut.w of the sightline from the camera to the followed creature, in front of it, are cut —
- *  the tunnel widening toward the creature — with an ordered (Bayer) dither across a thin soft edge,
- *  which reads as a clean fade where a random per-pixel dither left a speckle of stray leaf pixels. */
+/**
+ * GLSL: true where a fragment at world position `w` lies in the see-through tunnel (needs uCut). Leaves
+ * within uCut.w of the sightline from the camera to the followed creature, in front of it, are cut —
+ * the tunnel widening toward the creature — with an ordered (Bayer) dither across a thin soft edge,
+ * which reads as a clean fade where a random per-pixel dither left a speckle of stray leaf pixels.
+ */
 export const SIGHT_CUT_GLSL = `
 uniform vec4 uCut;
 float bayer4(vec2 p) {
@@ -52,7 +54,12 @@ bool sightCut(vec3 w) {
 }
 `;
 
-/** Let a plain (instanced) material be seen through along the follow camera's sightline too (tree trunks). */
+/**
+ * Let a plain (instanced) material be seen through along the follow camera's sightline too (tree trunks).
+ *
+ * @param m - The material.
+ * @returns The material.
+ */
 export function withSightCut(m: THREE.Material): THREE.Material {
   m.onBeforeCompile = (shader) => {
     shader.uniforms.uCut = FOLIAGE_CUT;
@@ -96,7 +103,14 @@ function vnoise3(x: number, y: number, z: number): number {
   return v;
 }
 
-/** A clumpy crown from lobes [x, y, z, r]: lumpy subdivided spheres with soft, crown-wide normals. */
+/**
+ * A clumpy crown from lobes [x, y, z, r]: lumpy subdivided spheres with soft, crown-wide normals.
+ *
+ * @param lobes - The lobes, as [x, y, z, r].
+ * @param lumpy - How lumpy they are.
+ * @param detail - How finely they are subdivided.
+ * @returns The crown.
+ */
 export function crownGeometry(lobes: readonly (readonly [number, number, number, number])[], lumpy = 0.18, detail = 2): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = [];
   const v = new THREE.Vector3(), nl = new THREE.Vector3(), nc = new THREE.Vector3();
@@ -126,8 +140,12 @@ export function crownGeometry(lobes: readonly (readonly [number, number, number,
   return g;
 }
 
-/** A conifer: stacked drooping tiers, each a cone whose skirt is ragged (alternating long and short
- *  boughs), with soft normals. */
+/**
+ * A conifer: stacked drooping tiers, each a cone whose skirt is ragged (alternating long and short
+ * boughs), with soft normals.
+ *
+ * @returns The conifer.
+ */
 export function coniferGeometry(): THREE.BufferGeometry {
   const tiers: [number, number, number][] = [
     [1.05, 1.3, 0.0],
@@ -166,7 +184,13 @@ export function coniferGeometry(): THREE.BufferGeometry {
   return g;
 }
 
-/** The leafy material. `leaf` sets the leaf-cell size (cells per bu): broadleaf ~3, needles ~7. */
+/**
+ * The leafy material. `leaf` sets the leaf-cell size (cells per bu): broadleaf ~3, needles ~7.
+ *
+ * @param leaf - The leaf cells per bu.
+ * @param sway - How far it sways.
+ * @returns The material.
+ */
 export function foliageMaterial(leaf = 3, sway = 1): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ roughness: 0.82, metalness: 0 });
   m.onBeforeCompile = (shader) => {

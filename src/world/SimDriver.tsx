@@ -15,7 +15,11 @@ import { capsuled } from './Actors';
 
 const MAX_STEPS_PER_FRAME = 90;
 
-export function SimDriver({ look }: { look?: (w: World, dt: number) => void }) {
+/**
+ * Steps the world each frame by real time times the time-warp, keeps the HUD's snapshot fresh, and tells the
+ * cast when its shape has changed.
+ */
+export function SimDriver({ look }: { look?: (w: World, dt: number) => void }): null {
   const gl = useThree((s) => s.gl);
   const scene = useThree((s) => s.scene);
   const snapTimer = useRef(0);

@@ -9,8 +9,15 @@ import { bodyOf } from './world';
 
 const COAT: Record<string, string> = { skin: 'bare skin', scales: 'scales', fur: 'fur', feathers: 'feathers', chitin: 'chitin', slime: 'slime', plates: 'plates', crystal: 'crystal' };
 
-/** Up to `max` short phrases ("bigger", "six legs, not four", "scales instead of fur"…); [] when it
- *  is, to the eye, the same animal. */
+/**
+ * Up to `max` short phrases ("bigger", "six legs, not four", "scales instead of fur"…); [] when it
+ * is, to the eye, the same animal.
+ *
+ * @param ancestor - The ancestor's genome.
+ * @param now - The descendant's genome.
+ * @param max - The most phrases to give.
+ * @returns The phrases.
+ */
 export function howItDiffers(ancestor: Genome, now: Genome, max = 4): string[] {
   if (ancestor === now) return [];
   const a = bodyOf(ancestor), b = bodyOf(now);

@@ -16,6 +16,16 @@ import { done } from './motion';
 import type { Place } from './surface';
 import { strayed, TEMPER, TEMPER_VARIETY, temperOf } from './temper';
 
+/**
+ * The species a newly released or newborn genome founds: named for its kind (its label, its parent's kind, or
+ * the morphotype it reads as), and added to the world.
+ *
+ * @param w - The world.
+ * @param genome - The founder.
+ * @param parent - The parent species' id, or null.
+ * @param label - The kind to name it by.
+ * @returns The species.
+ */
 export function speciesFor(w: World, genome: Genome, parent: number | null, label?: string): Species {
   const { phenotype } = bodyOf(genome);
   // a known label (the morphotype it was released as, or its parent species' kind) beats the
@@ -50,7 +60,13 @@ export function speciesFor(w: World, genome: Genome, parent: number | null, labe
   return sp;
 }
 
-/** The founding species of `sp`'s line (its first name in the valley). */
+/**
+ * The founding species of `sp`'s line (its first name in the valley).
+ *
+ * @param w - The world.
+ * @param sp - The species.
+ * @returns The founding species.
+ */
 export function lineRoot(w: World, sp: Species): Species {
   let s = sp;
   for (let i = 0; i < 64 && s.parent !== null; i++) {
@@ -61,8 +77,10 @@ export function lineRoot(w: World, sp: Species): Species {
   return s;
 }
 
-/** The body with every fin and leg at its kind's own form (its form genes taken off): what viability reads
- *  coherence and bloat from (see viabilityOf). The body itself when it has no form genes. */
+/**
+ * The body with every fin and leg at its kind's own form (its form genes taken off): what viability reads
+ * coherence and bloat from (see viabilityOf). The body itself when it has no form genes.
+ */
 const PLAIN = new WeakMap<Genome, Phenotype>();
 function plainBody(genome: Genome): Phenotype {
   let p = PLAIN.get(genome);
@@ -79,7 +97,14 @@ function plainBody(genome: Genome): Phenotype {
 }
 
 const FIT = new WeakMap<Genome, { root: Genome; fit: number }>();
-/** How well a genome's body is made, measured against its line's first founder (see viability.ts). */
+/**
+ * How well a genome's body is made, measured against its line's first founder (see viability.ts).
+ *
+ * @param w - The world.
+ * @param genome - The genome.
+ * @param sp - Its species.
+ * @returns The fitness.
+ */
 export function fitOf(w: World, genome: Genome, sp: Species): number {
   const root = lineRoot(w, sp).founder;
   const hit = FIT.get(genome);
@@ -89,7 +114,13 @@ export function fitOf(w: World, genome: Genome, sp: Species): number {
   return fit;
 }
 
-/** A member of a stock: its genome with a few numbers nudged (see VARIETY). */
+/**
+ * A member of a stock: its genome with a few numbers nudged (see VARIETY).
+ *
+ * @param genome - The stock's genome.
+ * @param seed - The seed for the nudges.
+ * @returns The member's genome.
+ */
 export function variant(genome: Genome, seed: number): Genome {
   const g = mutate(genome, seed >>> 0, 0, VARIETY, true);
   holdDiet(g, genome, 1);
@@ -103,8 +134,14 @@ function mouthsOf(g: Genome): AppendageGene[] {
   for (let s: SegmentGene | undefined = g.body; s; s = s.child) for (const a of s.appendages) if (a.terminal === 'mouth') out.push(a);
   return out;
 }
-/** A mutated child (new, not yet grown) keeps the kind of mouth it was born from — but for the rare
- *  DIET_SHIFT (`roll`, 0..1). Mended in place. */
+/**
+ * A mutated child (new, not yet grown) keeps the kind of mouth it was born from — but for the rare
+ * DIET_SHIFT (`roll`, 0..1). Mended in place.
+ *
+ * @param child - The child's genome, changed in place.
+ * @param from - The genome it was born from.
+ * @param roll - The draw, 0 to 1.
+ */
 export function holdDiet(child: Genome, from: Genome, roll: number): void {
   if (roll < DIET_SHIFT) return;
   const was = mouthsOf(from), now = mouthsOf(child);
@@ -118,6 +155,12 @@ export const TREND_EVERY = DAY_LENGTH / 4;
 export const TREND_MAX = 160;
 const r3 = (v: number) => Math.round(v * 1000) / 1000;
 
+/**
+ * Takes each living species' trend sample, four times a day: its members' mean descriptor, traits and
+ * temperament.
+ *
+ * @param w - The world.
+ */
 export function sampleTrends(w: World): void {
   const k = Math.floor(w.time / TREND_EVERY);
   const sums = new Map<number, number[]>();
@@ -186,6 +229,8 @@ export function sampleTrends(w: World): void {
  *     ends "evolved into" rather than "died out".
  * A mutant is never a species on its own: it is variation within its parents' species until enough
  * of its kind stand apart together.
+ *
+ * @param w - The world.
  */
 export function speciateDaily(w: World): void {
   const byId = new Map<number, Creature[]>();
@@ -219,13 +264,21 @@ export function speciateDaily(w: World): void {
   }
 }
 
-/** A film keeps at most this many frames; a new frame is taken when its body has moved this far (in
- *  morphospace) from the last one. */
+/**
+ * A film keeps at most this many frames; a new frame is taken when its body has moved this far (in
+ * morphospace) from the last one.
+ */
 export const FILM_MAX = 12;
 const FILM_STEP = 0.035;
 
-/** Take the day's frame of a species' film: its most typical body, if it has visibly changed since the
- *  last frame (or it has none). A full film is thinned to every other frame, its first kept. */
+/**
+ * Take the day's frame of a species' film: its most typical body, if it has visibly changed since the
+ * last frame (or it has none). A full film is thinned to every other frame, its first kept.
+ *
+ * @param w - The world.
+ * @param sp - The species.
+ * @param members - Its living members.
+ */
 function filmOn(w: World, sp: Species, members: Creature[]): void {
   const m = medoidOf(members);
   const last = sp.film[sp.film.length - 1];
@@ -234,8 +287,14 @@ function filmOn(w: World, sp: Species, members: Creature[]): void {
   if (sp.film.length > FILM_MAX) sp.film = sp.film.filter((_, i) => i === 0 || i % 2 === 1 || i === sp.film.length - 1);
 }
 
-/** Where a species lives: the place of the member nearest the middle of them all (on a planet, a place it
- *  stands, where the middle of a species spread over two lands could be the sea between). */
+/**
+ * Where a species lives: the place of the member nearest the middle of them all (on a planet, a place it
+ * stands, where the middle of a species spread over two lands could be the sea between).
+ *
+ * @param w - The world.
+ * @param members - The species' living members.
+ * @returns The place.
+ */
 function rangeOf(w: World, members: Creature[]): Place {
   const S = w.surface;
   const mid = S.centroid(members, () => true);
@@ -254,7 +313,12 @@ function rangeOf(w: World, members: Creature[]): Place {
 /** an immigrant to a planet comes in this far (bu, give or take half) from where its stock last lived */
 const RETURN_FROM = 40;
 
-/** Up to BANK genomes, spread evenly over the members (in their fixed order), each once. */
+/**
+ * Up to BANK genomes, spread evenly over the members (in their fixed order), each once.
+ *
+ * @param members - The members.
+ * @returns The genomes.
+ */
 function bankOf(members: Creature[]): Genome[] {
   const out: Genome[] = [];
   const n = members.length;
@@ -265,7 +329,12 @@ function bankOf(members: Creature[]): Genome[] {
   return out;
 }
 
-/** The mean of some descriptors. */
+/**
+ * The mean of some descriptors.
+ *
+ * @param ds - The descriptors.
+ * @returns The mean.
+ */
 function meanOf(ds: number[][]): number[] {
   const m = new Array<number>(ds[0].length).fill(0);
   for (const d of ds) for (let k = 0; k < d.length; k++) m[k] += d[k];
@@ -273,7 +342,12 @@ function meanOf(ds: number[][]): number[] {
   return m;
 }
 
-/** The member nearest the group's middle in morphospace: the one that founds its name. */
+/**
+ * The member nearest the group's middle in morphospace: the one that founds its name.
+ *
+ * @param members - The members.
+ * @returns The member.
+ */
 function medoidOf(members: Creature[]): Creature {
   const m = meanOf(members.map((c) => descriptorOf(c.genome)));
   let best = members[0], bd = Infinity;
@@ -287,8 +361,15 @@ function medoidOf(members: Creature[]): Creature {
   return best;
 }
 
-/** Two groups within one species, if there are two: split them (once the gap has held SPLIT_DAYS dawns),
- *  the derived one under a new name. 'watching': two groups stand apart, not yet long enough. */
+/**
+ * Two groups within one species, if there are two: split them (once the gap has held SPLIT_DAYS dawns),
+ * the derived one under a new name. 'watching': two groups stand apart, not yet long enough.
+ *
+ * @param w - The world.
+ * @param sp - The species.
+ * @param members - Its living members.
+ * @returns Whether it split, is being watched, or is one group.
+ */
 function splitIfTwo(w: World, sp: Species, members: Creature[]): 'split' | 'watching' | 'one' {
   const ds = members.map((c) => descriptorOf(c.genome));
   const mean = meanOf(ds);
@@ -348,9 +429,15 @@ function splitIfTwo(w: World, sp: Species, members: Creature[]): 'split' | 'watc
   return 'split';
 }
 
-/** The whole line has drifted far enough from its founder to be something else: name its present form.
- *  (Measured from the population's centre, not as each member's distance: a loose herd is not a drifted
- *  one, and a new name founded at its middle would otherwise be "drifted" again the next dawn.) */
+/**
+ * The whole line has drifted far enough from its founder to be something else: name its present form.
+ * (Measured from the population's centre, not as each member's distance: a loose herd is not a drifted
+ * one, and a new name founded at its middle would otherwise be "drifted" again the next dawn.)
+ *
+ * @param w - The world.
+ * @param sp - The species.
+ * @param members - Its living members.
+ */
 function driftOn(w: World, sp: Species, members: Creature[]): void {
   if (members.length < SPLIT_MIN) return;
   if (morphDistance(meanOf(members.map((c) => descriptorOf(c.genome))), sp.descriptor) <= SPECIATION_DIST) return;
@@ -362,7 +449,14 @@ function driftOn(w: World, sp: Species, members: Creature[]): void {
   w.tally.speciations++;
 }
 
-/** Move `group` from `from` to the new species `to` (its founding members), keeping the books. */
+/**
+ * Move `group` from `from` to the new species `to` (its founding members), keeping the books.
+ *
+ * @param w - The world.
+ * @param group - The members that move.
+ * @param from - Their old species.
+ * @param to - Their new species.
+ */
 function regroup(w: World, group: Creature[], from: Species, to: Species): void {
   const moved = new Set<number>();
   for (const c of group) {
@@ -381,7 +475,13 @@ function regroup(w: World, group: Creature[], from: Species, to: Species): void 
   }
 }
 
-/** Does any species descended from `sp` (or `sp` itself) have a living member? */
+/**
+ * Does any species descended from `sp` (or `sp` itself) have a living member?
+ *
+ * @param w - The world.
+ * @param sp - The species.
+ * @returns True when one does.
+ */
 function lineageAlive(w: World, sp: Species): boolean {
   const line = new Set<number>([sp.id]);
   let grew = true;
@@ -397,7 +497,13 @@ function lineageAlive(w: World, sp: Species): boolean {
   return w.species.some((s) => line.has(s.id) && s.alive > 0);
 }
 
-/** The species an egg of `sp` hatches into: `sp`, or what its line has become since it was laid. */
+/**
+ * The species an egg of `sp` hatches into: `sp`, or what its line has become since it was laid.
+ *
+ * @param w - The world.
+ * @param sp - The egg's species.
+ * @returns The species.
+ */
 export function successorOf(w: World, sp: Species): Species {
   let s = sp;
   for (let i = 0; i < 64 && s.evolvedInto !== null; i++) {
@@ -413,6 +519,8 @@ export function successorOf(w: World, sp: Species): Species {
  * may, a day or two later, return as a small band wandering in from the edge (checked each dawn).
  * Without it a closed world of ~150 animals sheds its specialists one by one — rodents outcompeted
  * by generalists, a hunter pair that missed each other — until three species are left.
+ *
+ * @param w - The world.
  */
 export function immigrate(w: World): void {
   if (!w.god.immigration || liveCount(w) > w.cap - 8) return;

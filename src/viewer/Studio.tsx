@@ -16,7 +16,7 @@
  * one prefiltered environment, and one cached smooth surface — so the bench costs little more than
  * the main stage. The Bestiary tab lays out one specimen of every morphotype the same way.
  */
-import { useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
+import { type ReactElement, useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
 import { Canvas, useThree, useFrame } from '@react-three/fiber';
 import { View, OrbitControls, PerspectiveCamera, OrthographicCamera } from '@react-three/drei';
 import * as THREE from 'three';
@@ -71,7 +71,14 @@ function devRigTime(): number | null {
 /** how many frames a held dev pose is drawn (see useMotion) */
 const HELD_FRAMES = 6;
 
-/** Animate a rig in place for the Studio preview (the canvas renders on demand, so keep asking). */
+/**
+ * Animate a rig in place for the Studio preview (the canvas renders on demand, so keep asking).
+ *
+ * @param phenotype - The grown body.
+ * @param motion - The motion to show.
+ * @param jaw - The jaw's control.
+ * @param flight - The wings' control.
+ */
 function useMotion(phenotype: Phenotype, motion: Motion, jaw: JawControl, flight: FlightControl): RigInstance | null {
   const rig = useMemo(() => (motion === 'still' ? null : createRig(phenotype)), [phenotype, motion]);
   const traits = useMemo(() => traitsOf(phenotype), [phenotype]);
@@ -129,11 +136,13 @@ export { framingOf, type Framing } from './framing';
 
 // --- one viewport's contents ---------------------------------------------------------------------
 
+/** Which overlays the Studio draws: the skeleton and the grid. */
 export interface Overlays {
   skeleton: boolean;
   grid: boolean;
 }
 
+/** A specimen on the Studio's stage: the creature, framed, with its overlays. */
 export function SpecimenContent({
   phenotype,
   framing,
@@ -150,7 +159,7 @@ export function SpecimenContent({
   quality?: SkinQuality;
   background?: string;
   motion?: Motion;
-}) {
+}): ReactElement {
   // (dev: ?skinq=far|low|high shows a skin quality up close — the World's distant skin, say)
   const quality = DEV_SKINQ ?? asked;
   // (the hero view's shells of fur are a graphics option: none at low creature detail)
@@ -222,6 +231,7 @@ function GroundGrid({ y, size }: { y: number; size: number }) {
 
 // --- plate cameras -------------------------------------------------------------------------------
 
+/** A specimen plate's view: the side, the front, the top or the face. */
 export type PlateKind = 'side' | 'front' | 'top' | 'face';
 const PLATES: { kind: PlateKind; label: string }[] = [
   { kind: 'side', label: 'Lateral' },
@@ -230,7 +240,14 @@ const PLATES: { kind: PlateKind; label: string }[] = [
   { kind: 'face', label: 'Face' },
 ];
 
-/** Orthographic zoom (px per bu) that fits a plate's two visible extents into its pixel box. */
+/**
+ * Orthographic zoom (px per bu) that fits a plate's two visible extents into its pixel box.
+ *
+ * @param kind - The plate's view.
+ * @param ext - The creature's extent along x, y and z, in bu.
+ * @param w - The plate's width, in px.
+ * @param h - Its height, in px.
+ */
 export function plateZoom(kind: PlateKind, ext: [number, number, number], w: number, h: number): number {
   const [ex, ey, ez] = ext;
   const [hz, vt] = kind === 'side' ? [ez, ey] : kind === 'front' ? [ex, ey] : [ex, ez];
@@ -412,7 +429,11 @@ const PART_LABEL: Record<string, string> = {
   plate: 'carapace', ear: 'ears', gill: 'gills', crest: 'crests', whisker: 'whiskers',
 };
 
-/** Count the grown parts by kind (a part = one limb chain, i.e. one terminal node). */
+/**
+ * Count the grown parts by kind (a part = one limb chain, i.e. one terminal node).
+ *
+ * @param p - The grown body.
+ */
 export function partCounts(p: Phenotype): { kind: string; n: number }[] {
   const counts = new Map<string, number>();
   for (const n of p.nodes) {
@@ -595,6 +616,7 @@ function Bestiary({
 
 // --- the studio shell ----------------------------------------------------------------------------
 
+/** The Studio: one creature as a specimen, with its plates, its parts, its overlays and its motion. */
 export function Studio({
   genome,
   skinMode,
@@ -612,7 +634,7 @@ export function Studio({
   onMenu?: () => void;
   /** for the loading screen: ready once a frame of its views has been drawn whole */
   onStatus?: (s: StageStatus) => void;
-}) {
+}): ReactElement {
   const container = useRef<HTMLDivElement>(null);
   const quality = useQuality();
   const [whole, setWhole] = useState(false);

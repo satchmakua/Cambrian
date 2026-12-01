@@ -51,18 +51,24 @@ export interface PlanetSpec {
   temperature?: number;
   /** drier (−1: deserts) … wetter (1: forests): how much water the winds carry inland */
   wetness?: number;
-  /** how far the planet's axis leans (0: no seasons … 0.5: the Earth's … 1: harsh): its seasons, not its
-   *  ground (planetSeasons.ts) */
+  /**
+   * how far the planet's axis leans (0: no seasons … 0.5: the Earth's … 1: harsh): its seasons, not its
+   * ground (planetSeasons.ts)
+   */
   tilt?: number;
-  /** the shallow seas (0: the coasts drop straight to the deep … 1: wide shelves): how far out from every
-   *  coast the sea stays shallow, where the algae grow and the fish feed (4 bu … 44; 0.25 is 14) */
+  /**
+   * the shallow seas (0: the coasts drop straight to the deep … 1: wide shelves): how far out from every
+   * coast the sea stays shallow, where the algae grow and the fish feed (4 bu … 44; 0.25 is 14)
+   */
   shelf?: number;
 }
 
 export const SPEC_DEFAULTS = { continents: 0.45, rugged: 0.5, temperature: 0, wetness: 0, shelf: 0.25 };
 
-/** The bake's own version: raised whenever the same spec would bake another planet, so a saved planet made
- *  by another version is known for one (persist.ts). */
+/**
+ * The bake's own version: raised whenever the same spec would bake another planet, so a saved planet made
+ * by another version is known for one (persist.ts).
+ */
 export const BAKE_VERSION = 1;
 
 /** what a cell is */
@@ -73,22 +79,34 @@ export const BAKE_CELL = 2.5;
 /** a lake: at least this much water (bu²) and this deep (bu); smaller hollows are filled away */
 const LAKE_AREA = 80;
 const LAKE_DEPTH = 0.6;
-/** rain gathered (bu², weighted) above which the ground is a channel's, cut by its river: above it, a
- *  hillside's slope is held at a channel head's */
+/**
+ * rain gathered (bu², weighted) above which the ground is a channel's, cut by its river: above it, a
+ * hillside's slope is held at a channel head's
+ */
 const CHANNEL_HEAD = 60;
-/** rain gathered (bu² of ground, weighted by its rain) where a stream begins, and where it is a river a
- *  swimmer can make its way along */
+/**
+ * rain gathered (bu² of ground, weighted by its rain) where a stream begins, and where it is a river a
+ * swimmer can make its way along
+ */
 export const STREAM_FLOW = 900;
 export const SWIM_FLOW = 3200;
-/** a stream's depth (bu) — too shallow for a fish (the simulation's 0.3: model.ts's canStand) — and a
- *  river's, deep enough */
+/**
+ * a stream's depth (bu) — too shallow for a fish (the simulation's 0.3: model.ts's canStand) — and a
+ * river's, deep enough
+ */
 const STREAM_DEPTH = 0.22;
 const RIVER_DEPTH = 0.65;
 /** a channel's water stands this far (bu) below its banks */
 const FREEBOARD = 0.2;
-/** the sea's shelf: this far out (bu) it is shallow, then falls away to the deep (14 at the spec's 0.25) */
+/**
+ * the sea's shelf: this far out (bu) it is shallow, then falls away to the deep (14 at the spec's 0.25)
+ *
+ * @param shelf - The spec's shelf, 0 to 1.
+ * @returns The width, in bu.
+ */
 const shelfWidth = (shelf: number) => 4 + 40 * shelf;
 
+/** A sea or a lake: its surface's level and the cells it covers. */
 export interface WaterBody {
   id: number;
   kind: 'sea' | 'lake';
@@ -97,8 +115,10 @@ export interface WaterBody {
   cells: number;
   /** bu² */
   area: number;
-  /** a lake's way out: the cell its water leaves by, the body it runs on into, and whether the river
-   *  between is one a swimmer can make (a sea's: −1, −1, false) */
+  /**
+   * a lake's way out: the cell its water leaves by, the body it runs on into, and whether the river
+   * between is one a swimmer can make (a sea's: −1, −1, false)
+   */
   outlet: number;
   to: number;
   swim: boolean;
@@ -106,13 +126,19 @@ export interface WaterBody {
   reach: number;
 }
 
+/**
+ * A planet's baked ground: its spec, its grid, each cell's height, water and kind, and the checksum that
+ * identifies it.
+ */
 export interface Bake {
   spec: PlanetSpec & typeof SPEC_DEFAULTS;
   grid: CubeGrid;
   /** each cell's ground (bu above the sea; under it, negative) */
   h: Float32Array;
-  /** each cell's water surface (bu): the sea's 0, a lake's level, a channel's water. On dry ground beside
-   *  water, that water's level (so a shore read between cells meets the waterline); elsewhere the sea's. */
+  /**
+   * each cell's water surface (bu): the sea's 0, a lake's level, a channel's water. On dry ground beside
+   * water, that water's level (so a shore read between cells meets the waterline); elsewhere the sea's.
+   */
   level: Float32Array;
   /** LAND, SEA, LAKE or RIVER */
   kind: Uint8Array;
@@ -125,8 +151,10 @@ export interface Bake {
   /** rain (m a year: what the rivers gather) and damp (0 … 1: how lush the ground looks) */
   rain: Float32Array;
   moist: Float32Array;
-  /** each cell's yearly mean temperature (°C), its rain (mm a year), and how steep its ground is (rise over
-   *  run, to the dry ground round it) */
+  /**
+   * each cell's yearly mean temperature (°C), its rain (mm a year), and how steep its ground is (rise over
+   * run, to the dry ground round it)
+   */
   T: Float32Array;
   P: Float32Array;
   slope: Float32Array;
@@ -166,7 +194,11 @@ class Heap {
     this.k[i] = key;
     this.v[i] = val;
   }
-  /** the least key's cell (its key was `k[0]` before the pop) */
+  /**
+   * the least key's cell (its key was `k[0]` before the pop)
+   *
+   * @returns The cell.
+   */
   pop(): number {
     const top = this.v[0];
     const key = this.k[--this.n], val = this.v[this.n];
@@ -189,6 +221,12 @@ class Heap {
 /**
  * Distances over the ground (on the unit sphere) from a set of cells, out to `limit`, each cell taking the
  * `tag` of the source nearest it (Dijkstra's, many sources at once). Cells beyond the limit stay Infinity.
+ *
+ * @param g - The grid.
+ * @param sources - The source cells.
+ * @param tags - Each source's tag, or null for none.
+ * @param limit - How far to reach, on the unit sphere.
+ * @returns Each cell's distance and tag.
  */
 function spread(g: CubeGrid, sources: number[], tags: number[] | null, limit: number): { d: Float64Array; tag: Float32Array } {
   const d = new Float64Array(g.count).fill(Infinity);
@@ -223,6 +261,12 @@ function spread(g: CubeGrid, sources: number[], tags: number[] | null, limit: nu
  * Priority-Flood (Barnes 2014): from the sea inward, lowest first, each cell reached raised to at least the
  * level of the one it was reached from (+ `eps`, so even a filled hollow tilts toward its way out). The
  * filled surface, and the order the cells were reached in: every cell after the one it drains to.
+ *
+ * @param g - The grid.
+ * @param h - Each cell's height.
+ * @param sea - Which cells are sea.
+ * @param eps - The least rise from one cell to the next.
+ * @returns The filled surface, the order the cells were reached in, and how many were reached.
  */
 function flood(g: CubeGrid, h: Float64Array, sea: Uint8Array, eps: number): { filled: Float64Array; order: Int32Array; m: number } {
   const n = g.count;
@@ -258,7 +302,13 @@ function flood(g: CubeGrid, h: Float64Array, sea: Uint8Array, eps: number): { fi
   return { filled, order, m };
 }
 
-/** a number in [0, 1) for a cell and a salt (a hash: the same every time) */
+/**
+ * a number in [0, 1) for a cell and a salt (a hash: the same every time)
+ *
+ * @param k - The cell.
+ * @param salt - The salt.
+ * @returns The number.
+ */
 function hashUnit(k: number, salt: number): number {
   let x = Math.imul(k ^ salt, 0x9e3779b1);
   x ^= x >>> 15;
@@ -272,6 +322,13 @@ function hashUnit(k: number, salt: number): number {
  * Each dry cell's way down: its steepest neighbour over the filled surface (one lower always exists). With
  * a `salt`, each slope is weighed by a little chance first (after Fairfield and Leymarie's Rho8): on an even
  * slope eight fixed ways to go make rivers run in parallel down the grid's lines.
+ *
+ * @param g - The grid.
+ * @param filled - The filled surface.
+ * @param sea - Which cells are sea.
+ * @param recv - Filled with each cell's receiver.
+ * @param salt - The salt for the chance; -1 for none.
+ * @returns How many dry cells drain.
  */
 function receivers(g: CubeGrid, filled: Float64Array, sea: Uint8Array, recv: Int32Array, salt = -1): number {
   let changed = 0;
@@ -297,7 +354,17 @@ function receivers(g: CubeGrid, filled: Float64Array, sea: Uint8Array, recv: Int
   return changed;
 }
 
-/** The rain gathered through each cell (bu², weighted by rain): its own, and all that runs down to it. */
+/**
+ * The rain gathered through each cell (bu², weighted by rain): its own, and all that runs down to it.
+ *
+ * @param g - The grid.
+ * @param R - The planet's radius, in bu.
+ * @param rain - Each cell's rain.
+ * @param recv - Each cell's receiver.
+ * @param order - The order the cells were reached in.
+ * @param m - How many were reached.
+ * @param out - Filled with each cell's gathered rain.
+ */
 function gather(g: CubeGrid, R: number, rain: Float32Array, recv: Int32Array, order: Int32Array, m: number, out: Float64Array): void {
   for (let k = 0; k < g.count; k++) out[k] = g.area[k] * R * R * rain[k];
   for (let i = m - 1; i >= 0; i--) {
@@ -311,7 +378,14 @@ const smooth = (a: number, b: number, x: number) => {
   return u * u * (3 - 2 * u);
 };
 
-/** FNV-1a over the cells' heights, waters and kinds (to the thousandth of a bu) */
+/**
+ * FNV-1a over the cells' heights, waters and kinds (to the thousandth of a bu)
+ *
+ * @param h - Each cell's height.
+ * @param level - Each cell's water level.
+ * @param kind - Each cell's kind.
+ * @returns The checksum.
+ */
 function checksumOf(h: Float32Array, level: Float32Array, kind: Uint8Array): string {
   let x = 0x811c9dc5;
   const mix = (v: number) => {
@@ -334,6 +408,13 @@ function checksumOf(h: Float32Array, level: Float32Array, kind: Uint8Array): str
 
 // --- the bake --------------------------------------------------------------------------------------
 
+/**
+ * Bakes a planet's ground from its spec: the grid, the plates and noise, the climate, the rivers and the
+ * lakes. The same spec always bakes the same ground.
+ *
+ * @param given - The spec.
+ * @returns The bake.
+ */
 export function bakePlanet(given: PlanetSpec): Bake {
   const spec = { ...SPEC_DEFAULTS, ...given };
   const R = spec.radius;

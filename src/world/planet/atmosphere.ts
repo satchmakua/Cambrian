@@ -11,11 +11,21 @@
  */
 import * as THREE from 'three';
 
-/** How far the air reaches above the sea (bu): deep enough to fly in on any size of planet. */
+/**
+ * How far the air reaches above the sea (bu): deep enough to fly in on any size of planet.
+ *
+ * @param radius - The planet's radius.
+ * @returns The air's radius.
+ */
 export function airRadius(radius: number): number {
   return radius * 1.18 + 15;
 }
 
+/**
+ * The atmosphere's glow round the planet, by the camera and the sun.
+ *
+ * @returns The material.
+ */
 export function atmosphereMaterial(): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     uniforms: {

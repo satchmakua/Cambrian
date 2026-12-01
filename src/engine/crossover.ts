@@ -20,6 +20,15 @@ import type { AppendageGene, Genome, SegmentGene } from './genome';
 
 const SALT = 0xc4055;
 
+/**
+ * A child of two genomes: one parent's body plan, taken whole, with each of its numbers drawn from either
+ * parent.
+ *
+ * @param a - One parent.
+ * @param b - The other parent.
+ * @param seed - The cross's seed.
+ * @returns The child.
+ */
 export function crossover(a: Genome, b: Genome, seed: number): Genome {
   const rng = mulberry32(mix32(seed >>> 0, a.seed, b.seed, SALT));
   const planA = rng() < 0.5;
@@ -51,7 +60,13 @@ export function crossover(a: Genome, b: Genome, seed: number): Genome {
   return g;
 }
 
-/** A segment's numbers, then each of its appendages against its counterpart. */
+/**
+ * A segment's numbers, then each of its appendages against its counterpart.
+ *
+ * @param rng - The random source.
+ * @param seg - The section to change, from the plan's parent.
+ * @param o - The other parent's matching section.
+ */
 function crossSegment(rng: Rng, seg: SegmentGene, o: SegmentGene): void {
   for (let i = 0; i < 3; i++) seg.size[i] = pick(rng, seg.size[i], o.size[i]);
   seg.taper = pick(rng, seg.taper, o.taper);
@@ -76,7 +91,13 @@ function nthOfKind(list: AppendageGene[], kind: AppendageGene['kind'], n: number
   return undefined;
 }
 
-/** An appendage's numbers. Its kind, tip, pairing and joint count are the plan's (they are its shape). */
+/**
+ * An appendage's numbers. Its kind, tip, pairing and joint count are the plan's (they are its shape).
+ *
+ * @param rng - The random source.
+ * @param ap - The appendage to change, from the plan's parent.
+ * @param o - The other parent's matching appendage.
+ */
 function crossAppendage(rng: Rng, ap: AppendageGene, o: AppendageGene): void {
   ap.style = pick(rng, ap.style, o.style);
   ap.attachT = pick(rng, ap.attachT, o.attachT);
@@ -91,7 +112,14 @@ function crossAppendage(rng: Rng, ap: AppendageGene, o: AppendageGene): void {
   if (ap.web !== undefined && o.web !== undefined) ap.web = pick(rng, ap.web, o.web);
 }
 
-/** One parent's value or the other's, evenly. */
+/**
+ * One parent's value or the other's, evenly.
+ *
+ * @param rng - The random source.
+ * @param mine - The plan's parent's value.
+ * @param theirs - The other parent's value.
+ * @returns One of the two.
+ */
 function pick<T>(rng: Rng, mine: T, theirs: T): T {
   return rng() < 0.5 ? mine : theirs;
 }

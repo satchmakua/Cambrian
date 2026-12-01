@@ -7,8 +7,13 @@ import * as THREE from 'three';
 import type { Vec3 } from '../../engine/genome';
 import type { MouthSample } from '../mouthLine';
 
-/** The covering shader's per-vertex inputs for a node-relative feature mesh (rest body space = local + o):
- *  a mouth part that wears the body's own skin (a mammal's jaw, a sucker's lip) needs them. */
+/**
+ * The covering shader's per-vertex inputs for a node-relative feature mesh (rest body space = local + o):
+ * a mouth part that wears the body's own skin (a mammal's jaw, a sucker's lip) needs them.
+ *
+ * @param g - The mesh.
+ * @param o - Its node, in the body frame.
+ */
 export function bakeBodySpace(g: THREE.BufferGeometry, o: Vec3): void {
   const pos = g.getAttribute('position') as THREE.BufferAttribute;
   const arr = new Float32Array(pos.count * 3);
@@ -22,7 +27,13 @@ export function bakeBodySpace(g: THREE.BufferGeometry, o: Vec3): void {
   g.setAttribute('aAO', new THREE.BufferAttribute(new Float32Array(pos.count).fill(1), 1));
 }
 
-/** Map a mouth-line row into the node-relative authoring frame (subtract the mouth node origin). */
+/**
+ * Map a mouth-line row into the node-relative authoring frame (subtract the mouth node origin).
+ *
+ * @param row - The row.
+ * @param o - The mouth node's position.
+ * @returns The row, node-relative.
+ */
 export function relRow(row: readonly MouthSample[], o: Vec3): MouthSample[] {
   return row.map((s) => ({ ...s, p: [s.p[0] - o[0], s.p[1] - o[1], s.p[2] - o[2]] as Vec3 }));
 }
@@ -36,6 +47,12 @@ export function relRow(row: readonly MouthSample[], o: Vec3): MouthSample[] {
  * to prevent. Sweeping fat tubes near the rim only *hopes* to span that gap (it did for shallow
  * projections and failed for deep ones). Lofting to the traced curve closes it by construction:
  * the last row IS the skull surface, whatever the projection distance.
+ *
+ * @param rim - The projected lip curve.
+ * @param base - The same samples on the skull.
+ * @param bulge - The swell at mid-span, in world units.
+ * @param rows - How many rows.
+ * @returns The skirt.
  */
 export function muzzleSkirt(
   rim: readonly MouthSample[], // projected lip curve — the snout's edge
@@ -80,6 +97,13 @@ export function muzzleSkirt(
  * relaxing to zero at the lip rim and at the corners, so the rim stays welded to the lips while
  * the middle recedes. `depth` is in world units along `back` (normally −aim, i.e. down the throat).
  * Rows run upper lip → throat → lower lip; drawn DoubleSide so the interior reads from any angle.
+ *
+ * @param upper - The upper lip row.
+ * @param lower - The lower lip row.
+ * @param back - The way down the throat.
+ * @param depth - How deep, in world units.
+ * @param rows - How many rows.
+ * @returns The bag.
  */
 export function interiorBowl(
   upper: readonly MouthSample[],
@@ -124,6 +148,12 @@ export function interiorBowl(
  * A 3-row sheet spanning the mouth opening: upper gum line → a deepened center → lower gum line.
  * `inset` pulls the rim rows along −normal (negative = into the face); `deepen` sinks the center
  * row further for a throat. Normals via computeVertexNormals; drawn DoubleSide.
+ *
+ * @param upper - The upper gum line.
+ * @param lower - The lower gum line.
+ * @param inset - How far the rims sink.
+ * @param deepen - How far the centre sinks further.
+ * @returns The sheet.
  */
 export function interiorSheet(upper: readonly MouthSample[], lower: readonly MouthSample[], inset: number, deepen: number): THREE.BufferGeometry {
   const m = upper.length;

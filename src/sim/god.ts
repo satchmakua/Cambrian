@@ -21,7 +21,12 @@ export const DROUGHT_FOR = DAY_LENGTH * 3;
 
 const nameOf = (w: World, c: Creature) => speciesById(w, c.species)?.name ?? 'creature';
 
-/** Turn god mode on or off (told in the journal). Off, every act below does nothing. */
+/**
+ * Turn god mode on or off (told in the journal). Off, every act below does nothing.
+ *
+ * @param w - The world.
+ * @param on - Whether it is on.
+ */
 export function setGodMode(w: World, on: boolean): void {
   // (not in a scenario: its goal is reached by the valley's own evolution)
   if (w.god.on === on || (on && w.scenario)) return;
@@ -31,7 +36,13 @@ export function setGodMode(w: World, on: boolean): void {
 
 // --- on a creature -------------------------------------------------------------------------------
 
-/** Struck dead where it stands: its carcass is left to the scavengers. */
+/**
+ * Struck dead where it stands: its carcass is left to the scavengers.
+ *
+ * @param w - The world.
+ * @param c - The creature.
+ * @returns True when it was done; false outside god mode.
+ */
 export function smite(w: World, c: Creature): boolean {
   if (!w.god.on || !c.alive) return false;
   killCreature(w, c, true);
@@ -39,7 +50,13 @@ export function smite(w: World, c: Creature): boolean {
   return true;
 }
 
-/** Taken out of the valley: no carcass. */
+/**
+ * Taken out of the valley: no carcass.
+ *
+ * @param w - The world.
+ * @param c - The creature.
+ * @returns True when it was done; false outside god mode.
+ */
 export function cull(w: World, c: Creature): boolean {
   if (!w.god.on || !c.alive) return false;
   killCreature(w, c, false);
@@ -47,7 +64,13 @@ export function cull(w: World, c: Creature): boolean {
   return true;
 }
 
-/** Healed, fed and rested. */
+/**
+ * Healed, fed and rested.
+ *
+ * @param w - The world.
+ * @param c - The creature.
+ * @returns True when it was done; false outside god mode.
+ */
 export function heal(w: World, c: Creature): boolean {
   if (!w.god.on || !c.alive) return false;
   c.health = c.traits.maxHealth;
@@ -58,7 +81,14 @@ export function heal(w: World, c: Creature): boolean {
   return true;
 }
 
-/** Carried to a place and set down there (out of the air, its errand forgotten). */
+/**
+ * Carried to a place and set down there (out of the air, its errand forgotten).
+ *
+ * @param w - The world.
+ * @param c - The creature.
+ * @param at - The place.
+ * @returns True when it was done; false outside god mode.
+ */
 export function carry(w: World, c: Creature, at: Place): boolean {
   const S = w.surface;
   if (!w.god.on || !c.alive || !S.inBounds(at, 4)) return false;
@@ -75,8 +105,14 @@ export function carry(w: World, c: Creature, at: Place): boolean {
   return true;
 }
 
-/** Made to breed now: with the nearest grown member of its species, wherever it is — or alone, if it
- *  has none (a clone, as a budding kind's young are). Both are fed for it first. */
+/**
+ * Made to breed now: with the nearest grown member of its species, wherever it is — or alone, if it
+ * has none (a clone, as a budding kind's young are). Both are fed for it first.
+ *
+ * @param w - The world.
+ * @param c - The creature.
+ * @returns True when it was done; false outside god mode.
+ */
 export function makeBreed(w: World, c: Creature): boolean {
   if (!w.god.on || !c.alive) return false;
   let mate: Creature | null = null;
@@ -98,7 +134,12 @@ export function makeBreed(w: World, c: Creature): boolean {
 
 // --- on the valley -------------------------------------------------------------------------------
 
-/** The lake as green as it can be. */
+/**
+ * The lake as green as it can be.
+ *
+ * @param w - The world.
+ * @returns True when it was done; false outside god mode.
+ */
 export function bloom(w: World): boolean {
   if (!w.god.on) return false;
   w.algae.set(w.algaeCap);
@@ -106,7 +147,12 @@ export function bloom(w: World): boolean {
   return true;
 }
 
-/** Every bush and tree in full fruit. */
+/**
+ * Every bush and tree in full fruit.
+ *
+ * @param w - The world.
+ * @returns True when it was done; false outside god mode.
+ */
 export function glut(w: World): boolean {
   if (!w.god.on) return false;
   for (const p of w.plants) p.fruit = p.max;
@@ -114,8 +160,14 @@ export function glut(w: World): boolean {
   return true;
 }
 
-/** A shower now (half a day), or a dry spell (three days: the grass and fruit come back as slowly as
- *  in the hardest drought, and the meadows wither toward what a drought holds). */
+/**
+ * A shower now (half a day), or a dry spell (three days: the grass and fruit come back as slowly as
+ * in the hardest drought, and the meadows wither toward what a drought holds).
+ *
+ * @param w - The world.
+ * @param kind - A shower or a dry spell.
+ * @returns True when it was done; false outside god mode.
+ */
 export function forceWeather(w: World, kind: 'rain' | 'drought'): boolean {
   if (!w.god.on) return false;
   w.god.forced = { kind, from: w.time, until: w.time + (kind === 'rain' ? RAIN_FOR : DROUGHT_FOR) };
@@ -123,7 +175,13 @@ export function forceWeather(w: World, kind: 'rain' | 'drought'): boolean {
   return true;
 }
 
-/** How often a birth is mutated, against the valley's own rate (one of MUTATION_DIAL). */
+/**
+ * How often a birth is mutated, against the valley's own rate (one of MUTATION_DIAL).
+ *
+ * @param w - The world.
+ * @param times - The multiple of the valley's own rate.
+ * @returns True when it changed.
+ */
 export function setMutation(w: World, times: number): boolean {
   if (!w.god.on) return false;
   const x = MUTATION_DIAL.reduce((a, b) => (Math.abs(b - times) < Math.abs(a - times) ? b : a));
@@ -133,7 +191,13 @@ export function setMutation(w: World, times: number): boolean {
   return true;
 }
 
-/** Whether founding stocks lost from the valley wander back in. */
+/**
+ * Whether founding stocks lost from the valley wander back in.
+ *
+ * @param w - The world.
+ * @param on - Whether they do.
+ * @returns True when it changed.
+ */
 export function setImmigration(w: World, on: boolean): boolean {
   if (!w.god.on || w.god.immigration === on) return false;
   w.god.immigration = on;

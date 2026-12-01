@@ -14,7 +14,7 @@
  * Geometry is authored NODE-RELATIVE (world minus the mouth node's rest position, no rotation), so
  * the feature group's per-frame translation carries the whole mouth with the animated head.
  */
-import { useEffect, useMemo } from 'react';
+import { type ReactElement, useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import type { Phenotype } from '../../engine/grow';
 import type { Carve } from '../bodyField';
@@ -45,6 +45,7 @@ const CURTAIN: ToothProfile = {
   salt: 2,
 };
 
+/** Everything a baleen mouth draws, node-relative: its lip rows, lips and plates. */
 export interface BaleenBuild {
   r: number;
   upper: MouthSample[]; // node-relative anchor rows every piece derives from
@@ -56,7 +57,15 @@ export interface BaleenBuild {
   interior: THREE.BufferGeometry;
 }
 
-/** Pure build (headless-testable): all baleen geometry + plate frames, node-relative. */
+/**
+ * Pure build (headless-testable): all baleen geometry + plate frames, node-relative.
+ *
+ * @param phenotype - The grown body.
+ * @param idx - The mouth's node.
+ * @param carves - The cavities.
+ * @param recessed - Whether the skin carved the mouth's cavity.
+ * @param surface - The skin.
+ */
 export function buildBaleen(
   phenotype: Phenotype,
   idx: number,
@@ -115,6 +124,7 @@ export function buildBaleen(
   return { r, upper, lower, upperLip, lowerLip, plate, plates, interior };
 }
 
+/** A baleen mouth: its lips and its curtain of plates. */
 export function BaleenMouth({
   f,
   phenotype,
@@ -129,7 +139,7 @@ export function BaleenMouth({
   recessed: boolean; // true when the smooth skin actually carved the cavity behind this mouth
   dark: number;
   surface?: SkinSurface; // which rendered skin to trace lips onto (kit vs blended smooth/hybrid)
-}) {
+}): ReactElement | null {
   const built = useMemo(
     () => buildBaleen(phenotype, f.idx, carves, recessed, surface),
     [phenotype, f.idx, carves, recessed, surface],

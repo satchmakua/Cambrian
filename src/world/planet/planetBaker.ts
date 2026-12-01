@@ -12,6 +12,7 @@ import { adoptBake, groundMade } from '../../sim/planetGround';
 import type { Bake, PlanetSpec } from '../../sim/planetBake';
 import type { PlanetFacts } from './planetMap';
 
+/** A planet's preview: its map and its facts. */
 export interface PlanetPreview {
   /** RGBA, `width` across and half as high */
   map: Uint8ClampedArray;
@@ -74,15 +75,25 @@ function ask(m: { type: 'map'; spec: PlanetSpec; width: number } | { type: 'grou
   });
 }
 
-/** A planet's map and facts, made in the worker (rejects if a later ask replaced it). */
+/**
+ * A planet's map and facts, made in the worker (rejects if a later ask replaced it).
+ *
+ * @param spec - The planet's spec.
+ * @param width - The map's width, in pixels.
+ * @returns The preview.
+ */
 export async function previewPlanet(spec: PlanetSpec, width: number): Promise<PlanetPreview> {
   const r = await ask({ type: 'map', spec, width });
   if (r.type !== 'map') throw new Error('The planet could not be made.');
   return { map: r.map, width: r.width, facts: r.facts, ms: r.ms };
 }
 
-/** Have the page hold this planet's ground, baked in the worker (resolves at once if it already does; on a
- *  page with no worker, or a worker that fails, it resolves all the same, and the page bakes it itself). */
+/**
+ * Have the page hold this planet's ground, baked in the worker (resolves at once if it already does; on a
+ * page with no worker, or a worker that fails, it resolves all the same, and the page bakes it itself).
+ *
+ * @param spec - The planet's spec.
+ */
 export async function readyGround(spec: PlanetSpec): Promise<void> {
   if (groundMade(spec)) return;
   try {
@@ -93,7 +104,11 @@ export async function readyGround(spec: PlanetSpec): Promise<void> {
   }
 }
 
-/** Whether a planet is being made in the worker now (the designer says so). */
+/**
+ * Whether a planet is being made in the worker now (the designer says so).
+ *
+ * @returns True while it is.
+ */
 export function baking(): boolean {
   return JOB !== null;
 }

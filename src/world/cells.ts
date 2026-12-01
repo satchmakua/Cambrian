@@ -10,6 +10,7 @@
  */
 import * as THREE from 'three';
 
+/** One square of a grid of things: its id, the things in it, and the sphere that bounds them. */
 export interface Cell {
   /** which square of the grid (row by row) */
   id: number;
@@ -23,6 +24,12 @@ export interface Cell {
  * Sort `things` into an n×n grid over a square of side `size` centred on the origin. Squares with
  * nothing in them are left out. `reach(i)` is how far thing i extends from its own position (a
  * tuft's height, a crown's width): the cell's sphere is grown to hold it.
+ *
+ * @param things - The things' positions.
+ * @param size - The square's side.
+ * @param n - The squares along a side.
+ * @param reach - How far each thing reaches from its position.
+ * @returns The cells.
  */
 export function cellsOf(things: readonly { x: number; y: number; z: number }[], size: number, n: number, reach: (i: number) => number): Cell[] {
   const side = size / n;
@@ -59,6 +66,12 @@ const _v = new THREE.Vector3();
 /**
  * One instanced mesh per cell, sharing a geometry and a material, each bounded by its cell's sphere
  * (so it is culled on its own). The caller sets the instances' matrices and disposes the meshes.
+ *
+ * @param cells - The cells.
+ * @param geometry - The shared geometry.
+ * @param material - The shared material.
+ * @param shadows - Whether the meshes cast and receive shadows.
+ * @returns The meshes.
  */
 export function cellMeshes(cells: readonly Cell[], geometry: THREE.BufferGeometry, material: THREE.Material, shadows: { cast?: boolean; receive?: boolean } = {}): THREE.InstancedMesh[] {
   return cells.map((c) => {
@@ -77,6 +90,11 @@ export function cellMeshes(cells: readonly Cell[], geometry: THREE.BufferGeometr
  * `level(i)` is each thing's state as a small whole number (its grass, in thirty-seconds). Two states
  * with the same levels give the same fingerprint; a change of any one level changes it (but for the
  * rare collision, which costs one late redraw).
+ *
+ * @param cell - The cell.
+ * @param level - Each thing's state, as a small whole number.
+ * @param salt - The salt.
+ * @returns The fingerprint.
  */
 export function cellPrint(cell: Cell, level: (i: number) => number, salt = 0): number {
   let h = (0x811c9dc5 ^ salt) | 0;
@@ -89,6 +107,12 @@ export function cellPrint(cell: Cell, level: (i: number) => number, salt = 0): n
  * to the share `least` at `far` and beyond. (For things too small to tell apart far off — a tuft of
  * grass a hundred units away is a pixel — whose order in the cell is not their order on the ground,
  * so that the first few of them are a sparser scatter of the same patch, not a corner of it.)
+ *
+ * @param d - The distance.
+ * @param full - The distance within which all is drawn.
+ * @param far - The distance at and beyond which `least` is drawn.
+ * @param least - The share drawn far off.
+ * @returns The share to draw.
  */
 export function keepAt(d: number, full: number, far: number, least: number): number {
   if (d <= full) return 1;

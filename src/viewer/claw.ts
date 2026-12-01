@@ -13,6 +13,7 @@ import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferG
 import type { Vec3 } from '../engine/genome';
 import { sweepTube, type SweepPoint } from './sweep';
 
+/** A claw's shape in its own frame: the palm, and the centrelines of the fixed finger and the moving one. */
 export interface ClawPlan {
   /** the palm ellipsoid: centre and semi-axes, claw frame */
   palm: { c: Vec3; r: Vec3 };
@@ -26,9 +27,13 @@ export interface ClawPlan {
   teeth: { root: Vec3; tip: Vec3; r: number }[];
 }
 
-/** A claw's TEETH: knobs on each finger's cutting edge, standing into the gape — where along the finger (u, as
- *  its centreline is sampled), and their height and root radius (× the claw's radius). The fixed finger's and the
- *  dactyl's alternate, so they mesh. (Smooth, each finger was a plain tube running to a black point: two cones.) */
+/**
+ * A claw's TEETH: knobs on each finger's cutting edge, standing into the gape — where along the finger (u, as
+ * its centreline is sampled), and their height and root radius (× the claw's radius). The fixed finger's and
+ * the
+ * dactyl's alternate, so they mesh. (Smooth, each finger was a plain tube running to a black point: two
+ * cones.)
+ */
 export const CLAW_TEETH: { fixed: readonly number[]; dactyl: readonly number[]; h: number; r: number } = {
   fixed: [0.3, 0.46, 0.62],
   dactyl: [0.38, 0.54],
@@ -44,6 +49,9 @@ const PTS = 9;
  * The fingers are as long as the palm and half its depth each at the root, with daylight between them
  * from the palm's front edge to their points: that notch is what says "pincer". (As two short spikes
  * on the front of a long bulb, half buried in it, the claw read as a sharpened crayon.)
+ *
+ * @param r - The node's radius.
+ * @returns The plan.
  */
 export function clawPlan(r: number): ClawPlan {
   const fixed: Vec3[] = [];
@@ -89,6 +97,11 @@ export const CHELA_IN = 1.3;
  * pointing in at each other. (Left at the arm's own heading, they crossed in an X before the face if
  * the arm curled far in, and ran straight out ahead like a lobster's if it did not.) A claw on the
  * midline itself (unpaired) keeps its aim.
+ *
+ * @param quat - The node's orientation.
+ * @param origin - The node's position.
+ * @param r - The node's radius.
+ * @returns The orientation.
  */
 export function wristQuat(quat: readonly number[], origin: readonly number[], r: number): number[] {
   const x0 = origin[0];
@@ -106,7 +119,13 @@ export function wristQuat(quat: readonly number[], origin: readonly number[], r:
   return [out.x, out.y, out.z, out.w];
 }
 
-/** Split a centreline at `cut` (fraction of its samples) → [base, tip], sharing the cut sample. */
+/**
+ * Split a centreline at `cut` (fraction of its samples) → [base, tip], sharing the cut sample.
+ *
+ * @param path - The centreline.
+ * @param cut - Where to cut it, as a share of its samples.
+ * @returns The base and the tip.
+ */
 function split(path: Vec3[], cut: number): [Vec3[], Vec3[]] {
   const k = Math.round((path.length - 1) * cut);
   return [path.slice(0, k + 1), path.slice(k)];
@@ -115,6 +134,10 @@ function split(path: Vec3[], cut: number): [Vec3[], Vec3[]] {
 /**
  * The claw's geometry in body space (relative to its node): the palm and the fingers' roots (to wear
  * the creature's own skin) and the dark finger points. `quat` is the node's rest orientation.
+ *
+ * @param r - The node's radius.
+ * @param quat - The node's rest orientation.
+ * @returns The skinned shell and the dark tips.
  */
 export function clawGeometry(r: number, quat: readonly number[]): { shell: THREE.BufferGeometry; tips: THREE.BufferGeometry } {
   const plan = clawPlan(r);

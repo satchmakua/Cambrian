@@ -12,6 +12,11 @@ export interface ValleyStore {
   clear(): Promise<void>;
 }
 
+/**
+ * A valley store in memory.
+ *
+ * @returns The store.
+ */
 export function memoryValleyStore(): ValleyStore {
   let kept: string | null = null;
   return {
@@ -30,6 +35,13 @@ const DB_VERSION = 1;
 const STORE = 'valley';
 const KEY = 'current';
 
+/**
+ * A valley store in the browser's IndexedDB.
+ *
+ * @param factory - The browser's IndexedDB.
+ * @param dbName - The database's name.
+ * @returns The store.
+ */
 export function idbValleyStore(factory: IDBFactory, dbName = DB_NAME): ValleyStore {
   let opening: Promise<IDBDatabase> | null = null;
   const open = (): Promise<IDBDatabase> => {
@@ -76,13 +88,21 @@ export function idbValleyStore(factory: IDBFactory, dbName = DB_NAME): ValleySto
 
 let VALLEY: ValleyStore | null = null;
 
-/** The page's valley store: the browser's database where there is one, else memory. */
+/**
+ * The page's valley store: the browser's database where there is one, else memory.
+ *
+ * @returns The store.
+ */
 export function valleyStore(): ValleyStore {
   if (!VALLEY) VALLEY = typeof indexedDB !== 'undefined' ? idbValleyStore(indexedDB) : memoryValleyStore();
   return VALLEY;
 }
 
-/** Put another store in its place (the tests' stand-in for a browser whose store is full). */
+/**
+ * Put another store in its place (the tests' stand-in for a browser whose store is full).
+ *
+ * @param s - The store.
+ */
 export function setValleyStore(s: ValleyStore): void {
   VALLEY = s;
 }

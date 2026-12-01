@@ -78,12 +78,24 @@ function metrics(p: Phenotype): Metrics {
   };
 }
 
-/** Smooth, monotonic metric in (-1, 1), centered so `center` maps to 0. */
+/**
+ * Smooth, monotonic metric in (-1, 1), centered so `center` maps to 0.
+ *
+ * @param value - The value.
+ * @param center - The value that maps to 0.
+ * @returns The metric.
+ */
 function soft(value: number, center: number): number {
   return Math.tanh((value - center) / Math.max(center, 1e-3));
 }
 
-/** Novelty: morphospace distance to the *nearest* reference form, soft-normalized to ~[0,1). */
+/**
+ * Novelty: morphospace distance to the *nearest* reference form, soft-normalized to ~[0,1).
+ *
+ * @param p - The grown body.
+ * @param refs - The reference descriptors.
+ * @returns The novelty.
+ */
 function noveltyTerm(p: Phenotype, refs: number[][]): number {
   if (refs.length === 0) return 0;
   const d = describe(p);
@@ -100,6 +112,11 @@ function noveltyTerm(p: Phenotype, refs: number[][]): number {
  * single-axis pressure, elitist selection makes that axis's metric monotonic. `refs` are
  * the morphospace descriptors to be novel *away from* (the menagerie); only consulted when
  * the novelty axis is engaged.
+ *
+ * @param p - The grown body.
+ * @param t - The pressure.
+ * @param refs - The descriptors to be novel away from.
+ * @returns The score.
  */
 export function scorePhenotype(p: Phenotype, t: Pressure, refs: number[][] = []): number {
   const m = metrics(p);
@@ -118,6 +135,10 @@ export function scorePhenotype(p: Phenotype, t: Pressure, refs: number[][] = [])
   return score;
 }
 
+/**
+ * How `runGenerations` runs: the litter scored each generation, whether symmetry is kept, and the novelty
+ * references.
+ */
 export interface RunOptions {
   litter?: number; // offspring scored per generation
   lockSymmetry?: boolean;
@@ -127,6 +148,13 @@ export interface RunOptions {
 /**
  * Fast-forward `generations` of directed selection from `root`. Returns the path of
  * chosen genomes, length `generations + 1` (index 0 is `root`). Pure & deterministic.
+ *
+ * @param root - The starting genome.
+ * @param target - The pressure to select by.
+ * @param generations - How many generations.
+ * @param streamSeed - The mutation stream's seed.
+ * @param opts - The run's options.
+ * @returns The chosen genomes, `root` first.
  */
 export function runGenerations(
   root: Genome,

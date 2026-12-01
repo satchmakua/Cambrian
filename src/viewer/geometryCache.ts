@@ -28,6 +28,14 @@ function entry(p: Phenotype, key: string): Entry | undefined {
   return CACHE.get(p)?.get(key);
 }
 
+/**
+ * A body's cached surface, built on a miss.
+ *
+ * @param p - The grown body.
+ * @param key - The surface's key.
+ * @param build - Builds it.
+ * @returns The surface.
+ */
 export function getGeometry(p: Phenotype, key: string, build: () => THREE.BufferGeometry): THREE.BufferGeometry {
   let byKey = CACHE.get(p);
   if (!byKey) {
@@ -43,13 +51,25 @@ export function getGeometry(p: Phenotype, key: string, build: () => THREE.Buffer
   return e.geo;
 }
 
-/** Is this surface built (and not yet swept)? */
+/**
+ * Is this surface built (and not yet swept)?
+ *
+ * @param p - The grown body.
+ * @param key - The surface's key.
+ * @returns True when it is.
+ */
 export function hasGeometry(p: Phenotype, key: string): boolean {
   return entry(p, key) !== undefined;
 }
 
-/** Count a user of a built surface. Returns whether there was one to count (a caller that keeps
- *  surfaces for later — the World's actors — must release only what it really retained). */
+/**
+ * Count a user of a built surface. Returns whether there was one to count (a caller that keeps
+ * surfaces for later — the World's actors — must release only what it really retained).
+ *
+ * @param p - The grown body.
+ * @param key - The surface's key.
+ * @returns True when there was one.
+ */
 export function retainGeometry(p: Phenotype, key: string): boolean {
   const e = entry(p, key);
   if (!e) return false;
@@ -61,9 +81,15 @@ export function retainGeometry(p: Phenotype, key: string): boolean {
   return true;
 }
 
-/** Give a surface up. With no users left it is disposed after `graceMs` — a moment by default (a
- *  remount re-retains it), longer for a surface likely to be wanted again soon (a creature's fine skin
- *  when the camera has only just moved off). */
+/**
+ * Give a surface up. With no users left it is disposed after `graceMs` — a moment by default (a
+ * remount re-retains it), longer for a surface likely to be wanted again soon (a creature's fine skin
+ * when the camera has only just moved off).
+ *
+ * @param p - The grown body.
+ * @param key - The surface's key.
+ * @param graceMs - How long to keep it unused.
+ */
 export function releaseGeometry(p: Phenotype, key: string, graceMs = GRACE_MS): void {
   const e = entry(p, key);
   if (!e) return;
@@ -71,8 +97,14 @@ export function releaseGeometry(p: Phenotype, key: string, graceMs = GRACE_MS): 
   if (e.refs === 0) scheduleSweep(p, key, e, graceMs);
 }
 
-/** Keep a built surface nobody uses yet for `ms` (one made ready ahead of its body's first render: the
- *  World's build queue), rather than the moment a surface never used is kept. */
+/**
+ * Keep a built surface nobody uses yet for `ms` (one made ready ahead of its body's first render: the
+ * World's build queue), rather than the moment a surface never used is kept.
+ *
+ * @param p - The grown body.
+ * @param key - The surface's key.
+ * @param ms - How long to keep it.
+ */
 export function keepUnused(p: Phenotype, key: string, ms: number): void {
   const e = entry(p, key);
   if (e && e.refs === 0) scheduleSweep(p, key, e, ms);

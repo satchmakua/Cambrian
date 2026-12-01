@@ -14,14 +14,17 @@ import { mulberry32, unitHash } from './rng';
 import { R_MIN, NODE_MAX, DEPTH_MAX, GENE_BOUNDS, clamp } from './bounds';
 import type { Genome, SegmentGene, AppendageGene, Terminal, PartKind, Vec3 } from './genome';
 
+/** A rotation, `[x, y, z, w]`. */
 export type Quat = [number, number, number, number]; // [x, y, z, w]
 
 /** Fusiform bulge: how much fatter the middle of a body chain is than its ends. */
 const BODY_BULGE = 0.35;
-/** A SLITHERER's neck (a long trunk with no legs, fins, wings or arms anywhere, its head on its front): the
- *  trunk draws in over its last NECK_LINKS links to NECK_PINCH less than its girth there, so the head it
- *  carries stands out of it. (Running on at its own girth to the skull, a snake was a hose with its end
- *  pinched flat: its head 1.1–1.25 its neck's width.) */
+/**
+ * A SLITHERER's neck (a long trunk with no legs, fins, wings or arms anywhere, its head on its front): the
+ * trunk draws in over its last NECK_LINKS links to NECK_PINCH less than its girth there, so the head it
+ * carries stands out of it. (Running on at its own girth to the skull, a snake was a hose with its end
+ * pinched flat: its head 1.1–1.25 its neck's width.)
+ */
 const NECK_PINCH = 0.18;
 const NECK_LINKS = 3;
 const LIMBS = new Set(['leg', 'fin', 'wing', 'arm']);
@@ -29,44 +32,58 @@ function slithers(seg: SegmentGene): boolean {
   const limbless = (s: SegmentGene | undefined): boolean => !s || (!s.appendages.some((a) => LIMBS.has(a.kind)) && limbless(s.child));
   return !!seg.child && !seg.child.child && seg.repeat > 2 * NECK_LINKS && limbless(seg);
 }
-/** …and how fast a four-legged runner's deepening chest takes that swell away (per unit of taper
- *  above 1: at a taper of 1.1 a third of it is left). */
+/**
+ * …and how fast a four-legged runner's deepening chest takes that swell away (per unit of taper
+ * above 1: at a taper of 1.1 a third of it is left).
+ */
 const RUNNER_TUCK = 6.5;
 
 /** An arthropod's tagma joint (pedicel / petiole / neck): the waist's radius ×the thinner section's. */
 const TAGMA_WAIST = 0.36;
 
-/** A MYRIAPOD's trunk (see isRinged) is a chain of rings, one to each leg pair. How much fatter its
- *  middle rings are than its ends (a tenth: the fusiform swell of a mammal's barrel made it a grub)… */
+/**
+ * A MYRIAPOD's trunk (see isRinged) is a chain of rings, one to each leg pair. How much fatter its
+ * middle rings are than its ends (a tenth: the fusiform swell of a mammal's barrel made it a grub)…
+ */
 const RING_SWELL = 0.1;
 /** …the last ring's radius ×the rest's (the rump draws in over the rings before it)… */
 const RING_RUMP = 0.7;
-/** …a ring's length, rim to rim, ×its radius, and its hind and fore rims' radii ×its own (one round
- *  node to a ring, the body was a string of pearls)… */
+/**
+ * …a ring's length, rim to rim, ×its radius, and its hind and fore rims' radii ×its own (one round
+ * node to a ring, the body was a string of pearls)…
+ */
 const RING_PLATE = 0.6;
 const RING_RIM: readonly [number, number] = [0.97, 0.88];
-/** …the gap from one ring's fore rim to the next ring's hind rim ×a ring's radius, at a body's
- *  shortest and longest (set as close as any trunk's links, the rings ran together into one tube)… */
+/**
+ * …the gap from one ring's fore rim to the next ring's hind rim ×a ring's radius, at a body's
+ * shortest and longest (set as close as any trunk's links, the rings ran together into one tube)…
+ */
 const RING_GAP: readonly [number, number] = [1.15, 1.35];
-/** …the joint between two rings: its radius ×the smaller ring's, and how much wider than that it is
- *  across (a groove over the back and under the belly, a notch at the sides: pinched as deep from side to
- *  side, seen from above every ring was a round bead on a string)… */
+/**
+ * …the joint between two rings: its radius ×the smaller ring's, and how much wider than that it is
+ * across (a groove over the back and under the belly, a notch at the sides: pinched as deep from side to
+ * side, seen from above every ring was a round bead on a string)…
+ */
 const RING_JOINT = 0.56;
 const RING_JOINT_WIDE = 1.6;
 /** …how far its legs hold the belly off the ground (×the rings' mean radius)… */
 const RING_CLEARANCE = 0.7;
-/** …and how long a point each leg ends in, past its last node (×the same): the legs' own skin stops
- *  that far above the ground and the point — a hard spike the viewer draws — stands on it. */
+/**
+ * …and how long a point each leg ends in, past its last node (×the same): the legs' own skin stops
+ * that far above the ground and the point — a hard spike the viewer draws — stands on it.
+ */
 const RING_POINT = 0.5;
 
-/** A WALKING SPRAWLER's limb (a lizard's, a crocodile's): the upper limb runs out of the flank near level
- *  — its elbow or knee a touch above the shoulder (rise per unit run) and SPRAWL_UPPER ×the gene's link
- *  length out — the forearm or shin drops near plumb from it (its run per unit fall) just as far as
- *  brings the foot to SPRAWL_FLOOR ×the trunk's mean radius under the lowest belly, and on a three-link
- *  leg the foot runs on out along the ground (SPRAWL_FOOT: its length ×the link, its fall per unit run).
- *  (Every link the gene's length, the forearm dropping as far as the upper arm reached, the shin and the
- *  foot both falling: the elbow sat in the flank's swell, a two-link leg was stretched plumb to the
- *  floor of a three-link one, and the body stood high on four posts — a push-up, not a sprawl.) */
+/**
+ * A WALKING SPRAWLER's limb (a lizard's, a crocodile's): the upper limb runs out of the flank near level
+ * — its elbow or knee a touch above the shoulder (rise per unit run) and SPRAWL_UPPER ×the gene's link
+ * length out — the forearm or shin drops near plumb from it (its run per unit fall) just as far as
+ * brings the foot to SPRAWL_FLOOR ×the trunk's mean radius under the lowest belly, and on a three-link
+ * leg the foot runs on out along the ground (SPRAWL_FOOT: its length ×the link, its fall per unit run).
+ * (Every link the gene's length, the forearm dropping as far as the upper arm reached, the shin and the
+ * foot both falling: the elbow sat in the flank's swell, a two-link leg was stretched plumb to the
+ * floor of a three-link one, and the body stood high on four posts — a push-up, not a sprawl.)
+ */
 const SPRAWL_RISE = 0.12;
 const SPRAWL_UPPER = 1.4;
 const SPRAWL_SHIN_RUN = 0.2;
@@ -75,9 +92,11 @@ const SPRAWL_FOOT: readonly [number, number] = [0.6, 0.3];
 
 /** An eye stalk's links, ×the radius the eye's gene gives them. */
 const STALK_SLIM = 0.5;
-/** A claw-bearing arm's links (a crab's cheliped), ×the radius its gene gives them: the claw at its end
- *  keeps the full girth, so the palm is the bulk of the limb. (All of one girth, arm and claw were one
- *  bloated sausage with fingers on its end.) */
+/**
+ * A claw-bearing arm's links (a crab's cheliped), ×the radius its gene gives them: the claw at its end
+ * keeps the full girth, so the palm is the bulk of the limb. (All of one girth, arm and claw were one
+ * bloated sausage with fingers on its end.)
+ */
 export const CHELIPED_SLIM = 0.62;
 /** An eye stalk rises at least this steeply (the Y of its unit direction: about 51° above level). */
 const STALK_RISE = 0.78;
@@ -99,8 +118,10 @@ export const SLUG_FACE = { len: 0.8, thick: 1.0, az: -0.15, el: 1.25, curl: 0.3 
 /** How far up the chest a fully raised neck roots (×the chest's half-depth above its axis). */
 const NECK_ROOT = 0.4;
 
-/** Trunk pitch per link (bending DOWN toward the head) at which a body's back begins to arch, and at
- *  which the arch is whole (no plan but the long-bodied weasels bends its trunk this way). */
+/**
+ * Trunk pitch per link (bending DOWN toward the head) at which a body's back begins to arch, and at
+ * which the arch is whole (no plan but the long-bodied weasels bends its trunk this way).
+ */
 const ARCH_FROM = 0.03;
 const ARCH_FULL = 0.06;
 /** …and the most an arched trunk tilts up off its hips (rad): past this a body is a hoop either way. */
@@ -109,9 +130,11 @@ const ARCH_TILT_MAX = 1.2;
 /** A leg's root link (haunch, shoulder) is at most this ×the radius of the body it roots on. */
 const HIP_MAX = 0.68;
 
-/** A knuckle-walker's shoulder joint: how far out along the chest's flank it sits (×the chest's
- *  half-width), how far above the chest's axis (×its half-depth), and the deltoid's swell over the
- *  arm's own root radius. */
+/**
+ * A knuckle-walker's shoulder joint: how far out along the chest's flank it sits (×the chest's
+ * half-width), how far above the chest's axis (×its half-depth), and the deltoid's swell over the
+ * arm's own root radius.
+ */
 const SHOULDER_OUT = 0.8;
 const SHOULDER_UP = 0.28;
 const DELTOID = 1.22;
@@ -122,95 +145,144 @@ const REARED_HIP_BACK = 0.34;
 
 /** How far on toward the trunk's end a hooved leg roots (×the trunk's radius there): see hoofSet. */
 const HOOF_SET = 0.55;
-/** …and a PAW-tipped leg of a runner's trunk under a dog's skull (see longStoppedSkull), its hips
- *  and shoulders at the trunk's ends like a deer's — hung from the chain's end nodes' middles, the rump
- *  stood out a quarter of the body behind the hocks and the chest as far ahead of the elbows */
+/**
+ * …and a PAW-tipped leg of a runner's trunk under a dog's skull (see longStoppedSkull), its hips
+ * and shoulders at the trunk's ends like a deer's — hung from the chain's end nodes' middles, the rump
+ * stood out a quarter of the body behind the hocks and the chest as far ahead of the elbows
+ */
 const PAW_SET = 0.55;
 /** (a dog's skull runs longer than this ×its girth, its muzzle included; a bear's is near 1) */
 const DOG_MUZZLE = 1.25;
-/** A GRAZER (a body on hooves: a deer, an antelope, a goat) carries its neck as one straight column from
- *  the top of its shoulders, lifted at its root by this many links' worth of the neck's bend, and grown
- *  straight from there (bent a little at every link, a neck of four or five rose from level out of the
- *  chest to plumb at the throat — a llama's J — and the head sat level on top of it)… */
+/**
+ * A GRAZER (a body on hooves: a deer, an antelope, a goat) carries its neck as one straight column from
+ * the top of its shoulders, lifted at its root by this many links' worth of the neck's bend, and grown
+ * straight from there (bent a little at every link, a neck of four or five rose from level out of the
+ * chest to plumb at the throat — a llama's J — and the head sat level on top of it)…
+ */
 const NECK_CARRY = 2.5;
-/** …and hangs its head from the poll, the face down-and-forward (rad; held level on that neck, a deer
- *  looked over a wall like a llama, the round end of its muzzle facing the camera) */
+/**
+ * …and hangs its head from the poll, the face down-and-forward (rad; held level on that neck, a deer
+ * looked over a wall like a llama, the round end of its muzzle facing the camera)
+ */
 const HEAD_BOW = 0.5;
-/** …and a hooved foreleg's cannon drops plumb from its knee: the wrist's forward fold (−0.32) is a paw's
- *  pastern, and on a leg whose third link is the cannon it slanted the whole lower leg 25° forward */
+/**
+ * …and a hooved foreleg's cannon drops plumb from its knee: the wrist's forward fold (−0.32) is a paw's
+ * pastern, and on a leg whose third link is the cannon it slanted the whole lower leg 25° forward
+ */
 const HOOF_KNEE = 0.12;
-/** …and a hooved HIND leg folds as a deer's does: its gaskin runs back from the stifle HOOF_GASKIN[0] rad off the
- *  plumb, and HOOF_GASKIN[1] more per rad of its curl gene (the curl stays in its bound: this is grown, not
- *  drawn), and its hock turns the cannon back to HOOF_CANNON rad forward of plumb. (On a paw's knee and hock —
- *  ×2.15 and ×2.0 the curl — a deer's 0.12–0.28 curl ran its gaskin back 18–29° and the cannon on 6–13° forward:
- *  a straight stilt bent a little, no hock to speak of.) */
+/**
+ * …and a hooved HIND leg folds as a deer's does: its gaskin runs back from the stifle HOOF_GASKIN[0] rad off
+ * the
+ * plumb, and HOOF_GASKIN[1] more per rad of its curl gene (the curl stays in its bound: this is grown, not
+ * drawn), and its hock turns the cannon back to HOOF_CANNON rad forward of plumb. (On a paw's knee and hock —
+ * ×2.15 and ×2.0 the curl — a deer's 0.12–0.28 curl ran its gaskin back 18–29° and the cannon on 6–13°
+ * forward:
+ * a straight stilt bent a little, no hock to speak of.)
+ */
 const HOOF_GASKIN: readonly [number, number] = [0.62, 0.6];
 const HOOF_CANNON = 0.05;
-/** An antenna's bend past ANTENNA_ELBOW_FROM (rad a link) is grown ANTENNA_ELBOW times over: the gene
- *  stays within its curlPitch bound (0.6, which breeding, mutation and sharing clamp to), and an insect's
- *  [0.55, 0.6] grows its elbowed feeler, 0.9–1.06 a link. Any |curl| under 0.4 (every random body's
- *  feelers, an arthro-alien's) grows as it was. */
+/**
+ * An antenna's bend past ANTENNA_ELBOW_FROM (rad a link) is grown ANTENNA_ELBOW times over: the gene
+ * stays within its curlPitch bound (0.6, which breeding, mutation and sharing clamp to), and an insect's
+ * [0.55, 0.6] grows its elbowed feeler, 0.9–1.06 a link. Any |curl| under 0.4 (every random body's
+ * feelers, an arthro-alien's) grows as it was.
+ */
 const ANTENNA_ELBOW_FROM = 0.4;
 const ANTENNA_ELBOW = 2.3;
-/** A THEROPOD's small arm (a hand-tipped arm, not an ape's, its gene's curl NEGATIVE: bent up) folds at the elbow:
- *  the upper arm swung down off its aim by THEROPOD_SHOULDER × the curl's size, the forearm brought back up by
- *  THEROPOD_ELBOW × it — the upper arm down along the chest, the forearm held forward, the hand up under the chest.
- *  (Bent alike at every joint, by a curl the gene's bound holds to 0.6, the arm was one gentle arc down and forward,
- *  the hand hanging at the chest's underside: from the side and the front a second, shrivelled pair of legs.) */
+/**
+ * A THEROPOD's small arm (a hand-tipped arm, not an ape's, its gene's curl NEGATIVE: bent up) folds at the
+ * elbow:
+ * the upper arm swung down off its aim by THEROPOD_SHOULDER × the curl's size, the forearm brought back up by
+ * THEROPOD_ELBOW × it — the upper arm down along the chest, the forearm held forward, the hand up under the
+ * chest.
+ * (Bent alike at every joint, by a curl the gene's bound holds to 0.6, the arm was one gentle arc down and
+ * forward,
+ * the hand hanging at the chest's underside: from the side and the front a second, shrivelled pair of legs.)
+ */
 export const THEROPOD_SHOULDER = 0.6;
 export const THEROPOD_ELBOW = 2.0;
-/** …on a SHORT arm alone: its length × the trunk's girth, below which it folds fully and above which not at
- *  all (a theropod's 0.39–0.51; an ape's 1.3–1.5) */
+/**
+ * …on a SHORT arm alone: its length × the trunk's girth, below which it folds fully and above which not at
+ * all (a theropod's 0.39–0.51; an ape's 1.3–1.5)
+ */
 const THEROPOD_ARM: readonly [number, number] = [0.8, 1.1];
 
 /** Minimum grown radius for an eye bulb (bu) — the face must always read (M19/M24). */
 const EYE_R_MIN = 0.06;
-/** A SPIDER's eyes — a face on its CEPHALOTHORAX, a body section that carries legs too (see ensureFace). Each
- *  pair's place on the front of the carapace, [x, y] on the unit sphere seen down +Z (x out to the side, y up),
- *  and its radius ×the head's girth: the anterior median pair big and forward either side of the midline (at
- *  least EYE_R_MIN), the anterior laterals out and up from them, the posterior medians and laterals a row above
- *  — beads, all clear of the first pair of legs, which root on the carapace's front corners. (Every pair at one
- *  height, a twelfth of a radian round from the last and each as big as a mammal's eye, each side's three or
- *  four eyes ran together into one black blot.) */
+/**
+ * A SPIDER's eyes — a face on its CEPHALOTHORAX, a body section that carries legs too (see ensureFace). Each
+ * pair's place on the front of the carapace, [x, y] on the unit sphere seen down +Z (x out to the side, y
+ * up),
+ * and its radius ×the head's girth: the anterior median pair big and forward either side of the midline (at
+ * least EYE_R_MIN), the anterior laterals out and up from them, the posterior medians and laterals a row
+ * above
+ * — beads, all clear of the first pair of legs, which root on the carapace's front corners. (Every pair at
+ * one
+ * height, a twelfth of a radian round from the last and each as big as a mammal's eye, each side's three or
+ * four eyes ran together into one black blot.)
+ */
 export const OCELLI: readonly (readonly [number, number, number])[] = [
   [0.27, 0.32, 0.24], // anterior median: the big front pair, a clypeus' height over the chelicerae
   [0.53, 0.53, 0.14], // anterior lateral: out and up from them, clear of the first legs' roots
   [0.2, 0.7, 0.14], // posterior median: a row above
   [0.44, 0.81, 0.14], // posterior lateral: up on the brow
 ];
-/** Seen from above, each link of a spider's leg past the femur sweeps on round toward its own end of the
- *  body by this much (rad): the front pairs' feet reach forward, the hind pairs' back. (Run straight out
- *  in one vertical plane, evenly fanned, its eight legs from above were the spokes of a compass rose.) */
+/**
+ * Seen from above, each link of a spider's leg past the femur sweeps on round toward its own end of the
+ * body by this much (rad): the front pairs' feet reach forward, the hind pairs' back. (Run straight out
+ * in one vertical plane, evenly fanned, its eight legs from above were the spokes of a compass rose.)
+ */
 const SPIDER_SWEEP = 0.16;
-/** A plain tail whose style gene is at or over this is a SCULLING tail (a crocodile's): deep, and
- *  flattened side to side toward its tip — the blade it swims with. Every other tail is round.
- *  (The bands of a plain tail's style gene: under BRUSH_STYLE a tapering rod, from there up to here a
- *  brush, from here a sculling blade — one cut each, as an eye's or a fin's style has.) */
+/**
+ * A plain tail whose style gene is at or over this is a SCULLING tail (a crocodile's): deep, and
+ * flattened side to side toward its tip — the blade it swims with. Every other tail is round.
+ * (The bands of a plain tail's style gene: under BRUSH_STYLE a tapering rod, from there up to here a
+ * brush, from here a sculling blade — one cut each, as an eye's or a fin's style has.)
+ */
 export const SCULL_STYLE = 0.8;
-/** …how much narrower than its link's radius the blade is at the tip, and how much deeper at its
- *  deepest (three-fifths of the way down) */
+/**
+ * …how much narrower than its link's radius the blade is at the tip, and how much deeper at its
+ * deepest (three-fifths of the way down)
+ */
 const SCULL_PINCH = 0.4;
 const SCULL_DEPTH = 0.35;
-/** A BONY FISH (a bilateral body with fins of a fish's cut — FISH_FIN of their style, see wings.finCutOf —
- *  and no legs) has a snout that comes to a point: its head's last link is at most SNOUT_TIP of its first
- *  link's radius, set forward by SNOUT_SLIDE of the girth it gives up, so the head keeps its length. (Three
- *  links tapering at the gene's floor ended in a cap 0.36–0.49 of the head's depth: a round dome with a seam
- *  across its front — a whale's, a dolphin's, a sock puppet's.) */
+/**
+ * A BONY FISH (a bilateral body with fins of a fish's cut — FISH_FIN of their style, see wings.finCutOf —
+ * and no legs) has a snout that comes to a point: its head's last link is at most SNOUT_TIP of its first
+ * link's radius, set forward by SNOUT_SLIDE of the girth it gives up, so the head keeps its length. (Three
+ * links tapering at the gene's floor ended in a cap 0.36–0.49 of the head's depth: a round dome with a seam
+ * across its front — a whale's, a dolphin's, a sock puppet's.)
+ */
 export const SNOUT_TIP = 0.2;
 const SNOUT_SLIDE = 0.9;
-/** …and its tail stalk is flattened side to side toward the fin, PEDUNCLE_FLAT of its width at each link.
- *  (Round to its end, the stalk's last link stood out either side of the fan's root as a knob.) */
+/**
+ * …and its tail stalk is flattened side to side toward the fin, PEDUNCLE_FLAT of its width at each link.
+ * (Round to its end, the stalk's last link stood out either side of the fan's root as a knob.)
+ */
 export const PEDUNCLE_FLAT: readonly [number, number] = [0.75, 0.45];
 const FISH_FIN: readonly [number, number] = [0.3, 0.6];
-/** does a body section (or one after it) carry a part of this kind (and, if given, a style in [lo, hi)) */
+/**
+ * does a body section (or one after it) carry a part of this kind (and, if given, a style in [lo, hi))
+ *
+ * @param seg - The section.
+ * @param kind - The part's kind.
+ * @param style - A range of styles, `[lo, hi)`.
+ * @returns True when it does.
+ */
 function carries(seg: SegmentGene | undefined, kind: string, style?: readonly [number, number]): boolean {
   for (let s = seg; s; s = s.child) if (s.appendages.some((a) => a.kind === kind && (!style || (a.style >= style[0] && a.style < style[1])))) return true;
   return false;
 }
-/** whether a grown body is a BONY FISH's: bilateral, fins of a fish's cut, no legs (grow's own test of its
- *  developed genome, read back off the nodes). The snout's point (grow), the lower jaw (bodyField fishJaw) and
- *  the gape (mouthLine fishSeam) all key on it, so they come together: a lamprey, or a plated or chitin swimmer
- *  whose fins are of another cut, gets none of them. */
+/**
+ * whether a grown body is a BONY FISH's: bilateral, fins of a fish's cut, no legs (grow's own test of its
+ * developed genome, read back off the nodes). The snout's point (grow), the lower jaw (bodyField fishJaw) and
+ * the gape (mouthLine fishSeam) all key on it, so they come together: a lamprey, or a plated or chitin
+ * swimmer
+ * whose fins are of another cut, gets none of them.
+ *
+ * @param p - The grown body.
+ * @returns True for a bony fish.
+ */
 export function isBonyFish(p: Phenotype): boolean {
   if (p.genomeRef.symmetry !== 'bilateral') return false;
   let fins = false;
@@ -221,7 +293,13 @@ export function isBonyFish(p: Phenotype): boolean {
   return fins;
 }
 
-/** whether an appendage gene (or a grown node's part) is a sculling tail */
+/**
+ * whether an appendage gene (or a grown node's part) is a sculling tail
+ *
+ * @param part - The part's kind and style.
+ * @param terminal - Its tip.
+ * @returns True for a sculling tail.
+ */
 export function isScullingTail(part: { kind: string; style: number } | undefined, terminal: Terminal | undefined): boolean {
   return part?.kind === 'tail' && (terminal ?? 'none') === 'none' && part.style >= SCULL_STYLE;
 }
@@ -240,35 +318,56 @@ export function isScullingTail(part: { kind: string; style: number } | undefined
  */
 const STOP_FROM = 0.86;
 const STOP_FULL = 0.9;
-/** …and the skull's depth against its width below which there is none, and from which it is whole
- *  (a dog's skull is 0.7 and more as deep as wide; a crocodile's 0.6 and less) */
+/**
+ * …and the skull's depth against its width below which there is none, and from which it is whole
+ * (a dog's skull is 0.7 and more as deep as wide; a crocodile's 0.6 and less)
+ */
 const STOP_FLAT = 0.6;
 const STOP_DOMED = 0.68;
 const STOP_MUZZLE = 0.66;
-/** …narrowing to this share of its girth at the nose (whatever the chain's own ratio: by two more of
- *  that ratio a link, a dog's muzzle — its chain tapering 0.94 — barely narrowed, a hose half the skull's
- *  width ending in the bulb of its nose, a sock puppet's) */
+/**
+ * …narrowing to this share of its girth at the nose (whatever the chain's own ratio: by two more of
+ * that ratio a link, a dog's muzzle — its chain tapering 0.94 — barely narrowed, a hose half the skull's
+ * width ending in the bulb of its nose, a sock puppet's)
+ */
 const STOP_NOSE = 0.72;
-/** …and the bridge of its nose held straight as it narrows: each link ahead raised by this share of
- *  what it gives up in girth */
+/**
+ * …and the bridge of its nose held straight as it narrows: each link ahead raised by this share of
+ * what it gives up in girth
+ */
 const NOSE_RISE = 0.85;
 
-/** The share of a head chain's girth its link `i` carries, of `links` past the braincase, with `stop`
- *  of a stop: the braincase whole; the muzzle STOP_MUZZLE of it at the stop, narrowing to STOP_NOSE of
- *  that at the nose. */
+/**
+ * The share of a head chain's girth its link `i` carries, of `links` past the braincase, with `stop`
+ * of a stop: the braincase whole; the muzzle STOP_MUZZLE of it at the stop, narrowing to STOP_NOSE of
+ * that at the nose.
+ *
+ * @param i - The link, counted from the braincase.
+ * @param links - How many links lie past the braincase.
+ * @param stop - How much of a stop the head has, 0 to 1.
+ * @returns The share, 0 to 1.
+ */
 export function muzzleShare(i: number, links: number, stop: number): number {
   if (i <= 0 || stop <= 0) return 1;
   const t = links > 1 ? Math.min(1, (i - 1) / (links - 1)) : 0;
   return 1 - stop * (1 - STOP_MUZZLE * (1 - (1 - STOP_NOSE) * t));
 }
 const STOP_STRIDE = 0.62;
-/** the longest stride (×the head chain's girth) a stopped skull's muzzle links take — past the 1.4 every
- *  other chain is held to (a muzzle's cones keep it whole: see growSegment) */
+/**
+ * the longest stride (×the head chain's girth) a stopped skull's muzzle links take — past the 1.4 every
+ * other chain is held to (a muzzle's cones keep it whole: see growSegment)
+ */
 const STOP_ELONG = 1.9;
 const STOP_LOW = 0.55;
 
-/** How much of a stop a head section has, `depth` sections out from the trunk: 0 a plain tapering
- *  chain … 1 a braincase and a muzzle. */
+/**
+ * How much of a stop a head section has, `depth` sections out from the trunk: 0 a plain tapering
+ * chain … 1 a braincase and a muzzle.
+ *
+ * @param seg - The head section.
+ * @param depth - How many sections out from the trunk it is.
+ * @returns The stop, 0 to 1.
+ */
 export function headStop(seg: SegmentGene, depth: number): number {
   if (depth < 2 || seg.repeat < 3) return 0;
   const t = clamp((seg.taper - STOP_FROM) / (STOP_FULL - STOP_FROM), [0, 1]);
@@ -283,6 +382,8 @@ export function headStop(seg: SegmentGene, depth: number): number {
  * a flat disc, a sole, a shell, a deep fish) — the extent of that ellipsoid as it is turned. (Taken
  * as a ball of the node's radius, a sea star's flat disc, a slug's sole and a crab's shell reached
  * below what is drawn: the ground was set under nothing, and they floated.)
+ *
+ * @returns The reach along x, y and z.
  */
 export function nodeReach(n: { radius: number; scale?: Vec3; quat: readonly number[] }): Vec3 {
   if (!n.scale) return [n.radius, n.radius, n.radius];
@@ -297,10 +398,17 @@ export function nodeReach(n: { radius: number; scale?: Vec3; quat: readonly numb
   return [0, 1, 2].map((a) => n.radius * Math.hypot(R[a][0] * s[0], R[a][1] * s[1], R[a][2] * s[2])) as Vec3;
 }
 
-/** A spine part whose style gene is at or past this is a QUILL (an urchin's): one smooth cone from root
- *  to point, kept out of the skin and drawn whole (viewer/quills). Every other spine is drawn in 0..0.4. */
+/**
+ * A spine part whose style gene is at or past this is a QUILL (an urchin's): one smooth cone from root
+ * to point, kept out of the skin and drawn whole (viewer/quills). Every other spine is drawn in 0..0.4.
+ */
 export const QUILL_STYLE = 0.9;
-/** whether a part (a gene or a grown node's) is a quill */
+/**
+ * whether a part (a gene or a grown node's) is a quill
+ *
+ * @param part - The part's kind and style.
+ * @returns True for a quill.
+ */
 export function isQuill(part: { kind: string; style: number } | undefined): boolean {
   return part?.kind === 'spine' && part.style >= QUILL_STYLE;
 }
@@ -308,7 +416,13 @@ export function isQuill(part: { kind: string; style: number } | undefined): bool
 /** A plain tail whose style gene is at or over this — and under SCULL_STYLE — is a BRUSH (a fox's, a wolf's). */
 export const BRUSH_STYLE = 0.6;
 
-/** whether an appendage gene (or a grown node's part) is a brush */
+/**
+ * whether an appendage gene (or a grown node's part) is a brush
+ *
+ * @param part - The part's kind and style.
+ * @param terminal - Its tip.
+ * @returns True for a brush.
+ */
 export function isBrushTail(part: { kind: string; style: number } | undefined, terminal: Terminal | undefined): boolean {
   return part?.kind === 'tail' && (terminal ?? 'none') === 'none' && part.style >= BRUSH_STYLE && part.style < SCULL_STYLE;
 }
@@ -321,12 +435,16 @@ export const HORN_SEAT_BACK = 0.4;
  * A brush's girth along its length (0 the root … 1 the tip), × the tail's own tapering radius: slim
  * where it leaves the croup, fullest just past half way, drawn to a point. (A fox's tail grown as a
  * plain rod — the same girth from root to a round end — was a sausage pinned to its rump.)
+ *
+ * @param t - How far along, 0 to 1.
+ * @returns The girth's share.
  */
 export function brushProfile(t: number): number {
   const u = clamp(t, [0, 1]);
   return (0.55 + 0.8 * Math.sin(Math.PI * Math.pow(u, 1.15))) * (1 - 0.6 * Math.pow(u, 6));
 }
 
+/** One node of a grown body: its position, orientation and radius, and what it is part of. */
 export interface BodyNode {
   pos: Vec3;
   quat: Quat; // orientation; the node's local forward is +Z
@@ -338,6 +456,7 @@ export interface BodyNode {
   segment?: number; // spine nodes: which body section (0 = the trunk, 1 = the next child, …)
 }
 
+/** A grown body: its nodes, the edges joining them into one tree, its bounds and the genome it grew from. */
 export interface Phenotype {
   nodes: BodyNode[];
   edges: [number, number][]; // a single connected tree: edges.length === nodes.length - 1
@@ -345,6 +464,12 @@ export interface Phenotype {
   genomeRef: Genome;
 }
 
+/**
+ * Grows a genome into a body. A pure function of the genome: the same genome always grows the same body.
+ *
+ * @param genome - The genome.
+ * @returns The body.
+ */
 export function grow(genome: Genome): Phenotype {
   // M24: the bauplan pass pulls limbs onto a canonical layout + guarantees the face before building,
   // so every grown creature reads as a real body plan. The raw genome is kept as genomeRef (share/seed).
@@ -687,7 +812,13 @@ export function grow(genome: Genome): Phenotype {
     }
   }
 
-  /** A virtual attach node at fraction `t` along a spine chain (position/radius interpolated). */
+  /**
+   * A virtual attach node at fraction `t` along a spine chain (position/radius interpolated).
+   *
+   * @param spine - The chain's node indices.
+   * @param t - How far along it, 0 to 1.
+   * @returns The node.
+   */
   function chainBase(spine: number[], t: number): BodyNode {
     if (spine.length === 1) {
       // a one-node trunk: spread along its own length (fore-aft by the slot), on the node's surface
@@ -717,6 +848,12 @@ export function grow(genome: Genome): Phenotype {
    * trunk's axis toward that end, by up to HOOF_SET of the trunk's radius there. (On the slots every
    * quadruped shares, a deer stood with its legs bunched under its middle, a barrel of a body
    * overhanging them at both ends: a barrel balanced on a trestle.)
+   *
+   * @param app - The leg's gene.
+   * @param base - The node it roots on.
+   * @param spine - The trunk's node indices.
+   * @param runner - Whether the body is a runner's, which sets the legs further out.
+   * @returns The node it roots on, moved.
    */
   function hoofSet(app: AppendageGene, base: BodyNode, spine: number[], runner = false): BodyNode {
     const set = app.terminal === 'hoof' ? HOOF_SET : app.terminal === 'paw' && runner ? PAW_SET : 0;
@@ -791,7 +928,13 @@ export function grow(genome: Genome): Phenotype {
     if (app.pair && dev.symmetry === 'bilateral') mirrorAcrossX(nStart, eStart, attachIdx);
   }
 
-  /** Reflect the limb nodes/edges grown in [nStart,nEnd) across the X=0 plane (exact mirror). */
+  /**
+   * Reflect the limb nodes/edges grown in [nStart,nEnd) across the X=0 plane (exact mirror).
+   *
+   * @param nStart - The first of the limb's nodes.
+   * @param eStart - The first of its edges.
+   * @param baseIdx - The node the limb roots on.
+   */
   function mirrorAcrossX(nStart: number, eStart: number, baseIdx: number): void {
     const nEnd = nodes.length;
     const eEnd = edges.length;
@@ -814,9 +957,13 @@ export function grow(genome: Genome): Phenotype {
     }
   }
 
-  /** Drop every foot to the lowest foot's Y so the creature stands level (the hip stays put, the lower
-   *  leg stretches to reach). Left/right feet share a Y by mirror, so exact symmetry is preserved.
-   *  Returns the ground height they stand on (null when nothing stands). */
+  /**
+   * Drop every foot to the lowest foot's Y so the creature stands level (the hip stays put, the lower
+   * leg stretches to reach). Left/right feet share a Y by mirror, so exact symmetry is preserved.
+   * Returns the ground height they stand on (null when nothing stands).
+   *
+   * @returns The ground's height, or null.
+   */
   function levelFeet(): number | null {
     if (dev.symmetry === 'radial') return null;
     const feet: number[] = [];
@@ -868,7 +1015,11 @@ export function grow(genome: Genome): Phenotype {
    * tail drags on the floor and a light one trails level. An ARM likewise: an ape's long arms
    * reach down to rest their knuckles on the ground, never through it.
    */
-  /** A body that lies on its belly: bilateral, with no legs, fins or wings (a snake; a fish swims). */
+  /**
+   * A body that lies on its belly: bilateral, with no legs, fins or wings (a snake; a fish swims).
+   *
+   * @returns True when it lies down.
+   */
   function lyingDown(): boolean {
     if (dev.symmetry !== 'bilateral') return false;
     for (const n of nodes) if (n.part?.kind === 'leg' || n.part?.kind === 'fin' || n.part?.kind === 'wing') return false;
@@ -948,9 +1099,15 @@ export function grow(genome: Genome): Phenotype {
     if (min[1] === Infinity) min[1] = Math.min(...nodes.map((n) => n.pos[1] - n.radius)); // (all face: unlikely)
   }
 
-  /** How far an arm is an ape's — the limb it walks on its knuckles with: a paired, hand-tipped arm
-   *  on a trunk reared up off its hips (0 on a level body, a theropod's little arms … 1 on one wholly
-   *  reared; by degrees between, like everything else a rearing trunk changes). */
+  /**
+   * How far an arm is an ape's — the limb it walks on its knuckles with: a paired, hand-tipped arm
+   * on a trunk reared up off its hips (0 on a level body, a theropod's little arms … 1 on one wholly
+   * reared; by degrees between, like everything else a rearing trunk changes).
+   *
+   * @param app - The arm's gene.
+   * @param base - The node it roots on.
+   * @returns How far it is an ape's, 0 to 1.
+   */
   function knuckleArm(app: AppendageGene, base: BodyNode): number {
     if (app.kind !== 'arm' || app.terminal !== 'hand' || !app.pair || dev.symmetry !== 'bilateral' || base.segment !== 0) return 0;
     return rearedness(dev.body.curve[0]);
@@ -1309,8 +1466,13 @@ export function grow(genome: Genome): Phenotype {
 // Form — fin ↔ leg (water ↔ land, by degrees)
 // =============================================================================
 
-/** A part that can move between fin and leg: any leg, and a paired fin mounted on the body's lower half
- *  (a pectoral or pelvic fin — never a dorsal fin or a tail fan). */
+/**
+ * A part that can move between fin and leg: any leg, and a paired fin mounted on the body's lower half
+ * (a pectoral or pelvic fin — never a dorsal fin or a tail fan).
+ *
+ * @param a - The part's gene.
+ * @returns True when it can.
+ */
 export function formable(a: AppendageGene): boolean {
   if (a.kind === 'leg') return true;
   if (a.kind !== 'fin' || !a.pair) return false;
@@ -1318,7 +1480,12 @@ export function formable(a: AppendageGene): boolean {
   return az > Math.PI && az < Math.PI * 2;
 }
 
-/** The form a part has when its gene is absent: a fin is a fin (0), a leg a leg (1). */
+/**
+ * The form a part has when its gene is absent: a fin is a fin (0), a leg a leg (1).
+ *
+ * @param a - The part's gene.
+ * @returns The form.
+ */
 export function defaultForm(a: AppendageGene): number {
   return a.kind === 'leg' ? 1 : 0;
 }
@@ -1338,6 +1505,9 @@ const FORM_FLIPPER_EL = -0.7;
  *     along the flank — and from 0.35 down it is a flipper.
  * Each step between is a body that can live: a lobe-finned fish crawls a little and swims well, a
  * paddle-footed walker swims a little and walks well.
+ *
+ * @param genome - The genome.
+ * @returns The changed copy.
  */
 export function expressForm(genome: Genome): Genome {
   let any = false;
@@ -1415,7 +1585,12 @@ export const LEG_SLOTS: readonly (readonly number[])[] = [
   [0.1, 0.3, 0.5, 0.7, 0.9],
 ];
 
-/** Canonical attachT slots for `pairs` leg-pairs (≥6 spread evenly across the trunk). */
+/**
+ * Canonical attachT slots for `pairs` leg-pairs (≥6 spread evenly across the trunk).
+ *
+ * @param pairs - How many leg pairs.
+ * @returns The slots.
+ */
 export function legSlots(pairs: number): readonly number[] {
   if (pairs <= 0) return [];
   if (pairs < LEG_SLOTS.length) return LEG_SLOTS[pairs];
@@ -1424,9 +1599,14 @@ export function legSlots(pairs: number): readonly number[] {
   return out;
 }
 
-/** The leg slots of a MYRIAPOD's trunk (see isRinged): the pairs run its whole length, rump to
- *  shoulders — a pair to each ring when there are as many. (On the slots above, drawn in toward the
- *  middle, a ten-legged body carried a legless third of itself ahead of its legs.) */
+/**
+ * The leg slots of a MYRIAPOD's trunk (see isRinged): the pairs run its whole length, rump to
+ * shoulders — a pair to each ring when there are as many. (On the slots above, drawn in toward the
+ * middle, a ten-legged body carried a legless third of itself ahead of its legs.)
+ *
+ * @param pairs - How many leg pairs.
+ * @returns The slots.
+ */
 export function ringSlots(pairs: number): readonly number[] {
   const out: number[] = [];
   for (let i = 0; i < pairs; i++) out.push(pairs > 1 ? i / (pairs - 1) : 0.5);
@@ -1438,6 +1618,9 @@ export function ringSlots(pairs: number): readonly number[] {
  * canonical layout for their count (lerped by `coherence`) and guarantees a prominent face — so a
  * creature reads as a real body plan no matter how far mutation has wandered. Decorative parts and
  * proportions are left alone (that is the "coherent weird"). Operates on a clone — the input is pure.
+ *
+ * @param genome - The genome.
+ * @returns The normalized copy.
  */
 export function developBauplan(genome: Genome): Genome {
   const g = structuredClone(genome) as Genome;
@@ -1458,14 +1641,25 @@ const LEG_AZ_HI = 4.95;
 function lerp(a: number, b: number, t: number): number {
   return a + (b - a) * t;
 }
-/** 0 → 1 over t ∈ [0, 1], eased at both ends. */
+/**
+ * 0 → 1 over t ∈ [0, 1], eased at both ends.
+ *
+ * @param t - The input.
+ * @returns The eased value.
+ */
 function smooth01(t: number): number {
   const u = clamp(t, [0, 1]);
   return u * u * (3 - 2 * u);
 }
 
-/** Pull a leg's azimuth into the down-and-out band — folding any up-pointing aim down first, so a
- *  leg is never broken (pointing up); `coherence` then snaps it toward the canonical band. */
+/**
+ * Pull a leg's azimuth into the down-and-out band — folding any up-pointing aim down first, so a
+ * leg is never broken (pointing up); `coherence` then snaps it toward the canonical band.
+ *
+ * @param az - The leg's azimuth, in radians.
+ * @param coh - The body's coherence, 0 to 1.
+ * @returns The azimuth.
+ */
 function pullLegAzimuth(az: number, coh: number): number {
   let a = az % (Math.PI * 2);
   if (a < 0) a += Math.PI * 2;
@@ -1474,9 +1668,11 @@ function pullLegAzimuth(az: number, coh: number): number {
   return lerp(a, canon, coh);
 }
 
-/** Trunk pitch per link at which a body begins to count as reared upright, and at which it wholly is
- *  (a songbird leans −0.25 at most; a hawk stands a little way into the band, −0.285 to −0.3 — its
- *  legs a third of the way up its body; an ape −0.34 or more). */
+/**
+ * Trunk pitch per link at which a body begins to count as reared upright, and at which it wholly is
+ * (a songbird leans −0.25 at most; a hawk stands a little way into the band, −0.285 to −0.3 — its
+ * legs a third of the way up its body; an ape −0.34 or more).
+ */
 const UPRIGHT_FROM = -0.27;
 const UPRIGHT_FULL = -0.34;
 /** …and the pitch from which a rearing trunk's hip joints begin to move to the back of its pelvis */
@@ -1487,6 +1683,9 @@ const HIP_BACK_FROM = -0.255;
  * By degrees, not at a line: with a single threshold at −0.26, one small mutation of a hawk's lean
  * (−0.255) took its legs from mid-body to its rump and its belly's swell away — a chick on two pegs
  * under its back third in every other litter. Across the band the legs slide and the swell fades.
+ *
+ * @param pitch - The trunk's pitch per link, in radians.
+ * @returns How reared it is, 0 to 1.
  */
 export function rearedness(pitch: number): number {
   const t = clamp((UPRIGHT_FROM - pitch) / (UPRIGHT_FROM - UPRIGHT_FULL), [0, 1]);
@@ -1496,27 +1695,38 @@ export function rearedness(pitch: number): number {
 /** where the hips of a reared biped sit: its pelvis, the trunk's bottom end */
 const PELVIS_SLOT = 0.06;
 
-/** The canonical slot of a one-pair body's legs on a trunk of this pitch: a level walker's balance
- *  point mid-body (a bird's, a raptor's), sliding to the pelvis as the trunk rears (an ape's). */
+/**
+ * The canonical slot of a one-pair body's legs on a trunk of this pitch: a level walker's balance
+ * point mid-body (a bird's, a raptor's), sliding to the pelvis as the trunk rears (an ape's).
+ *
+ * @param pitch - The trunk's pitch per link, in radians.
+ * @returns The slot.
+ */
 export function bipedSlot(pitch: number): number {
   return lerp(legSlots(1)[0], PELVIS_SLOT, rearedness(pitch));
 }
-/** a crab's walking legs: how widely they fan fore and aft by their slot (rad per unit of attachT), and
- *  how far back the whole set sweeps (rad) */
+/**
+ * a crab's walking legs: how widely they fan fore and aft by their slot (rad per unit of attachT), and
+ * how far back the whole set sweeps (rad)
+ */
 export const DECAPOD_FAN: readonly [number, number] = [1.05, 0.2];
 
 /** how far under the body a radial creature's tentacles take root (the pull of their seat toward −Y) */
 const TENTACLE_ROOT = 1.2;
-/** each of a radial body's tentacles bends to one side by up to half this a link, and lifts its tip by
- *  up to this a link (rad; a negative pitch curls a sprawled arm up — none is bent down into the floor) */
+/**
+ * each of a radial body's tentacles bends to one side by up to half this a link, and lifts its tip by
+ * up to this a link (rad; a negative pitch curls a sprawled arm up — none is bent down into the floor)
+ */
 const ARM_SWAY = 0.24;
 const ARM_LIFT = 0.06;
-/** A WEBBED radial arm (an octopus's) curls at its tip: its last two joints bend aside by ARM_TIP and the
- *  one before them by half that (a five-node arm's, on longer links, by four fifths as much), back against
- *  the arm's own lean (rad). (Bent alike at every joint, by 0.1 rad, its
- *  arms were eight straight spokes — a starfish, a splat; all to one side, a pinwheel. Bent more and more
- *  toward the tip from the middle of the arm, to a side hashed per arm, one arm in twenty swept its tip
- *  through the next arm's middle; bent 1.3 and more at its last joints, the tips folded back in hooks.) */
+/**
+ * A WEBBED radial arm (an octopus's) curls at its tip: its last two joints bend aside by ARM_TIP and the
+ * one before them by half that (a five-node arm's, on longer links, by four fifths as much), back against
+ * the arm's own lean (rad). (Bent alike at every joint, by 0.1 rad, its
+ * arms were eight straight spokes — a starfish, a splat; all to one side, a pinwheel. Bent more and more
+ * toward the tip from the middle of the arm, to a side hashed per arm, one arm in twenty swept its tip
+ * through the next arm's middle; bent 1.3 and more at its last joints, the tips folded back in hooks.)
+ */
 const ARM_TIP = 1.1;
 
 function normalizeLegs(g: Genome, coh: number): void {
@@ -1542,8 +1752,14 @@ function normalizeSectionLegs(seg: SegmentGene, trunk: boolean, coh: number): vo
   });
 }
 
-/** A body section past the trunk carrying three or more leg pairs: an arthropod's thorax (an insect's)
- *  or cephalothorax (a spider's), with a legless abdomen behind it — its joints are pinched waists. */
+/**
+ * A body section past the trunk carrying three or more leg pairs: an arthropod's thorax (an insect's)
+ * or cephalothorax (a spider's), with a legless abdomen behind it — its joints are pinched waists.
+ *
+ * @param seg - The section.
+ * @param depth - How many sections out from the trunk it is.
+ * @returns True for a thorax.
+ */
 function isTagma(seg: SegmentGene, depth: number): boolean {
   if (depth < 1) return false;
   let pairs = 0;
@@ -1551,8 +1767,14 @@ function isTagma(seg: SegmentGene, depth: number): boolean {
   return pairs >= 3;
 }
 
-/** A trunk of five or more links carrying five or more leg pairs: a MYRIAPOD's — a centipede's, a
- *  trilobite's, a woodlouse's — a chain of rings with a leg pair to each (see RING_SWELL). */
+/**
+ * A trunk of five or more links carrying five or more leg pairs: a MYRIAPOD's — a centipede's, a
+ * trilobite's, a woodlouse's — a chain of rings with a leg pair to each (see RING_SWELL).
+ *
+ * @param seg - The section.
+ * @param depth - How many sections out from the trunk it is.
+ * @returns True for a myriapod's trunk.
+ */
 export function isRinged(seg: SegmentGene, depth: number): boolean {
   if (depth !== 0 || seg.repeat < 5) return false;
   let pairs = 0;
@@ -1560,12 +1782,22 @@ export function isRinged(seg: SegmentGene, depth: number): boolean {
   return pairs >= 5;
 }
 
-/** Whether a creature's legs end in points drawn past their last nodes (a myriapod's: see RING_POINT). */
+/**
+ * Whether a creature's legs end in points drawn past their last nodes (a myriapod's: see RING_POINT).
+ *
+ * @param g - The genome.
+ * @returns True when they do.
+ */
 export function pointedLegs(g: Genome): boolean {
   return g.symmetry === 'bilateral' && isRinged(g.body, 0);
 }
 
-/** The section that carries the legs (the most of them): the trunk, or an arthropod's thorax. */
+/**
+ * The section that carries the legs (the most of them): the trunk, or an arthropod's thorax.
+ *
+ * @param g - The genome.
+ * @returns The section.
+ */
 export function legBearer(g: Genome): SegmentGene {
   let best = g.body;
   let most = 0;
@@ -1580,7 +1812,12 @@ export function legBearer(g: Genome): SegmentGene {
 }
 
 /** The head = the front-most body section (the deepest `child`), or the trunk if there is none. */
-/** Is the head a skull with a stop (see headStop) and a muzzle longer than DOG_MUZZLE ×its girth — a dog's? */
+/**
+ * Is the head a skull with a stop (see headStop) and a muzzle longer than DOG_MUZZLE ×its girth — a dog's?
+ *
+ * @param g - The genome.
+ * @returns True for a dog's skull.
+ */
 function longStoppedSkull(g: Genome): boolean {
   let depth = 0;
   for (let s = g.body; s.child; s = s.child) depth++;
@@ -1588,14 +1825,26 @@ function longStoppedSkull(g: Genome): boolean {
   return headStop(head, depth) > 0 && head.size[2] / Math.max((head.size[0] + head.size[1]) / 2, 1e-3) > DOG_MUZZLE;
 }
 
-/** Is this section a SLUG's trunk (on a bilateral slime body): the body's only section, its eyes on jointed stalks? */
+/**
+ * Is this section a SLUG's trunk (on a bilateral slime body): the body's only section, its eyes on jointed
+ * stalks?
+ *
+ * @param seg - The section.
+ * @param depth - How many sections out from the trunk it is.
+ * @returns True for a slug's trunk.
+ */
 function isSlug(seg: SegmentGene, depth: number): boolean {
   return depth === 0 && !seg.child && slugFeeler(seg) !== undefined;
 }
 function slugFeeler(seg: SegmentGene): AppendageGene | undefined {
   return seg.appendages.find((a) => a.kind === 'eyestalk' && a.terminal === 'eye' && a.pair && a.segments >= 2);
 }
-/** a slug's lower tentacle, from its feeler's gene (see SLUG_FACE) */
+/**
+ * a slug's lower tentacle, from its feeler's gene (see SLUG_FACE)
+ *
+ * @param f - The feeler's gene.
+ * @returns The tentacle's gene.
+ */
 function lowerTentacle(f: AppendageGene): AppendageGene {
   return { ...f, kind: 'antenna', terminal: 'none', pair: true, segments: 2, length: f.length * SLUG_FACE.len, thickness: f.thickness * SLUG_FACE.thick, taper: 0.9, attachAzimuth: SLUG_FACE.az, attachElevation: SLUG_FACE.el, roll: 0, curl: [SLUG_FACE.curl, 0] };
 }
@@ -1622,12 +1871,16 @@ function ensureBilateralFace(g: Genome): void {
   ensureFace(head.appendages, girth, frontR, head.repeat > 1 && !!g.body.child, depth > 0 && head.appendages.some((a) => a.kind === 'leg'), shellFront);
 }
 
-/** Guarantee a prominent eye-set + a mouth (M24/M19): synthesize them if mutation deleted them,
- *  and floor the sizes so they always read. The mouth is kept on the face front. */
+/**
+ * Guarantee a prominent eye-set + a mouth (M24/M19): synthesize them if mutation deleted them,
+ * and floor the sizes so they always read. The mouth is kept on the face front.
+ */
 // a paired eye's azimuth stays at least this far (rad) off the vertical midline
 const EYE_AZ_MAX = 1.1;
-/** A crab's eyestalk (rooted on its shell's front rim — see ensureFace): at least this many nodes (two links
- *  and the eye), each link at least this × the trunk's girth long. */
+/**
+ * A crab's eyestalk (rooted on its shell's front rim — see ensureFace): at least this many nodes (two links
+ * and the eye), each link at least this × the trunk's girth long.
+ */
 export const RIM_STALK_SEGS = 3;
 export const RIM_STALK = 0.62;
 export const RIM_STALK_BEND = -0.1;
@@ -1755,11 +2008,22 @@ function qFromAxisAngle(axis: Vec3, angle: number): Quat {
   const s = Math.sin(h);
   return [axis[0] * s, axis[1] * s, axis[2] * s, Math.cos(h)];
 }
-/** Compose a local rotation: pitch about local X, then yaw about local Y. */
+/**
+ * Compose a local rotation: pitch about local X, then yaw about local Y.
+ *
+ * @param pitch - The pitch, in radians.
+ * @param yaw - The yaw, in radians.
+ * @returns The rotation.
+ */
 function qFromEuler(pitch: number, yaw: number): Quat {
   return qMul(qFromAxisAngle([1, 0, 0], pitch), qFromAxisAngle([0, 1, 0], yaw));
 }
-/** Conjugate — the inverse rotation, for our unit quats (world → the node's local frame). */
+/**
+ * Conjugate — the inverse rotation, for our unit quats (world → the node's local frame).
+ *
+ * @param q - The rotation.
+ * @returns Its inverse.
+ */
 function qConj(q: Quat): Quat {
   return [-q[0], -q[1], -q[2], q[3]];
 }
@@ -1769,6 +2033,10 @@ function qConj(q: Quat): Quat {
  * axis and further on the stretched one. Parts must seat against that true surface — otherwise a
  * stretched snout swallows the mouth it carries, and a broad flank leaves the legs hanging inside.
  * Round nodes (no scale) fall back to the scalar radius, exactly as before.
+ *
+ * @param node - The node.
+ * @param dirWorld - The direction, in world space.
+ * @returns The distance.
  */
 function surfaceExtent(node: BodyNode, dirWorld: Vec3): number {
   const s = node.scale;
@@ -1790,8 +2058,13 @@ function qRotate(v: Vec3, q: Quat): Vec3 {
   ];
 }
 /** Shortest-arc quaternion rotating unit vector `a` onto unit vector `b`. */
-/** The frame whose +Z is `d`, with its X axis level: a turn about the vertical to d's heading, then a
- *  tilt to its elevation (straight up or down has no heading — the shortest turn serves there). */
+/**
+ * The frame whose +Z is `d`, with its X axis level: a turn about the vertical to d's heading, then a
+ * tilt to its elevation (straight up or down has no heading — the shortest turn serves there).
+ *
+ * @param d - The direction.
+ * @returns The frame.
+ */
 function qUpright(d: Vec3): Quat {
   if (Math.hypot(d[0], d[2]) < 1e-6) return qFromTo([0, 0, 1], d);
   return qMul(qFromAxisAngle([0, 1, 0], Math.atan2(d[0], d[2])), qFromAxisAngle([1, 0, 0], -Math.asin(Math.max(-1, Math.min(1, d[1])))));

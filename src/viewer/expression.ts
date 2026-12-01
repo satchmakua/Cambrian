@@ -15,27 +15,36 @@
 import { createContext } from 'react';
 import type { Action } from '../sim/world';
 
-/** The ears' set, as the World's actors ease it: laid back 0 … 1, pricked forward 0 … 1. With none in context
- *  (the breeder, the Studio) the ears stand as they were grown. */
+/**
+ * The ears' set, as the World's actors ease it: laid back 0 … 1, pricked forward 0 … 1. With none in context
+ * (the breeder, the Studio) the ears stand as they were grown.
+ */
 export interface EarControl {
   back: number;
   up: number;
 }
 export const EarContext = createContext<EarControl | null>(null);
 
-/** how far an ear laid flat turns back about its base (rad), and how far out toward its side; how far a pricked
- *  one turns forward */
+/**
+ * how far an ear laid flat turns back about its base (rad), and how far out toward its side; how far a
+ * pricked
+ * one turns forward
+ */
 export const EAR_BACK = 0.95;
 export const EAR_OUT = 0.3;
 export const EAR_UP = 0.22;
 
-/** how far wide eyes draw the lids back past their open rest, and how far a squint closes them (× the way to
- *  shut) */
+/**
+ * how far wide eyes draw the lids back past their open rest, and how far a squint closes them (× the way to
+ * shut)
+ */
 export const LID_WIDE = 0.35;
 export const LID_NARROW = 0.5;
 
-/** A face: lids (shut 0 … 1; wide 0 … 1, drawn back past their open rest; narrow 0 … 1, a squint), the jaw's
- *  opening (as the jaw takes it: 0 shut … ~1.35 agape), the ears (back 0 … 1, laid flat; up 0 … 1, pricked). */
+/**
+ * A face: lids (shut 0 … 1; wide 0 … 1, drawn back past their open rest; narrow 0 … 1, a squint), the jaw's
+ * opening (as the jaw takes it: 0 shut … ~1.35 agape), the ears (back 0 … 1, laid flat; up 0 … 1, pricked).
+ */
 export interface Face {
   shut: number;
   wide: number;
@@ -45,6 +54,7 @@ export interface Face {
   earsUp: number;
 }
 
+/** What a creature's face reads from: what it is doing, how asleep it is, its feeding and its alarm. */
 export interface FaceState {
   action: Action;
   /** 0 awake … 1 asleep */
@@ -65,6 +75,12 @@ export interface FaceState {
 /** how long a bitten animal winces (s) */
 export const WINCE = 0.7;
 
+/**
+ * A creature's face for its state: how shut its eyes are, how wide or narrow, its jaw, and its ears.
+ *
+ * @param s - The creature's state.
+ * @returns The face.
+ */
 export function faceOf(s: FaceState): Face {
   const awake = 1 - s.sleep;
   const f: Face = { shut: Math.min(1, s.sleep * 1.4), wide: 0, narrow: 0, jaw: 0, earsBack: 0, earsUp: 0 };

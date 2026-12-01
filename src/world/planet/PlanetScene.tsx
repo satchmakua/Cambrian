@@ -5,7 +5,7 @@
  * a click on the globe placing a release or a carried creature, the documentary's director, the sound, and
  * the photo mode's stills.
  */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { type ReactElement, useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { setRadialUp } from '../../viewer/creatureMaterial';
 import type { World } from '../../sim/world';
@@ -25,7 +25,8 @@ import { Trees } from './Trees';
 import { GROUND_DRAWN } from './GroundChunks';
 import { Ranges } from './Ranges';
 
-export function PlanetScene() {
+/** A planet's 3D scene: its ground, sea, sky, plants and creatures, under the globe camera. */
+export function PlanetScene(): ReactElement {
   const [world, setWorld] = useState(() => getWorld());
   // (a new game or a loaded one swaps the world object: pick it up)
   useFrame(() => {
@@ -80,8 +81,10 @@ function Cast({ world, R }: { world: World; R: number }) {
   return <PlanetCast world={world} R={R} selected={selected} onPick={onPick} />;
 }
 
-/** (dev: ?view=orbit|region|ground|low opens on that view, and ?at=lon,lat (degrees) over that place, for
- *  inspection shots) */
+/**
+ * (dev: ?view=orbit|region|ground|low opens on that view, and ?at=lon,lat (degrees) over that place, for
+ * inspection shots)
+ */
 const DEV_VIEW = (() => {
   if (!import.meta.env.DEV || typeof location === 'undefined') return null;
   const v = new URLSearchParams(location.search).get('view');
@@ -96,9 +99,11 @@ const DEV_AT = ((): [number, number, number] | null => {
   return [Math.cos(lat) * Math.cos(lon), Math.sin(lat), -Math.cos(lat) * Math.sin(lon)];
 })();
 
-/** The globe camera, the game's way: over the homeland at first, and kept on the creature followed (the
- *  creature panel's follow, a census row, the documentary). Its keys are its own unless a menu is up; Esc is
- *  the menu's. */
+/**
+ * The globe camera, the game's way: over the homeland at first, and kept on the creature followed (the
+ * creature panel's follow, a census row, the documentary). Its keys are its own unless a menu is up; Esc is
+ * the menu's.
+ */
 function Camera({ world, S }: { world: World; S: PlanetSurface }) {
   const selected = useWorldUi((s) => s.selected);
   const follow = useWorldUi((s) => s.follow);
@@ -111,8 +116,10 @@ function Camera({ world, S }: { world: World; S: PlanetSurface }) {
   return <GlobeCamera ground={S.ground} world={world} home={S.home} follow={follow ? selected : null} keysOn={() => !useStore.getState().menuOpen} start={start} />;
 }
 
-/** While a release (or a creature carried in god mode) is being placed: a click on the globe (not a drag,
- *  which turns it) lets them go there. */
+/**
+ * While a release (or a creature carried in god mode) is being placed: a click on the globe (not a drag,
+ * which turns it) lets them go there.
+ */
 function GlobePicker({ world, R }: { world: World; R: number }) {
   const placing = useWorldUi((s) => s.placing);
   const camera = useThree((s) => s.camera);
@@ -150,8 +157,10 @@ function GlobePicker({ world, R }: { world: World; R: number }) {
   return null;
 }
 
-/** The documentary on a planet: the valley's choice of subject (Director.tsx's `interest`), held a while and
- *  then cut from, with the globe camera following each one down. */
+/**
+ * The documentary on a planet: the valley's choice of subject (Director.tsx's `interest`), held a while and
+ * then cut from, with the globe camera following each one down.
+ */
 function PlanetDirector() {
   const hold = useRef(0);
   const recent = useRef<number[]>([]);

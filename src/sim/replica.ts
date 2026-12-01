@@ -18,13 +18,22 @@ import { bodyOf, rebuildBuckets, type Corpse, type Creature, type Egg, type Hist
 import { applySea } from './levers';
 
 type Ref = number;
+/** A creature as a frame sends it: its genome by index, its traits left to the other side to grow. */
 export type CreatureData = Omit<Creature, 'genome' | 'traits'> & { genome: Ref };
+/** A carcass as a frame sends it: its genome by index. */
 export type CorpseData = Omit<Corpse, 'genome'> & { genome: Ref };
+/** An egg as a frame sends it: its genome by index. */
 export type EggData = Omit<Egg, 'genome'> & { genome: Ref };
-/** (`trend` is null when the replica's is still current: a species' trend is long, and grows four times a day;
- *  so is a planet species' `spread`, which grows twice a year) */
+/**
+ * (`trend` is null when the replica's is still current: a species' trend is long, and grows four times a day;
+ * so is a planet species' `spread`, which grows twice a year)
+ */
 export type SpeciesData = Omit<Species, 'founder' | 'bank' | 'trend' | 'film' | 'spread'> & { founder: Ref; bank: Ref[]; trend: Species['trend'] | null; film: { t: number; gen: number; genome: Ref }[]; spread?: Species['spread'] | null };
 
+/**
+ * What changed in a world since the last frame: its clock, its creatures, plants, carcasses and eggs, its
+ * species, and the genomes the other side has not seen.
+ */
 export interface Frame {
   time: number;
   stepCount: number;
@@ -66,8 +75,13 @@ export interface Sent {
   history: number;
 }
 
-/** Every genome a world holds, in the order a save lists them (persist.ts: species, then creatures,
- *  carcasses, eggs — each genome where it is first met). */
+/**
+ * Every genome a world holds, in the order a save lists them (persist.ts: species, then creatures,
+ * carcasses, eggs — each genome where it is first met).
+ *
+ * @param w - The world.
+ * @returns The genomes.
+ */
 export function genomeTable(w: World): Genome[] {
   const seen = new Set<Genome>();
   const out: Genome[] = [];
@@ -88,8 +102,13 @@ export function genomeTable(w: World): Genome[] {
   return out;
 }
 
-/** What has been sent of a world the other side already holds whole (both loaded from one save, or the
- *  one saved and the other loaded from it): its genomes, by `genomeTable`'s order — and nothing else. */
+/**
+ * What has been sent of a world the other side already holds whole (both loaded from one save, or the
+ * one saved and the other loaded from it): its genomes, by `genomeTable`'s order — and nothing else.
+ *
+ * @param w - The world.
+ * @returns What has been sent.
+ */
 export function sentOf(w: World): Sent {
   return { table: new Map(genomeTable(w).map((g, i) => [g, i])), trends: new Map(), spreads: new Map(), events: '', history: -1 };
 }
@@ -98,7 +117,13 @@ const trendKey = (s: Species) => `${s.trend.length}:${s.trendStride}:${s.trend.l
 const spreadKey = (s: Species) => (s.spread ? `${s.spread.length}:${s.spread[0]?.t ?? -1}:${s.spread[s.spread.length - 1]?.t ?? -1}` : '');
 const eventsKey = (e: WorldEvent[]) => (e.length ? `${e.length}:${e[e.length - 1].t}:${e[e.length - 1].text}` : '0');
 
-/** The frame that brings a replica holding everything in `sent` up to `w` (and `sent` up to date with it). */
+/**
+ * The frame that brings a replica holding everything in `sent` up to `w` (and `sent` up to date with it).
+ *
+ * @param w - The world.
+ * @param sent - What the replica holds; brought up to date.
+ * @returns The frame.
+ */
 export function frameOf(w: World, sent: Sent): Frame {
   const genomes: Genome[] = [];
   const ref = (g: Genome): Ref => {
@@ -168,8 +193,14 @@ export function frameOf(w: World, sent: Sent): Frame {
   };
 }
 
-/** Take a frame into the replica `r` (`table`: the genomes the replica's side holds, by index — the
- *  frame's new ones are appended to it). Objects already in the replica are updated in place. */
+/**
+ * Take a frame into the replica `r` (`table`: the genomes the replica's side holds, by index — the
+ * frame's new ones are appended to it). Objects already in the replica are updated in place.
+ *
+ * @param r - The replica.
+ * @param f - The frame.
+ * @param table - The replica side's genomes, by index; the frame's new ones are appended.
+ */
 export function applyFrame(r: World, f: Frame, table: Genome[]): void {
   for (const g of f.genomes) table.push(g);
   const genome = (i: Ref): Genome => {

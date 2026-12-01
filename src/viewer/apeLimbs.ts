@@ -14,6 +14,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
+/** A hand or foot in two parts: the furred back and the bare digits. */
 export interface ApeLimbGeometry {
   fur: THREE.BufferGeometry; // the back of the hand / the top of the foot
   bare: THREE.BufferGeometry; // fingers and thumb / toes
@@ -32,13 +33,20 @@ function merged(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
   return g;
 }
 
-/** how much broader than the wrist a fist is (a gorilla's knuckles span its forearm: at 1.3, no wider than
- *  the forearm above it, the fist was a mitten on the end of a tube) */
+/**
+ * how much broader than the wrist a fist is (a gorilla's knuckles span its forearm: at 1.3, no wider than
+ * the forearm above it, the fist was a mitten on the end of a tube)
+ */
 export const FIST_SIZE = 1.45;
 
 /**
  * A knuckle-walking fist. `r` is the wrist's radius, `drop` how far below the wrist node the floor
  * lies, `side` which flank it is on (+1 / −1: the thumb is on the inside).
+ *
+ * @param r - The wrist's radius.
+ * @param drop - How far below the wrist the floor lies.
+ * @param side - The flank, +1 or -1.
+ * @returns The fist.
  */
 export function fistGeometry(r: number, drop: number, side: number): ApeLimbGeometry {
   const R = r * FIST_SIZE;
@@ -57,6 +65,10 @@ export function fistGeometry(r: number, drop: number, side: number): ApeLimbGeom
 /**
  * An ape's hind foot: a long flat sole on the floor (the foot node's own bottom, −r), four toes at
  * its front and a big toe standing off the inside edge.
+ *
+ * @param r - The foot node's radius.
+ * @param side - The flank, +1 or -1.
+ * @returns The foot.
  */
 export function apeFootGeometry(r: number, side: number): ApeLimbGeometry {
   const floor = -r;

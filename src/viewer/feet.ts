@@ -15,11 +15,17 @@ import { shankColor } from './keratin';
 import { coatMain } from './palette';
 import type { BareLegs } from './creatureMaterial';
 
+/** Which toed foot a clawed leg ends in. */
 export type FootPlan = 'bird' | 'reptile' | 'frog' | 'theropod' | 'stump';
 
-/** A THEROPOD: a scaled, bare-skinned or feathered body walking on one pair of clawed legs that
- *  carries a pair of arms, not wings, in front of them — the two-legged dinosaur (a bird's forelimbs
- *  are its wings, a lizard walks on four, and a furred ape stands on flat feet, not claws). */
+/**
+ * A THEROPOD: a scaled, bare-skinned or feathered body walking on one pair of clawed legs that
+ * carries a pair of arms, not wings, in front of them — the two-legged dinosaur (a bird's forelimbs
+ * are its wings, a lizard walks on four, and a furred ape stands on flat feet, not claws).
+ *
+ * @param p - The grown body.
+ * @returns True for a theropod.
+ */
 export function isTheropod(p: Phenotype): boolean {
   const t = p.genomeRef.covering.type;
   if (t !== 'feathers' && t !== 'scales' && t !== 'plates' && t !== 'skin') return false;
@@ -33,18 +39,28 @@ export function isTheropod(p: Phenotype): boolean {
   );
 }
 
-/** A FLIGHTLESS BIRD's plumage (an ostrich's, an emu's): loose shaggy plumes, drawn as long shells. A
- *  feathered body with no wing but a pair of clawed arms is a theropod, and its feathers lie sleek: in the
- *  ostrich's plumes (a pile 0.4 of its skull's girth deep, its strands two pixels across in the whole-body
- *  view) a dinosaur was a ball of green moss, its jaw buried, its plumes ending in a cliff at the knee. */
+/**
+ * A FLIGHTLESS BIRD's plumage (an ostrich's, an emu's): loose shaggy plumes, drawn as long shells. A
+ * feathered body with no wing but a pair of clawed arms is a theropod, and its feathers lie sleek: in the
+ * ostrich's plumes (a pile 0.4 of its skull's girth deep, its strands two pixels across in the whole-body
+ * view) a dinosaur was a ball of green moss, its jaw buried, its plumes ending in a cliff at the knee.
+ *
+ * @param p - The grown body.
+ * @returns True when it has.
+ */
 export function shaggyPlumage(p: Phenotype): boolean {
   return p.genomeRef.covering.type === 'feathers' && !p.nodes.some((n) => n.part?.kind === 'wing') && !isTheropod(p);
 }
 
-/** Which toed foot a clawed leg ends in, by covering (arthropods keep their single tarsal claw):
- *  feathers → a bird's, scales/plates → a lizard's clawed fan, bare skin → a frog's pad-tipped toes.
- *  A theropod stands on three thick clawed toes whatever it wears: on a lizard's fan of five, or a
- *  frog's long pad-tipped fingers, a striding dinosaur stood on a pair of small splayed hands. */
+/**
+ * Which toed foot a clawed leg ends in, by covering (arthropods keep their single tarsal claw):
+ * feathers → a bird's, scales/plates → a lizard's clawed fan, bare skin → a frog's pad-tipped toes.
+ * A theropod stands on three thick clawed toes whatever it wears: on a lizard's fan of five, or a
+ * frog's long pad-tipped fingers, a striding dinosaur stood on a pair of small splayed hands.
+ *
+ * @param p - The grown body.
+ * @returns The plan, or null.
+ */
 export function footPlanOf(p: Phenotype): FootPlan | null {
   const t = p.genomeRef.covering.type;
   if (isTheropod(p)) return 'theropod';
@@ -57,16 +73,23 @@ export function footPlanOf(p: Phenotype): FootPlan | null {
   return null;
 }
 
-/** A RAT-LIKE body: a small furred animal standing on paws and trailing a thin tail, or none — a mouse,
- *  a rat, a hamster.
- *  Its paws are bare pink skin with slender toes (in the coat, a mouse's paw was a fuzzy slipper).
- *  Small: the back stands under RAT_HEIGHT above the lowest thing on it (a rat ~1, a weasel ~1.3, a cat
- *  ~2.5). Thin-tailed: the tail's root under RAT_TAIL of the trunk's radius (a rat's ~0.12, a cat's
- *  ~0.2 — but a cat is tall — a weasel's brush ~0.37). */
+/**
+ * A RAT-LIKE body: a small furred animal standing on paws and trailing a thin tail, or none — a mouse,
+ * a rat, a hamster.
+ * Its paws are bare pink skin with slender toes (in the coat, a mouse's paw was a fuzzy slipper).
+ * Small: the back stands under RAT_HEIGHT above the lowest thing on it (a rat ~1, a weasel ~1.3, a cat
+ * ~2.5). Thin-tailed: the tail's root under RAT_TAIL of the trunk's radius (a rat's ~0.12, a cat's
+ * ~0.2 — but a cat is tall — a weasel's brush ~0.37).
+ */
 export const RAT_HEIGHT = 1.6;
 export const RAT_TAIL = 0.26;
-/** The tail's root radius against the trunk's (Infinity with no tail): a rat's ~0.12, a cat's ~0.2, a
- *  weasel's brush ~0.37. */
+/**
+ * The tail's root radius against the trunk's (Infinity with no tail): a rat's ~0.12, a cat's ~0.2, a
+ * weasel's brush ~0.37.
+ *
+ * @param p - The grown body.
+ * @returns The ratio.
+ */
 export function tailRootRatio(p: Phenotype): number {
   let trunk = 0;
   let tail = Infinity;
@@ -76,6 +99,12 @@ export function tailRootRatio(p: Phenotype): number {
   }
   return trunk > 0 ? tail / trunk : Infinity;
 }
+/**
+ * Whether a body is a rat's: furred, on paws, with a thin bare tail.
+ *
+ * @param p - The grown body.
+ * @returns True when it is.
+ */
 export function ratLike(p: Phenotype): boolean {
   if (p.genomeRef.covering.type !== 'fur') return false;
   let paws = false;
@@ -94,9 +123,14 @@ export function ratLike(p: Phenotype): boolean {
 /** a rat's naked tail: a pinkish grey skin of fine rings (in the coat, a mouse trailed a furred rope) */
 export const TAIL_SKIN = new THREE.Color().setHSL(0.01, 0.22, 0.52).getHex();
 
-/** What of a body goes bare — the shader's bare zone, where the coat's relief gives way to fine scutes
- *  and the fur shells stop: a feathered body's shanks below its bare line, a rat-like body's whole tail
- *  (its height gate set over all of it). Null for the rest. */
+/**
+ * What of a body goes bare — the shader's bare zone, where the coat's relief gives way to fine scutes
+ * and the fur shells stop: a feathered body's shanks below its bare line, a rat-like body's whole tail
+ * (its height gate set over all of it). Null for the rest.
+ *
+ * @param p - The grown body.
+ * @returns The bare zone and what it is, or null.
+ */
 export function bareOf(p: Phenotype): { bare: BareLegs; kind: 'leg' | 'tail' } | null {
   const legs = bareLegsOf(p);
   if (legs) return { bare: legs, kind: 'leg' };
@@ -104,7 +138,12 @@ export function bareOf(p: Phenotype): { bare: BareLegs; kind: 'leg' | 'tail' } |
   return null;
 }
 
-/** The leg chains: [hip node, …, foot node] for every leg that reaches a terminal. */
+/**
+ * The leg chains: [hip node, …, foot node] for every leg that reaches a terminal.
+ *
+ * @param p - The grown body.
+ * @returns The chains.
+ */
 function legChains(p: Phenotype): number[][] {
   const parent = new Int32Array(p.nodes.length).fill(-1);
   for (const [a, b] of p.edges) parent[b] = a;
@@ -124,12 +163,19 @@ function legChains(p: Phenotype): number[][] {
 
 /** how much of the coat's own colour (darkened) a bare shank's keratin takes */
 export const SHANK_COAT = 0.4;
-/** where a THEROPOD's plumage ends, × its leg's standing height over the foot: at its ankle (0.36–0.37 of
- *  it on every feathered theropod) — feathered to the end of the drumstick, scaly below */
+/**
+ * where a THEROPOD's plumage ends, × its leg's standing height over the foot: at its ankle (0.36–0.37 of
+ * it on every feathered theropod) — feathered to the end of the drumstick, scaly below
+ */
 export const THEROPOD_BARE = 0.4;
 
-/** A feathered body's bare-shank line: plumage covers the thigh and "drumstick", the lower ~55% of
- *  the standing leg is scaly keratin. Null for anything that isn't feathered with legs. */
+/**
+ * A feathered body's bare-shank line: plumage covers the thigh and "drumstick", the lower ~55% of
+ * the standing leg is scaly keratin. Null for anything that isn't feathered with legs.
+ *
+ * @param p - The grown body.
+ * @returns The line, or null.
+ */
 export function bareLegsOf(p: Phenotype): BareLegs | null {
   if (p.genomeRef.covering.type !== 'feathers') return null;
   const chains = legChains(p).filter((c) => c.length >= 2);
@@ -158,6 +204,11 @@ export function bareLegsOf(p: Phenotype): BareLegs | null {
  * 1 where the nearest part of the skeleton is a leg segment, 0 where it is anything else (the trunk,
  * a tail, a neck), soft across a few hundredths of a body unit. The bare-shank zone is gated on it —
  * by height alone, a low-slung bird's belly and tail were painted as scaly leg.
+ *
+ * @param p - The grown body.
+ * @param bodyPos - Each vertex's rest-pose body position, flat.
+ * @param count - How many vertices.
+ * @returns Each vertex's weight.
  */
 export function legWeights(p: Phenotype, bodyPos: ArrayLike<number>, count: number): Float32Array {
   return partWeights(p, bodyPos, count, 'leg');
@@ -167,6 +218,11 @@ export function legWeights(p: Phenotype, bodyPos: ArrayLike<number>, count: numb
  * The part gate a body's skin bakes (the shader's aLeg): how much each vertex is leg — where a coat's
  * spots fade out, the flank's tone runs on down, and a bird's bare shank starts — or, on a rat-like
  * body, how much is its naked tail. Null for a body with neither.
+ *
+ * @param p - The grown body.
+ * @param bodyPos - Each vertex's rest-pose body position, flat.
+ * @param count - How many vertices.
+ * @returns Each vertex's weight, or null.
  */
 export function skinPartWeights(p: Phenotype, bodyPos: ArrayLike<number>, count: number): Float32Array | null {
   const kind = bareOf(p)?.kind ?? 'leg';
@@ -174,7 +230,15 @@ export function skinPartWeights(p: Phenotype, bodyPos: ArrayLike<number>, count:
   return partWeights(p, bodyPos, count, kind);
 }
 
-/** …and the same for any one kind of part (a rat's naked TAIL: see bareOf). */
+/**
+ * …and the same for any one kind of part (a rat's naked TAIL: see bareOf).
+ *
+ * @param p - The grown body.
+ * @param bodyPos - Each vertex's rest-pose body position, flat.
+ * @param count - How many vertices.
+ * @param kind - The part.
+ * @returns Each vertex's weight.
+ */
 export function partWeights(p: Phenotype, bodyPos: ArrayLike<number>, count: number, kind: 'leg' | 'tail'): Float32Array {
   const isLeg = (i: number) => p.nodes[i].part?.kind === kind && p.nodes[i].kind !== 'spine';
   type Seg = { a: readonly number[]; b: readonly number[]; ra: number; rb: number };
@@ -213,7 +277,13 @@ export function partWeights(p: Phenotype, bodyPos: ArrayLike<number>, count: num
   return out;
 }
 
-/** Length of the leg's last link (foot node → its parent), for proportioning the toes. */
+/**
+ * Length of the leg's last link (foot node → its parent), for proportioning the toes.
+ *
+ * @param p - The grown body.
+ * @param idx - The foot's node.
+ * @returns The length.
+ */
 export function lastLinkOf(p: Phenotype, idx: number): number {
   for (const [a, b] of p.edges) {
     if (b !== idx) continue;
@@ -226,6 +296,10 @@ export function lastLinkOf(p: Phenotype, idx: number): number {
 /**
  * Is this foot on one of the HINDMOST legs? Its leg roots furthest back of all the legs (a body with
  * every leg rooted level has no hind feet).
+ *
+ * @param p - The grown body.
+ * @param idx - The foot's node.
+ * @returns True for a hind foot.
  */
 export function isHindFoot(p: Phenotype, idx: number): boolean {
   const chains = legChains(p);
@@ -243,18 +317,28 @@ interface ToeSpec {
   r0: number; // root radius
 }
 
-/** how far out along a frog's toes its web reaches (a share of each toe's length), how far its margin
- *  falls back between two toes (a share of that reach), and how thick it is (×a toe's root radius) */
+/**
+ * how far out along a frog's toes its web reaches (a share of each toe's length), how far its margin
+ * falls back between two toes (a share of that reach), and how thick it is (×a toe's root radius)
+ */
 const WEB_REACH = 0.96;
 const WEB_DIP = 0.26;
 const WEB_THICK = 0.16;
-/** a webbed (hind) foot's toes are this much longer than a hand's fingers, and spread this much wider:
- *  a frog swims with long hind toes fanned out (at a hand's length, its toes nearly touched along
- *  most of their run and a web between them lay hidden under them) */
+/**
+ * a webbed (hind) foot's toes are this much longer than a hand's fingers, and spread this much wider:
+ * a frog swims with long hind toes fanned out (at a hand's length, its toes nearly touched along
+ * most of their run and a web between them lay hidden under them)
+ */
 const WEBBED_LONG = 1.3;
 const WEBBED_SPREAD = 1.12;
 
-/** the point `s` of the way along a polyline, by length */
+/**
+ * the point `s` of the way along a polyline, by length
+ *
+ * @param pts - The polyline.
+ * @param s - How far along, 0 to 1.
+ * @returns The point.
+ */
 function alongLine(pts: THREE.Vector3[], s: number): THREE.Vector3 {
   let total = 0;
   for (let k = 1; k < pts.length; k++) total += pts[k].distanceTo(pts[k - 1]);
@@ -271,6 +355,11 @@ function alongLine(pts: THREE.Vector3[], s: number): THREE.Vector3 {
  * The WEB between two neighbouring toes (a frog's hind foot): a thin sheet from where they leave the
  * foot out most of their length, its free margin falling back in a curve between them. Built as two
  * faces (it is seen from above and below) a hair apart; its sides run inside the toes it joins.
+ *
+ * @param a - One toe's centreline.
+ * @param b - The other's.
+ * @param r0 - The toes' radius at the root.
+ * @returns The web.
  */
 function toeWebGeometry(a: THREE.Vector3[], b: THREE.Vector3[], r0: number): THREE.BufferGeometry {
   const NU = 6, NV = 5;
@@ -378,6 +467,12 @@ function toesOf(plan: FootPlan, r: number, link: number, taloned = false, webbed
 /**
  * A talon: a horn hook that leaves the toe tip rising a little, curls over and comes down to a
  * point — `len` along its arc, `r0` thick at the root, `dir` the toe's heading along the ground.
+ *
+ * @param root - The toe tip.
+ * @param dir - The toe's heading.
+ * @param len - The talon's length.
+ * @param r0 - Its thickness at the root.
+ * @returns The talon.
  */
 function talonGeometry(root: THREE.Vector3, dir: THREE.Vector3, len: number, r0: number): THREE.BufferGeometry {
   const N = 7, M = 8;
@@ -422,13 +517,25 @@ export const TALON_DROP = (Math.cos(TALON_RISE - TALON_CURL) - Math.cos(TALON_RI
 const TALON_LEN = 3.6;
 const TALON_ROOT = 0.72;
 
-/** A running bird's toes (see toesOf): their length (× the shank's), thickness (× their length), the outer
- *  two's bearing off the middle one (rad) and their length (× its). */
+/**
+ * A running bird's toes (see toesOf): their length (× the shank's), thickness (× their length), the outer
+ * two's bearing off the middle one (rad) and their length (× its).
+ */
 export const RATITE_TOES = { len: 0.42, thick: 0.11, spread: 0.36, side: 0.74 } as const;
 
-/** The toes (skin) and claws (dark keratin) of one foot, in the body frame about the foot node.
- *  `taloned` is the cut of a bird of prey's foot (a bird's only): stout toes ending in long hooks.
- *  `flightless`, a running bird's (an emu's): three thick toes, no hind one. */
+/**
+ * The toes (skin) and claws (dark keratin) of one foot, in the body frame about the foot node.
+ * `taloned` is the cut of a bird of prey's foot (a bird's only): stout toes ending in long hooks.
+ * `flightless`, a running bird's (an emu's): three thick toes, no hind one.
+ *
+ * @param plan - The foot's plan.
+ * @param r - The foot node's radius.
+ * @param link - The leg's last link's length.
+ * @param taloned - Whether it is a bird of prey's.
+ * @param webbed - Whether its toes are webbed.
+ * @param flightless - Whether it is a running bird's.
+ * @returns The toes and the claws.
+ */
 export function toedFootGeometry(plan: FootPlan, r: number, link: number, taloned = false, webbed = false, flightless = false): { toes: THREE.BufferGeometry; claws: THREE.BufferGeometry } {
   if (plan === 'stump') return stumpFootGeometry(r);
   const hooked = taloned && plan === 'bird';
@@ -500,10 +607,15 @@ export function toedFootGeometry(plan: FootPlan, r: number, link: number, talone
   return { toes: merge(toes), claws: claws.length ? merge(claws) : new THREE.BufferGeometry() };
 }
 
-/** A TORTOISE's foot (an elephant's): the leg's column flaring a little to a flat round sole, STUMP_SOLE of the
- *  leg's girth across, the toes inside it — only a few short blunt nails (STUMP_NAILS, their bearings from dead
- *  ahead) showing out of the front of its rim, down to the ground. (Five toes of two knuckle-balls each round a
- *  ball of a pad, every joint a sphere, was a pile of grapes under the shell, claw spikes poking out of it.) */
+/**
+ * A TORTOISE's foot (an elephant's): the leg's column flaring a little to a flat round sole, STUMP_SOLE of
+ * the
+ * leg's girth across, the toes inside it — only a few short blunt nails (STUMP_NAILS, their bearings from
+ * dead
+ * ahead) showing out of the front of its rim, down to the ground. (Five toes of two knuckle-balls each round
+ * a
+ * ball of a pad, every joint a sphere, was a pile of grapes under the shell, claw spikes poking out of it.)
+ */
 export const STUMP_SOLE = 1.3;
 export const STUMP_NAILS: readonly number[] = [-0.8, -0.27, 0.27, 0.8];
 /** …the column's profile, [radius ×r, height ×r over the sole], from the sole's middle up into the leg */
@@ -535,6 +647,10 @@ function stumpFootGeometry(r: number): { toes: THREE.BufferGeometry; claws: THRE
  * orientation `quat` (local +Z runs on down the arm, local −Y is the way the elbow folds) and
  * returned in the body frame about the node, like a foot. (A primate's flat four-fingered hand at
  * the end of an arm this small was a dark knot — a burnt lump on a stick.)
+ *
+ * @param r - The wrist's radius.
+ * @param quat - The wrist's rest orientation.
+ * @returns The fingers and the claws.
  */
 export function clawedHandGeometry(r: number, quat: readonly number[]): { fingers: THREE.BufferGeometry; claws: THREE.BufferGeometry } {
   const fingers: THREE.BufferGeometry[] = [];
@@ -590,6 +706,13 @@ export const HOOF_H: readonly [number, number] = [1.25, -0.95];
 /** the coronet's and the sole's half-width, half-length and centre ahead of the leg (×r) */
 export const HOOF_TOP: readonly [number, number, number] = [1.1, 1.12, -0.06];
 export const HOOF_SOLE: readonly [number, number, number] = [1.3, 1.62, 0.45];
+/**
+ * A hoof (see `HOOF_H`): a keratin wedge with its sole flat on the ground and a dark cleft down its toe, in
+ * the body frame round the hoof node.
+ *
+ * @param r - The cannon's girth.
+ * @returns The horn and the cleft.
+ */
 export function hoofGeometry(r: number): { horn: THREE.BufferGeometry; cleft: THREE.BufferGeometry } {
   const SEG = 20;
   const RINGS = 6;

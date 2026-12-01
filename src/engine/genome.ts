@@ -9,6 +9,7 @@
 
 export const GENOME_VERSION = 2 as const;
 
+/** A body's symmetry: mirrored left to right, repeated around an axis, or neither. */
 export type Symmetry = 'bilateral' | 'radial' | 'none';
 /**
  * The tip cap of a part — drives its distinct feature geometry (MORPHOLOGY §6). The M9 core
@@ -52,6 +53,7 @@ export type PartKind =
   | 'gill'
   | 'crest'
   | 'whisker';
+/** A vector, `[x, y, z]`. */
 export type Vec3 = [number, number, number];
 
 /** What the skin is *made of* — drives surface relief (bump) + material (MORPHOLOGY §7.2). */
@@ -67,6 +69,10 @@ export type PatternType =
   | 'mottle'
   | 'gradient';
 
+/**
+ * A creature's genome: its symmetry, body sections, parts, covering, palette and the seed for its growth
+ * jitter.
+ */
 export interface Genome {
   version: typeof GENOME_VERSION;
   seed: number; // uint32 — drives deterministic growth jitter
@@ -109,6 +115,10 @@ export interface Temper {
 }
 export const TEMPER_KEYS = ['bold', 'herd', 'hours', 'roam', 'care', 'scav'] as const satisfies readonly (keyof Temper)[];
 
+/**
+ * One body section's genes: its proportions, how many links it chains, how they taper and curve, and the
+ * parts it carries.
+ */
 export interface SegmentGene {
   size: Vec3; // ellipsoid radii (bu) — proportions
   repeat: number; // how many times this segment chains (spine length!)
@@ -180,6 +190,7 @@ export interface Covering {
   sheen: number; // 0 matte … 1 wet/iridescent
 }
 
+/** A creature's colors: two hues, a saturation and a lightness, each 0 to 1. */
 export interface Palette {
   hueA: number; // 0..1
   hueB: number; // 0..1
@@ -191,6 +202,9 @@ export interface Palette {
  * A hand-tuned demo creature: a short-bodied quadruped with two leg pairs, a tail
  * (now aimed *backward* — the v2 unlock), a head with eyes + mouth, and a pair of
  * horns aimed up-and-forward. Deterministic — `seed` only perturbs jitter.
+ *
+ * @param seed - The seed for its growth jitter.
+ * @returns The genome.
  */
 export function defaultGenome(seed = 0xc0ffee): Genome {
   const girth = 0.6;

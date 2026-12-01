@@ -10,6 +10,7 @@
  *   baleen                               → baleen.tsx  (fringe curtain in a heavy jaw line)
  *   proboscis · trunk                    → probe.tsx   (collared feeding tubes)
  */
+import type { ReactElement } from 'react';
 import type * as THREE from 'three';
 import type { Phenotype } from '../../engine/grow';
 import type { Carve } from '../bodyField';
@@ -24,6 +25,7 @@ import { BeakMouth } from './beak';
 import { MandiblesMouth } from './mandibles';
 import { ProbeMouth } from './probe';
 
+/** A mouth, drawn by its style's builder: jawed, beak, mandibles, ring, probe or baleen. */
 export function Mouth({
   f,
   dark,
@@ -44,7 +46,7 @@ export function Mouth({
   recessed: boolean;
   surface?: SkinSurface;
   quality?: SkinQuality; // the skin's (a crocodile's seam is laid on the skin as drawn at it)
-}) {
+}): ReactElement {
   const v = mouthVariant(f.style);
   const shared = { f, phenotype, carves, recessed, surface, dark } as const;
   if (v === 'herbivore' || v === 'maw' || v === 'fanged') {

@@ -16,8 +16,10 @@
  * Convention: field < 0 inside, > 0 outside.
  */
 
+/** A signed field: negative inside, positive outside. */
 export type ScalarField = (x: number, y: number, z: number) => number;
 
+/** How finely to polygonize: the cells along the longest extent, and a cap per axis. */
 export interface PolygonizeOpts {
   /** cells along the longest extent */
   res: number;
@@ -27,6 +29,7 @@ export interface PolygonizeOpts {
   aoScale?: number;
 }
 
+/** A polygonized surface: positions, normals, indices and occlusion. */
 export interface Polygonized {
   positions: Float32Array;
   normals: Float32Array;
@@ -34,16 +37,26 @@ export interface Polygonized {
   ao: Float32Array;
   /** the fine grid cell size actually used (max of dx, dy, dz) */
   cell: number;
-  /** the AO probe at any point and outward unit normal (1 open … 0 shut in) — for geometry drawn
-   *  beside the surface (limbTubes) to be shaded by the same occlusion */
+  /**
+   * the AO probe at any point and outward unit normal (1 open … 0 shut in) — for geometry drawn
+   * beside the surface (limbTubes) to be shaded by the same occlusion
+   */
   aoAt: (x: number, y: number, z: number, nx: number, ny: number, nz: number) => number;
 }
 
 const STRIDE = 4;
 
-/** Grid cell sizes for a box at this resolution — callers that must pre-condition the field (e.g.
- *  floor thin radii at a cell) can ask before polygonizing. */
-export function gridCells(min: number[], max: number[], res: number, cap = Math.ceil(res * 1.05)) {
+/**
+ * Grid cell sizes for a box at this resolution — callers that must pre-condition the field (e.g.
+ * floor thin radii at a cell) can ask before polygonizing.
+ *
+ * @param min - The box's min corner.
+ * @param max - Its max corner.
+ * @param res - The cells along the longest extent.
+ * @param cap - The cap on cells per axis.
+ * @returns The cells per axis and their sizes.
+ */
+export function gridCells(min: number[], max: number[], res: number, cap = Math.ceil(res * 1.05)): { nx: number; ny: number; nz: number; dx: number; dy: number; dz: number; } {
   const ext = [max[0] - min[0], max[1] - min[1], max[2] - min[2]];
   const cs = Math.max(ext[0], ext[1], ext[2], 1e-6) / res;
   const nx = clampi(Math.ceil(ext[0] / cs), 8, cap);
@@ -52,6 +65,16 @@ export function gridCells(min: number[], max: number[], res: number, cap = Math.
   return { nx, ny, nz, dx: ext[0] / nx, dy: ext[1] / ny, dz: ext[2] / nz };
 }
 
+/**
+ * Turns a signed field into a welded mesh with smooth normals and ambient occlusion: marching tetrahedra over
+ * a narrow-band grid.
+ *
+ * @param field - The field.
+ * @param min - The box's min corner.
+ * @param max - Its max corner.
+ * @param opts - How finely.
+ * @returns The surface.
+ */
 export function polygonize(field: ScalarField, min: number[], max: number[], opts: PolygonizeOpts): Polygonized {
   const { nx, ny, nz, dx, dy, dz } = gridCells(min, max, opts.res, opts.cap);
   const cell = Math.max(dx, dy, dz);
@@ -235,6 +258,13 @@ export function polygonize(field: ScalarField, min: number[], max: number[], opt
  * A part thinner than a cell is drawn short or not at all, a curved one a little inside its field — so a thing
  * meant to lie ON the drawn skin (a mouth's seam) is laid onto this, not onto the field. Corners are evaluated
  * as they are first read.
+ *
+ * @param field - The field.
+ * @param min - The box's min corner.
+ * @param max - Its max corner.
+ * @param res - The cells along the longest extent.
+ * @param cap - The cap on cells per axis.
+ * @returns The drawn field.
  */
 export function drawnField(field: ScalarField, min: number[], max: number[], res: number, cap?: number): ScalarField {
   const { nx, ny, nz, dx, dy, dz } = gridCells(min, max, res, cap);

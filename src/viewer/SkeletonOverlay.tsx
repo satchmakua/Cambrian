@@ -4,7 +4,7 @@
  * fastest way to see *why* a body looks the way it does — which chain is the trunk, where the legs
  * root, how a tail or neck is articulated — without reading the genome.
  */
-import { useMemo, useRef } from 'react';
+import { type ReactElement, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { Phenotype } from '../engine/grow';
@@ -25,11 +25,21 @@ export const BONE_COLORS: Record<string, string> = {
   other: '#8b8f9a',
 };
 
+/**
+ * A bone's color, by its part's kind (see `BONE_COLORS`).
+ *
+ * @param kind - The part's kind; a spine's when absent.
+ * @returns The color, as CSS.
+ */
 export function boneColor(kind: string | undefined): string {
   return BONE_COLORS[kind ?? 'spine'] ?? BONE_COLORS.other;
 }
 
-export function SkeletonOverlay({ phenotype, rig = null }: { phenotype: Phenotype; rig?: RigInstance | null }) {
+/**
+ * The skeleton drawn over a creature: its nodes as dots and its edges as lines, colored by part, following
+ * the rig when there is one.
+ */
+export function SkeletonOverlay({ phenotype, rig = null }: { phenotype: Phenotype; rig?: RigInstance | null }): ReactElement {
   const group = useRef<THREE.Group>(null);
   const dotRefs = useRef<(THREE.Mesh | null)[]>([]);
   const { lines, dots } = useMemo(() => {

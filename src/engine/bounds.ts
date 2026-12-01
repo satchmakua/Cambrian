@@ -49,7 +49,12 @@ export const GENE_BOUNDS = {
   temper: [-1, 1] as [number, number], // each tendency of a temperament (Genome.temper)
 } as const;
 
-/** Clamp a value to an inclusive [min, max] bound. */
+/**
+ * Clamp a value to an inclusive [min, max] bound.
+ *
+ * @param value - The value.
+ * @returns The clamped value.
+ */
 export function clamp(value: number, [min, max]: readonly [number, number]): number {
   return value < min ? min : value > max ? max : value;
 }

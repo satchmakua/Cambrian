@@ -16,28 +16,43 @@ import { roundConeDist, setCone, withoutCones, type FieldPrims } from './bodyFie
 
 /** a limb link at most this many grid cells thick is drawn exact */
 export const TUBE_THIN = 1.6;
-/** A HOOVED leg's knee (its carpus) and its hock (tarsus) — the joint above its hoof — is a knob: the ball
- *  there this much wider than the links it joins. (A ball of the joint's own girth, swept through or not,
- *  a deer's leg ran from its forearm to its hoof as one smooth tapering stilt: no knee, no hock.) */
+/**
+ * A HOOVED leg's knee (its carpus) and its hock (tarsus) — the joint above its hoof — is a knob: the ball
+ * there this much wider than the links it joins. (A ball of the joint's own girth, swept through or not,
+ * a deer's leg ran from its forearm to its hoof as one smooth tapering stilt: no knee, no hock.)
+ */
 export const HOOF_KNOB = 1.35;
-/** …and the knob is a SWELLING, not a ball on a stick: each link it joins widens into it over this many of
- *  the joint's girths (a smoothstep, flat where it meets the ball), and the field's limb above it swells
- *  into it as well (see KNOB_COLLAR). A bare ball 1.35× its links met them in a crease at either side of
- *  its equator — its top lit, a dark line under it: a pale ring seam at every knee and hock, the leg a
- *  stack of tubes. */
+/**
+ * …and the knob is a SWELLING, not a ball on a stick: each link it joins widens into it over this many of
+ * the joint's girths (a smoothstep, flat where it meets the ball), and the field's limb above it swells
+ * into it as well (see KNOB_COLLAR). A bare ball 1.35× its links met them in a crease at either side of
+ * its equator — its top lit, a dark line under it: a pale ring seam at every knee and hock, the leg a
+ * stack of tubes.
+ */
 export const KNOB_EASE = 2.2;
-/** where the field's limb hands on at a knob, a collar of tube rises out of it into the knob: from this
- *  share of the field limb's girth (sunk inside its polygonized skin) at KNOB_EASE_FIELD girths above the
- *  joint, swelling to the knob's girth there */
+/**
+ * where the field's limb hands on at a knob, a collar of tube rises out of it into the knob: from this
+ * share of the field limb's girth (sunk inside its polygonized skin) at KNOB_EASE_FIELD girths above the
+ * joint, swelling to the knob's girth there
+ */
 export const KNOB_COLLAR = 0.9;
 export const KNOB_EASE_FIELD = 2.6;
-/** a field cone that tapers this steeply into a tube's joint (girth per length) or more is tucked in by
- *  slimming its end (to TUCK_SLIM of the joint's girth); a gentler one by stopping it short */
+/**
+ * a field cone that tapers this steeply into a tube's joint (girth per length) or more is tucked in by
+ * slimming its end (to TUCK_SLIM of the joint's girth); a gentler one by stopping it short
+ */
 const TUCK_STEEP = 0.3;
 const TUCK_SLIM = 0.6;
-/** How a field cone's end at a hand-over is tucked in (see splitThin): how far it is drawn in (× its
- *  length) and its girth there. A steep cone slims its end; a gentle one stops short by enough that its
- *  end cap stays inside the joint sphere (the ball of the joint's girth on the tube's side). */
+/**
+ * How a field cone's end at a hand-over is tucked in (see splitThin): how far it is drawn in (× its
+ * length) and its girth there. A steep cone slims its end; a gentle one stops short by enough that its
+ * end cap stays inside the joint sphere (the ball of the joint's girth on the tube's side).
+ *
+ * @param r - The cone's radius at the end.
+ * @param rOther - Its radius at the other end.
+ * @param L - Its length.
+ * @returns How far it is drawn in, and its girth there.
+ */
 function tuckEnd(r: number, rOther: number, L: number): { t: number; r: number } {
   const steep = (rOther - r) / L;
   if (steep >= TUCK_STEEP) return { t: 0, r: r * TUCK_SLIM };
@@ -62,8 +77,10 @@ export const HAND_SINK = 0.97;
 export const HAND_EASE = 1.6;
 /** …the hold is at most this share of the collar (the rest, its ease) */
 export const HAND_HOLD_SHARE = 0.4;
-/** …the collar reaches at most this share of the field's limb up from the joint (clear of its next joint):
- *  up the one link, or through the gentle joints of a chain (a tail's spline) as far as HAND_RUN girths */
+/**
+ * …the collar reaches at most this share of the field's limb up from the joint (clear of its next joint):
+ * up the one link, or through the gentle joints of a chain (a tail's spline) as far as HAND_RUN girths
+ */
 export const HAND_REACH = 0.8;
 export const HAND_RUN = 6;
 /** …in this many rings */
@@ -89,7 +106,13 @@ export const PODO_EASE = 0.6;
 /** the leg terminals of a vertebrate's column — a leg ending in one is never a row of podomeres */
 const BEAST_FEET: ReadonlySet<string> = new Set(['paw', 'hoof', 'hand']);
 
-/** Which of the field's cones are a jointed shell's leg links (podomeres), or null when none is. */
+/**
+ * Which of the field's cones are a jointed shell's leg links (podomeres), or null when none is.
+ *
+ * @param p - The grown body.
+ * @param full - The field's primitives.
+ * @returns A flag per cone, or null.
+ */
 export function podomeres(p: Phenotype, full: FieldPrims): Uint8Array | null {
   if (p.genomeRef.covering.type !== 'chitin') return null;
   // (a leg that stands on a paw, a hoof or a hand is a beast's, whatever its hide: a chitin-coated chimera's,
@@ -127,7 +150,13 @@ export function podomeres(p: Phenotype, full: FieldPrims): Uint8Array | null {
  */
 export const TIP_POINT = 2.4;
 
-/** Which of the field's cones end a bare tail or tentacle (see TIP_POINT), or null when none does. */
+/**
+ * Which of the field's cones end a bare tail or tentacle (see TIP_POINT), or null when none does.
+ *
+ * @param p - The grown body.
+ * @param full - The field's primitives.
+ * @returns A flag per cone, or null.
+ */
 export function bareTips(p: Phenotype, full: FieldPrims): Uint8Array | null {
   const leaf = new Uint8Array(p.nodes.length).fill(1);
   for (const [a] of p.edges) leaf[a] = 0;
@@ -144,6 +173,9 @@ export function bareTips(p: Phenotype, full: FieldPrims): Uint8Array | null {
   return any ? out : null;
 }
 
+/**
+ * The thin limb links, split off the field: the field without them, and how its cones hand on to the tubes.
+ */
 export interface ThinSplit {
   /** the field without its thin limb links, the cones that hand on to one tucked in under its joint */
   field: FieldPrims;
@@ -159,14 +191,23 @@ export interface ThinSplit {
   tips: Uint8Array | null;
   /** the joints (keyOf) drawn as knobs: a hooved leg's knee and hock (see HOOF_KNOB) */
   knobs?: Set<string>;
-  /** per cone of the full field: 1 — its a end hands a limb on to a tube under a collar, 2 — its b end does
-   *  (a limb's own round link; see HAND_PROUD) */
+  /**
+   * per cone of the full field: 1 — its a end hands a limb on to a tube under a collar, 2 — its b end does
+   * (a limb's own round link; see HAND_PROUD)
+   */
   collars?: Uint8Array;
 }
 
-/** Which of the field's limb links are too thin for the grid (`cell`) — or are a jointed shell's leg
- *  links, drawn exact at any girth — and the field without them; or null when there are none (or
- *  nothing else would be left to polygonize). */
+/**
+ * Which of the field's limb links are too thin for the grid (`cell`) — or are a jointed shell's leg
+ * links, drawn exact at any girth — and the field without them; or null when there are none (or
+ * nothing else would be left to polygonize).
+ *
+ * @param p - The grown body.
+ * @param full - The field's primitives.
+ * @param cell - The grid's cell size.
+ * @returns The split, or null.
+ */
 export function splitThin(p: Phenotype, full: FieldPrims, cell: number): ThinSplit | null {
   const thin = new Uint8Array(full.nc);
   const tubes: number[] = [];
@@ -248,6 +289,7 @@ export function splitThin(p: Phenotype, full: FieldPrims, cell: number): ThinSpl
   return { field, handoff, tubes, fieldEnds: new Set(fieldAt.keys()), podo, tips, knobs, collars };
 }
 
+/** The thin links' meshes: positions, normals, occlusion and indices. */
 export interface Tubes {
   positions: Float32Array;
   normals: Float32Array;
@@ -255,7 +297,13 @@ export interface Tubes {
   indices: Uint32Array;
 }
 
-/** radial segments for a tube of girth r on a grid of `cell` (fine enough that the outline is round) */
+/**
+ * radial segments for a tube of girth r on a grid of `cell` (fine enough that the outline is round)
+ *
+ * @param r - The tube's girth.
+ * @param cell - The grid's cell size.
+ * @returns The radial segments.
+ */
 const segsFor = (r: number, cell: number) => Math.max(6, Math.min(16, Math.ceil((2 * Math.PI * r) / (0.55 * cell))));
 
 /** how near a joint where the field hands a limb on (× its girth) a tube takes the limb's own shade */
@@ -287,6 +335,13 @@ interface Joint {
  * it joins. A jointed shell's leg links (`split.podo`) are each a segment of their own, pinched in at
  * the joints between them (see PODO_WAIST). `aoAt` is the skin's occlusion probe (the body above a leg
  * shades it).
+ *
+ * @param full - The field's primitives.
+ * @param split - The links to draw and how they hand on.
+ * @param cell - The grid's cell size.
+ * @param aoAt - The skin's occlusion probe.
+ * @param skin - The skin's positions and occlusion, to match the tubes to.
+ * @returns The tubes.
  */
 export function limbTubes(
   full: FieldPrims,
@@ -765,7 +820,12 @@ export function limbTubes(
   return { positions, normals, ao, indices: Uint32Array.from(idx, (v) => remap[v]) };
 }
 
-/** a unit vector at right angles to unit u */
+/**
+ * a unit vector at right angles to unit u
+ *
+ * @param u - The unit vector.
+ * @returns The perpendicular.
+ */
 function perp(u: readonly number[]): number[] {
   const a = Math.abs(u[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0];
   const d = a[0] * u[0] + a[1] * u[1] + a[2] * u[2];

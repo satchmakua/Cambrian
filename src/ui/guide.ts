@@ -14,6 +14,7 @@ import type { Genome } from '../engine/genome';
 import { encodeGenome } from '../engine/share';
 import { DAY_LENGTH, YEAR_DAYS, type World } from '../sim/model';
 
+/** A step of the guided first game. */
 export type GuideStep = 'breed' | 'world' | 'release' | 'hunter' | 'pass' | 'chronicle' | 'end';
 export const GUIDE_STEPS: readonly GuideStep[] = ['breed', 'world', 'release', 'hunter', 'pass', 'chronicle', 'end'];
 
@@ -54,12 +55,24 @@ export interface GuideSeen {
   chronicle: number | null;
 }
 
-/** A new guided game, at its first step. */
+/**
+ * A new guided game, at its first step.
+ *
+ * @param seed - The world's seed.
+ * @param gen0 - The lineage's generation at the start.
+ * @returns The run.
+ */
 export function beginRun(seed: number, gen0 = 0): GuideRun {
   return { step: 'breed', gen0, seed: seed >>> 0, line: null };
 }
 
-/** The run moved on by what the game shows: as many steps as are already done (the same run, if none). */
+/**
+ * The run moved on by what the game shows: as many steps as are already done (the same run, if none).
+ *
+ * @param run - The run.
+ * @param seen - What the game shows.
+ * @returns The run, moved on.
+ */
 export function advance(run: GuideRun, seen: GuideSeen): GuideRun {
   for (let i = 0; i < GUIDE_STEPS.length; i++) {
     const next = stepOn(run, seen);
@@ -88,21 +101,38 @@ function stepOn(run: GuideRun, seen: GuideSeen): GuideRun {
   }
 }
 
-/** The next step, asked for (the hunter seen, the chronicle read). */
+/**
+ * The next step, asked for (the hunter seen, the chronicle read).
+ *
+ * @param run - The run.
+ * @returns The run, at its next step.
+ */
 export function moveOn(run: GuideRun): GuideRun {
   const i = GUIDE_STEPS.indexOf(run.step);
   return i < 0 || i >= GUIDE_STEPS.length - 1 ? run : { ...run, step: GUIDE_STEPS[i + 1] };
 }
 
-/** Whether the run keeps the valley from letting the bred creature in by itself on its first visit (the
- *  release is a step of the guide's: the player makes it). */
+/**
+ * Whether the run keeps the valley from letting the bred creature in by itself on its first visit (the
+ * release is a step of the guide's: the player makes it).
+ *
+ * @param run - The run, or null.
+ * @param seed - The world's seed.
+ * @returns True when it does.
+ */
 export function holdsRelease(run: GuideRun | null, seed: number): boolean {
   return !!run && run.seed === seed >>> 0 && (run.step === 'breed' || run.step === 'world' || run.step === 'release');
 }
 
 // --- what it looks for in the world ---------------------------------------------------------------------
 
-/** The species a genome was let into the world as (the newest still living that it founded; null: none). */
+/**
+ * The species a genome was let into the world as (the newest still living that it founded; null: none).
+ *
+ * @param w - The world.
+ * @param g - The genome.
+ * @returns The species' id, or null.
+ */
 export function lineOf(w: World, g: Genome): number | null {
   const key = encodeGenome(g);
   for (let i = w.species.length - 1; i >= 0; i--) {
@@ -112,7 +142,13 @@ export function lineOf(w: World, g: Genome): number | null {
   return null;
 }
 
-/** A line: its first species and every species descended from it. */
+/**
+ * A line: its first species and every species descended from it.
+ *
+ * @param w - The world.
+ * @param root - The first species' id.
+ * @returns The species' ids.
+ */
 export function lineSpecies(w: World, root: number): Set<number> {
   const out = new Set([root]);
   // (a species is listed after its parent: one pass finds every descendant)
@@ -127,8 +163,14 @@ export interface Encounter {
   ours: 'prey' | 'hunter';
 }
 
-/** The hunt the line is in now, if any: one where the line is the prey first (the lowest hunter first, so
- *  the same world gives the same answer). */
+/**
+ * The hunt the line is in now, if any: one where the line is the prey first (the lowest hunter first, so
+ * the same world gives the same answer).
+ *
+ * @param w - The world.
+ * @param line - The line's species' ids.
+ * @returns The hunt, or null.
+ */
 export function encounterIn(w: World, line: ReadonlySet<number>): Encounter | null {
   const byId = new Map(w.creatures.map((c) => [c.id, c]));
   let theirs: Encounter | null = null;
@@ -142,8 +184,15 @@ export function encounterIn(w: World, line: ReadonlySet<number>): Encounter | nu
   return theirs;
 }
 
-/** How a hunt stands: still on (the same hunt, or the hunter now after another of the line, as the
- *  encounter it has become), or over, the prey caught or got away. */
+/**
+ * How a hunt stands: still on (the same hunt, or the hunter now after another of the line, as the
+ * encounter it has become), or over, the prey caught or got away.
+ *
+ * @param w - The world.
+ * @param e - The hunt.
+ * @param line - The line's species' ids.
+ * @returns The hunt as it now is, or how it ended.
+ */
 export function encounterNow(w: World, e: Encounter, line: ReadonlySet<number>): { on: Encounter } | { over: 'caught' | 'escaped' } {
   const prey = w.creatures.find((c) => c.id === e.prey);
   if (!prey || !prey.alive) return { over: 'caught' };
@@ -163,18 +212,27 @@ export type Watch =
   | { kind: 'over'; e: Encounter; how: 'caught' | 'escaped' }
   | { kind: 'gone' };
 
-/** What a look asks of the clock and the camera: a pace for time, a creature to follow (and open the
- *  panel of), and one of the line to follow if the one followed has died. */
+/**
+ * What a look asks of the clock and the camera: a pace for time, a creature to follow (and open the
+ * panel of), and one of the line to follow if the one followed has died.
+ */
 export interface WatchAsk {
   speed?: number;
   follow?: number;
   refollow?: number;
 }
 
-/** One look at the world for the hunter step (the card takes one each time the world's frame changes): the
- *  watch as it now stands, and what it asks. First it looks, time at LOOK_SPEED and the camera on one of the
- *  line; a hunt the line is in is followed at 1× until it has stopped for OVER_AFTER (or the prey is caught);
- *  one given up within QUICK was never a hunt, and the looking goes on. */
+/**
+ * One look at the world for the hunter step (the card takes one each time the world's frame changes): the
+ * watch as it now stands, and what it asks. First it looks, time at LOOK_SPEED and the camera on one of the
+ * line; a hunt the line is in is followed at 1× until it has stopped for OVER_AFTER (or the prey is caught);
+ * one given up within QUICK was never a hunt, and the looking goes on.
+ *
+ * @param x - The watch so far, or null.
+ * @param w - The world.
+ * @param line - The line's species' ids.
+ * @returns The watch, and what it asks of the clock and the camera.
+ */
 export function watchHunt(x: Watch | null, w: World, line: ReadonlySet<number>): { watch: Watch } & WatchAsk {
   const oldest = () => w.creatures.filter((c) => c.alive && line.has(c.species)).sort((a, b) => a.id - b.id)[0]?.id;
   if (!x) return { watch: { kind: 'looking', since: w.time }, speed: LOOK_SPEED, follow: oldest() };
@@ -200,7 +258,12 @@ export function watchHunt(x: Watch | null, w: World, line: ReadonlySet<number>):
 
 export const RUN_KEY = 'cambrian.guide.v1';
 
-/** A run read back (null: none, or nothing that reads as one). */
+/**
+ * A run read back (null: none, or nothing that reads as one).
+ *
+ * @param v - The value read.
+ * @returns The run, or null.
+ */
 export function checkRun(v: unknown): GuideRun | null {
   if (!v || typeof v !== 'object') return null;
   const o = v as Record<string, unknown>;

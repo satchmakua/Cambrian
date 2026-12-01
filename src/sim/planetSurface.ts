@@ -35,8 +35,10 @@ export interface PlanetSurface extends Surface {
   setSea(level: number): void;
   /** what grows at a place for the grazers and the filter feeders, with the sea where it stands now */
   foodAt(p: Place): { grass: number; algae: number };
-  /** which land a place is on, at the sea's own level (planetGround.ts's landsOf; −1: the sea), and the
-   *  homeland's */
+  /**
+   * which land a place is on, at the sea's own level (planetGround.ts's landsOf; −1: the sea), and the
+   * homeland's
+   */
   landOf(p: Place): number;
   readonly homeLand: number;
   /** the year's mean warmth at a place (°C) */
@@ -55,26 +57,45 @@ const PATCH_CELL = 24;
 const NORTH: Vec3 = [0, 1, 0];
 const EAST: Vec3 = [1, 0, 0];
 
-/** The way of reference at a unit vector: north, or (within a hair of a pole) toward +X. */
+/**
+ * The way of reference at a unit vector: north, or (within a hair of a pole) toward +X.
+ *
+ * @param u - The unit vector.
+ * @returns The way.
+ */
 function refAt(u: Vec3): Vec3 {
   return Math.abs(u[1]) < 0.999 ? tangent(u, NORTH) : tangent(u, EAST);
 }
 
-/** The way `bearing` round a unit vector points (0: the way of reference; a quarter turn: u × it). */
+/**
+ * The way `bearing` round a unit vector points (0: the way of reference; a quarter turn: u × it).
+ *
+ * @param u - The unit vector.
+ * @param bearing - The bearing, in radians.
+ * @returns The way.
+ */
 function dirAt(u: Vec3, bearing: number): Vec3 {
   return turn(u, refAt(u), bearing);
 }
 
 const isZero = (v: Vec3) => v[0] === 0 && v[1] === 0 && v[2] === 0;
 
-/** the grass a valley's land holds, on the mean (its meadows' 0.6 and its woods' 0.32, about half each),
- *  and its warmth (planetClimate.ts's VALLEY_CLIMATE) */
+/**
+ * the grass a valley's land holds, on the mean (its meadows' 0.6 and its woods' 0.32, about half each),
+ * and its warmth (planetClimate.ts's VALLEY_CLIMATE)
+ */
 const VALLEY_GRASS = 0.48;
 const VALLEY_WARMTH = 12;
 
-/** The homeland: of the planet's well-spread places on land and away from the poles, the one whose cap of
- *  `reach` holds nearest three parts land to one of water, its land about as rich in grass and as warm as the
- *  valley's (a valley's worth of meadow, wood and lake, not a desert's edge, a tundra or a jungle). */
+/**
+ * The homeland: of the planet's well-spread places on land and away from the poles, the one whose cap of
+ * `reach` holds nearest three parts land to one of water, its land about as rich in grass and as warm as the
+ * valley's (a valley's worth of meadow, wood and lake, not a desert's edge, a tundra or a jungle).
+ *
+ * @param g - The ground.
+ * @param reach - The homeland's reach, in radians.
+ * @returns The homeland's middle.
+ */
 function homeOf(g: PlanetGround, reach: number): Vec3 {
   let best: Vec3 = [1, 0, 0], score = -Infinity;
   const n = 400;
@@ -103,9 +124,15 @@ function homeOf(g: PlanetGround, reach: number): Vec3 {
   return best;
 }
 
-/** A planet's ground for a world: its surface, its fields' cells, and where its bushes grow (over the whole
- *  planet, as thick as the valley's). (It carries its seed's valley terrain as well, unused: the World keeps
- *  one for the valley's viewer.) */
+/**
+ * A planet's ground for a world: its surface, its fields' cells, and where its bushes grow (over the whole
+ * planet, as thick as the valley's). (It carries its seed's valley terrain as well, unused: the World keeps
+ * one for the valley's viewer.)
+ *
+ * @param spec - The spec.
+ * @param cap - The world's population cap.
+ * @returns The ground.
+ */
 export function makePlanet(spec: PlanetSpec, cap: number = MAX_POP): Ground {
   const surface = planetSurface(spec, cap);
   const share = (4 * Math.PI * spec.radius * spec.radius) / VALLEY_AREA;
@@ -129,6 +156,13 @@ function unitOf(p: Place): Vec3 {
   return normalize([p.x, p.y ?? 0, p.z]);
 }
 
+/**
+ * A planet's `Surface`: where bodies stand and swim on the sphere, how they move, and what grows there.
+ *
+ * @param spec - The spec.
+ * @param cap - The world's population cap, which sizes the homeland.
+ * @returns The surface.
+ */
 export function planetSurface(spec: PlanetSpec, cap: number = MAX_POP): PlanetSurface {
   const g = makePlanetGround(spec);
   const R = spec.radius;
@@ -157,7 +191,12 @@ export function planetSurface(spec: PlanetSpec, cap: number = MAX_POP): PlanetSu
     c.fz = f[2];
   };
   const dist = (a: Place, b: Place) => R * arc(raw(a), raw(b));
-  /** the straight-line reach of an arc of `r` over the ground */
+  /**
+   * the straight-line reach of an arc of `r` over the ground
+   *
+   * @param r - The arc, in bu.
+   * @returns The chord, in bu.
+   */
   const chord = (r: number) => 2 * R * Math.sin(Math.min(Math.PI, r / R) / 2);
   const sunAt = (time: number): Vec3 => rotate(homeMeridian, NORTH, -2 * Math.PI * (dayPhase(time) - 0.25));
   const height = (p: Place) => heightOn(g, unit(p));
@@ -195,7 +234,14 @@ export function planetSurface(spec: PlanetSpec, cap: number = MAX_POP): PlanetSu
   let members: Creature[] = [];
   const keyOf = (x: number, y: number, z: number, cell: number) =>
     ((Math.floor(x / cell) + 512) * 1024 + (Math.floor(y / cell) + 512)) * 1024 + (Math.floor(z / cell) + 512);
-  /** visit each cell of a grid within `h` of p along all three axes */
+  /**
+   * visit each cell of a grid within `h` of p along all three axes
+   *
+   * @param p - The place.
+   * @param h - The half-width, in bu.
+   * @param cell - The grid's cell size, in bu.
+   * @param visit - Called with each cell's key.
+   */
   const cellsAround = (p: Place, h: number, cell: number, visit: (key: number) => void) => {
     const x = p.x, y = p.y ?? 0, z = p.z;
     const i0 = Math.floor((x - h) / cell), i1 = Math.floor((x + h) / cell);
@@ -222,8 +268,14 @@ export function planetSurface(spec: PlanetSpec, cap: number = MAX_POP): PlanetSu
   };
 
   // --- the room bodies keep: the valley's footprints, laid in the first body's own tangent plane ------
-  /** the gap between two footprints, the pair's closest points left in ROOM_AT (in a's plane: x along its
-   *  right, z along its heading) — and that plane */
+  /**
+   * the gap between two footprints, the pair's closest points left in ROOM_AT (in a's plane: x along its
+   * right, z along its heading) — and that plane
+   *
+   * @param a - One creature.
+   * @param b - The other.
+   * @returns The gap and the plane.
+   */
   const gapOf = (a: Creature, b: Creature) => {
     const u = unit(a), fa = headOf(a), ea = cross(fa, u);
     const fa2 = footprintOf(a), fb2 = footprintOf(b);

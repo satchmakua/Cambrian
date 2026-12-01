@@ -44,6 +44,7 @@ function placedOf(id: string): Placed {
 /** how much of a panel's head stays on the screen, at least (px) */
 const KEEP = 48;
 
+/** A movable, foldable panel: its element, its head to drag, and its state. */
 export interface Panel<T extends HTMLElement> {
   /** the panel itself */
   ref: (el: T | null) => void;
@@ -53,6 +54,12 @@ export interface Panel<T extends HTMLElement> {
   fold: (v?: boolean) => void;
 }
 
+/**
+ * A panel the player can move and fold, its place kept by id.
+ *
+ * @param id - The panel's id.
+ * @returns The panel.
+ */
 export function usePanel<T extends HTMLElement = HTMLElement>(id: string): Panel<T> {
   const [placed, setPlaced] = useState<Placed>(() => placedOf(id));
   const el = useRef<T | null>(null);

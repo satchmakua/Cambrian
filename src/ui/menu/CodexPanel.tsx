@@ -3,7 +3,7 @@
  * the insight it earned and what it buys, the sandbox, and this week's challenge with a place to compare
  * result codes. The profile is kept in this browser; it can be written to a file and read back from one.
  */
-import { useMemo, useRef, useState } from 'react';
+import { type ReactElement, useMemo, useRef, useState } from 'react';
 import { DISCOVERIES } from '../../sim/discoveries';
 import { PLANET_PRESETS } from '../../sim/planetDesign';
 import { scenarioById, SCENARIOS } from '../../sim/scenarios';
@@ -28,7 +28,10 @@ function unlockName(u: Unlock): string {
 
 const resultWords = (r: Result) => `${r.won ? 'won' : 'lost'} on day ${r.day}, with ${r.found} discover${r.found === 1 ? 'y' : 'ies'}`;
 
-export function CodexPanel({ onPlay }: { onPlay: (c: Challenge) => void }) {
+/**
+ * The Codex screen: the discoveries made, the insight earned and what it unlocks, and the weekly challenge.
+ */
+export function CodexPanel({ onPlay }: { onPlay: (c: Challenge) => void }): ReactElement {
   const profile = useProfile();
   const hasGame = useStore((s) => s.hasGame);
   const current = useStore((s) => s.game);

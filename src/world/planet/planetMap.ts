@@ -13,6 +13,7 @@ import { biomeOn, type PlanetGround } from '../../sim/planetGround';
 import { BIOME_COLOUR } from '../../sim/palette';
 import type { Vec3 } from '../../sim/sphere';
 
+/** What a planet's map shows: the plates, a height ramp, and the like. */
 export interface MapOptions {
   /** the plates' edges drawn over it (continental red, oceanic orange) */
   plates?: boolean;
@@ -46,7 +47,14 @@ function ramp(t: number): [number, number, number] {
   return RAMP[RAMP.length - 1][1];
 }
 
-/** The map, `width` pixels across and half as high, as RGBA. */
+/**
+ * The map, `width` pixels across and half as high, as RGBA.
+ *
+ * @param ground - The planet's ground.
+ * @param width - The width, in pixels.
+ * @param o - What to show.
+ * @returns The pixels.
+ */
 export function planetMap(ground: PlanetGround, width: number, o: MapOptions = {}): Uint8ClampedArray {
   const b = ground.bake;
   const { grid: g, kind } = b;
@@ -102,8 +110,10 @@ export function planetMap(ground: PlanetGround, width: number, o: MapOptions = {
   return px;
 }
 
-/** What a planet is like, in numbers: each kind of ground's share of its land (largest first, by area),
- *  its lakes, how many of them a swimmer can leave by river, and the bu of streams and rivers. */
+/**
+ * What a planet is like, in numbers: each kind of ground's share of its land (largest first, by area),
+ * its lakes, how many of them a swimmer can leave by river, and the bu of streams and rivers.
+ */
 export interface PlanetFacts {
   land: number;
   grounds: { biome: string; share: number }[];
@@ -113,6 +123,12 @@ export interface PlanetFacts {
   checksum: string;
 }
 
+/**
+ * A planet's facts for the designer: its share of land, its biomes, its rivers.
+ *
+ * @param ground - The planet's ground.
+ * @returns The facts.
+ */
 export function planetFacts(ground: PlanetGround): PlanetFacts {
   const b = ground.bake, g = b.grid;
   const share = new Map<string, number>();

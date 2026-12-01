@@ -11,7 +11,13 @@ import { breed, die } from './population';
 import { COVER_MASS, hidden, nearestBush } from './behaviour';
 import { BLOWN, heedOf, temperOf } from './temper';
 
-/** Carry out the current action for one step: steer, move, and eat / bite / mate on arrival. */
+/**
+ * Carry out the current action for one step: steer, move, and eat / bite / mate on arrival.
+ *
+ * @param w - The world.
+ * @param c - The creature.
+ * @param dt - The step, in seconds.
+ */
 export function act(w: World, c: Creature, dt: number): void {
   const S = w.surface;
   const t = c.traits;
@@ -253,6 +259,11 @@ export function act(w: World, c: Creature, dt: number): void {
  * distant meal are flown; feeding, sleeping and courting happen on the ground. A hunter cruises in
  * high and stoops onto its prey from close range. It never sets down where it can't stand (over the
  * lake): it keeps flying — making for the shore if it had nowhere to go.
+ *
+ * @param w - The world.
+ * @param c - The flier.
+ * @param goal - Where it is going.
+ * @returns Where to fly, or null to stay on the ground.
  */
 function planFlight(w: World, c: Creature, goal: Place | null): Place | null {
   const S = w.surface;
@@ -301,7 +312,11 @@ function planFlight(w: World, c: Creature, goal: Place | null): Place | null {
   return goal;
 }
 
-/** The current action is finished or impossible — drop it and deliberate next step. */
+/**
+ * The current action is finished or impossible — drop it and deliberate next step.
+ *
+ * @param c - The creature.
+ */
 export function done(c: Creature): void {
   c.action = 'wander';
   c.target = -1;
@@ -341,7 +356,15 @@ function bite(w: World, a: Creature, b: Creature, dt: number): void {
 /** the ways a blocked body tries in turn (radians off its heading), before it gives up and stands */
 const SIDESTEPS = [0.9, -0.9, 1.8, -1.8, Math.PI];
 
-/** Turn toward the goal within the turn rate, then move — respecting habitat, terrain and bounds. */
+/**
+ * Turn toward the goal within the turn rate, then move — respecting habitat, terrain and bounds.
+ *
+ * @param w - The world.
+ * @param c - The creature.
+ * @param goal - Where it is going.
+ * @param pace - Its speed, as a share of its top speed.
+ * @param dt - The step, in seconds.
+ */
 function steer(w: World, c: Creature, goal: Place | null, pace: number, dt: number): void {
   const S = w.surface;
   const t = c.traits;
@@ -424,28 +447,56 @@ function steer(w: World, c: Creature, goal: Place | null, pace: number, dt: numb
 
 /** A glider's leap (bu): how high it gets off flat ground. */
 const GLIDE_LEAP = 1.4;
-/** forward over down: 2 at the least lift a glider has (0.4), 6 at the most (0.8) */
+/**
+ * forward over down: 2 at the least lift a glider has (0.4), 6 at the most (0.8)
+ *
+ * @param t - The flier's traits.
+ * @returns The glide ratio.
+ */
 function glideRatio(t: Traits): number {
   return 2 + 10 * Math.max(0, Math.min(0.4, t.lift - 0.4));
 }
 
 // --- room: bodies do not pass through each other ---------------------------------------------------
 
-/** Bodies on the ground ease apart where their footprints overlap: the lighter giving way, never where
- *  the one moved couldn't stand (the surface's own pass: see the valley's in valley.ts). */
-/** The share of the way a smoothing that goes `share` of it each of the world's own steps goes in a step of `dt`:
- *  `share` itself at the world's own step, and at a coarser one (a fast pass: fastForward.ts) as the world's own
- *  steps would go one after another, rather than `dt` times the rate at once (four times as far into a turn of
- *  speed, and a stop twice as sudden). */
+/**
+ * Bodies on the ground ease apart where their footprints overlap: the lighter giving way, never where
+ * the one moved couldn't stand (the surface's own pass: see the valley's in valley.ts).
+ */
+/**
+ * The share of the way a smoothing that goes `share` of it each of the world's own steps goes in a step of
+ * `dt`:
+ * `share` itself at the world's own step, and at a coarser one (a fast pass: fastForward.ts) as the world's
+ * own
+ * steps would go one after another, rather than `dt` times the rate at once (four times as far into a turn of
+ * speed, and a stop twice as sudden).
+ *
+ * @param share - The share per world step.
+ * @param dt - The step, in seconds.
+ * @returns The share for this step.
+ */
 export function eased(share: number, dt: number): number {
   return dt === STEP ? share : 1 - (1 - share) ** (dt / STEP);
 }
 
+/**
+ * Pushes creatures that overlap apart, for one step (the surface's own rule).
+ *
+ * @param w - The world.
+ * @param dt - The step, in seconds.
+ */
 export function keepRoom(w: World, dt: number): void {
   w.surface.keepRoom(w, dt);
 }
 
-/** How far apart two creatures' footprints are, less the room they keep (negative: they overlap by that much). */
+/**
+ * How far apart two creatures' footprints are, less the room they keep (negative: they overlap by that much).
+ *
+ * @param w - The world.
+ * @param a - One creature.
+ * @param b - The other.
+ * @returns The gap, in bu.
+ */
 export function footprintGap(w: World, a: Creature, b: Creature): number {
   return w.surface.footprintGap(a, b);
 }

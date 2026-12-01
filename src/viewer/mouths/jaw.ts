@@ -14,19 +14,28 @@ import { createContext } from 'react';
 import * as THREE from 'three';
 import type { Vec3 } from '../../engine/genome';
 
+/** How far a jaw stands open. */
 export interface JawControl {
   open: number;
 }
 
 export const JawContext = createContext<JawControl | null>(null);
 
+/** A lower jaw's hinge: its pivot, its axis, and the turn from the built pose to shut. */
 export interface Hinge {
   pivot: THREE.Vector3;
   axis: THREE.Vector3; // unit; rotating the lower jaw by +close about it shuts the mouth
   close: number; // radians from the built pose to closed
 }
 
-/** Hinge for a lower jaw given the node-relative upper & lower lip rows (corner → corner). */
+/**
+ * Hinge for a lower jaw given the node-relative upper & lower lip rows (corner → corner).
+ *
+ * @param upper - The upper lip row.
+ * @param lower - The lower lip row.
+ * @param aim - The mouth's aim.
+ * @returns The hinge, or null.
+ */
 export function hingeOf(upper: { p: Vec3 }[], lower: { p: Vec3 }[], aim: Vec3): Hinge | null {
   if (upper.length < 3 || lower.length < 3) return null;
   const a = new THREE.Vector3(...upper[0].p).add(new THREE.Vector3(...lower[0].p)).multiplyScalar(0.5);
@@ -62,7 +71,13 @@ export function hingeOf(upper: { p: Vec3 }[], lower: { p: Vec3 }[], aim: Vec3): 
 const Q = new THREE.Quaternion();
 const P = new THREE.Vector3();
 
-/** Pose a lower-jaw group for an `open` amount (0 closed · 1 as built · >1 wider). */
+/**
+ * Pose a lower-jaw group for an `open` amount (0 closed · 1 as built · >1 wider).
+ *
+ * @param group - The lower jaw's group.
+ * @param h - Its hinge.
+ * @param open - How far open.
+ */
 export function poseJaw(group: THREE.Object3D, h: Hinge, open: number): void {
   const angle = h.close * (1 - open);
   Q.setFromAxisAngle(h.axis, angle);

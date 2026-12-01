@@ -4,7 +4,7 @@
  * or branch from that ancestor. Rendered as lightweight SVG — NOT 9 more WebGL
  * canvases — so a deep lineage stays cheap.
  */
-import { useMemo } from 'react';
+import { type ReactElement, useMemo } from 'react';
 import { layoutTree, rootId, type LineageNodes } from '../engine/lineage';
 import type { Palette } from '../engine/genome';
 
@@ -13,6 +13,7 @@ const DY = 44; // px per row
 const PAD = 22;
 const R = 10;
 
+/** The lineage as a family tree in SVG; a click on a node selects it. */
 export function LineageTree({
   nodes,
   currentId,
@@ -21,7 +22,7 @@ export function LineageTree({
   nodes: LineageNodes;
   currentId: string;
   onSelect: (id: string) => void;
-}) {
+}): ReactElement | null {
   const root = rootId(nodes);
   const layout = useMemo(() => (root ? layoutTree(nodes, root) : null), [nodes, root]);
   if (!layout || !root) return null;

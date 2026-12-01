@@ -33,11 +33,14 @@ import { checkDesign, PLANET_CAPS, type PlanetDesign } from '../sim/planetDesign
 import { WEEK } from './challenge';
 export type { CastEntry, Ecosystem, PlanetDesign };
 
-/** Where the browser keeps the game in progress (the breeder's side: store.ts). Its being there at all says
- *  this browser has played before. */
+/**
+ * Where the browser keeps the game in progress (the breeder's side: store.ts). Its being there at all says
+ * this browser has played before.
+ */
 export const SESSION_KEY = 'cambrian.session.v2c'; // bumped for the M12 covering genes
 export const ECOSYSTEMS: readonly Ecosystem[] = ['standard', 'sparse', 'empty'];
 
+/** A game's set-up: its world's seed, ecosystem, cast, kind and design. */
 export interface GameSetup {
   worldSeed: number;
   ecosystem: Ecosystem;
@@ -47,11 +50,15 @@ export interface GameSetup {
   capacity?: number;
   /** the scenario the valley is played as (see sim/scenarios.ts; absent: none) */
   scenario?: string;
-  /** a planet, made from this design and the seed (sim/planetDesign.ts; absent: a valley). Its capacity may
-   *  be any of PLANET_CAPS. */
+  /**
+   * a planet, made from this design and the seed (sim/planetDesign.ts; absent: a valley). Its capacity may
+   * be any of PLANET_CAPS.
+   */
   planet?: PlanetDesign;
-  /** the weekly challenge this game is ("2026-W48", ui/challenge.ts; absent: none). Its seed, scenario and
-   *  planet are the week's, set above. */
+  /**
+   * the weekly challenge this game is ("2026-W48", ui/challenge.ts; absent: none). Its seed, scenario and
+   * planet are the week's, set above.
+   */
   challenge?: string;
 }
 
@@ -80,6 +87,7 @@ export interface SaveSummary {
   species: number | null;
 }
 
+/** What a save list shows of a save: its id, name, time, set-up and summary. */
 export interface SaveHeader {
   id: string;
   name: string;
@@ -88,6 +96,7 @@ export interface SaveHeader {
   summary: SaveSummary;
 }
 
+/** A whole saved game: its header, the breeder's lineage, and the world. */
 export interface SavedGame extends SaveHeader {
   format: typeof SAVE_FORMAT;
   v: number;
@@ -98,7 +107,13 @@ export interface SavedGame extends SaveHeader {
 
 // --- names, ids, words ---------------------------------------------------------------------------
 
-/** A save's name as typed: trimmed, single-spaced, never empty, never longer than the list can show. */
+/**
+ * A save's name as typed: trimmed, single-spaced, never empty, never longer than the list can show.
+ *
+ * @param raw - The name as typed.
+ * @param fallback - The name for an empty one.
+ * @returns The name.
+ */
 export function cleanName(raw: string, fallback = 'Untitled game'): string {
   const s = raw.replace(/\s+/g, ' ').trim().slice(0, NAME_MAX).trim();
   return s || fallback;
@@ -106,12 +121,23 @@ export function cleanName(raw: string, fallback = 'Untitled game'): string {
 
 /** A new slot id: the time it was made and a serial (two saves in one millisecond stay distinct). */
 let SERIAL = 0;
+/**
+ * A new slot's id, from the time and a counter.
+ *
+ * @param now - The time, in epoch milliseconds.
+ * @returns The id.
+ */
 export function newSaveId(now: number): string {
   SERIAL = (SERIAL + 1) % 1296;
   return `s${Math.floor(now).toString(36)}${SERIAL.toString(36).padStart(2, '0')}`;
 }
 
-/** "Game 3" — the first such name the list doesn't already hold. */
+/**
+ * "Game 3" — the first such name the list doesn't already hold.
+ *
+ * @param taken - The names already used.
+ * @returns The name.
+ */
 export function nextGameName(taken: readonly string[]): string {
   const used = new Set(taken.map((n) => n.toLowerCase()));
   for (let i = 1; ; i++) {
@@ -120,14 +146,25 @@ export function nextGameName(taken: readonly string[]): string {
   }
 }
 
-/** One line for a list: "Generation 12 canid · Day 5, 43 alive in 8 species". */
+/**
+ * One line for a list: "Generation 12 canid · Day 5, 43 alive in 8 species".
+ *
+ * @param s - The save's summary.
+ * @param planet - Whether its world is a planet.
+ * @returns The line.
+ */
 export function describeSave(s: SaveSummary, planet = false): string {
   const breed = `Generation ${s.generation} ${s.kind}`;
   if (s.day === null) return `${breed} · ${planet ? 'planet' : 'valley'} not yet visited`;
   return `${breed} · ${planet ? 'a planet, ' : ''}Day ${s.day}, ${s.population ?? 0} alive in ${s.species ?? 0} species`;
 }
 
-/** A file name for an exported save: its name made safe, and the day it was saved. */
+/**
+ * A file name for an exported save: its name made safe, and the day it was saved.
+ *
+ * @param h - The save's name and time.
+ * @returns The file name.
+ */
 export function saveFileName(h: Pick<SaveHeader, 'name' | 'savedAt'>): string {
   const slug = h.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'game';
   const d = new Date(h.savedAt);
@@ -135,13 +172,24 @@ export function saveFileName(h: Pick<SaveHeader, 'name' | 'savedAt'>): string {
   return `cambrian-${slug}-${day}.json`;
 }
 
-/** Newest first; ties by name, so the order never flickers. */
+/**
+ * Newest first; ties by name, so the order never flickers.
+ *
+ * @param list - The saves.
+ * @returns The sorted saves.
+ */
 export function sortSaves<T extends Pick<SaveHeader, 'savedAt' | 'name'>>(list: readonly T[]): T[] {
   return [...list].sort((a, b) => b.savedAt - a.savedAt || a.name.localeCompare(b.name));
 }
 
 // --- writing and reading a save ------------------------------------------------------------------
 
+/**
+ * A saved game, put together from its parts.
+ *
+ * @param args - The slot's id, name and time, the set-up, the summary, the breeder's lineage and the world.
+ * @returns The save.
+ */
 export function packGame(args: { id: string; name: string; savedAt: number; setup: GameSetup; summary: SaveSummary; breeder: BreederSave; world: string | null }): SavedGame {
   return {
     format: SAVE_FORMAT,
@@ -156,10 +204,22 @@ export function packGame(args: { id: string; name: string; savedAt: number; setu
   };
 }
 
+/**
+ * A save's header.
+ *
+ * @param g - The save.
+ * @returns The header.
+ */
 export function headerOf(g: SavedGame): SaveHeader {
   return { id: g.id, name: g.name, savedAt: g.savedAt, setup: g.setup, summary: g.summary };
 }
 
+/**
+ * A save as JSON.
+ *
+ * @param g - The save.
+ * @returns The JSON.
+ */
 export function serializeSave(g: SavedGame): string {
   return JSON.stringify(g);
 }
@@ -171,7 +231,12 @@ const fail = (why: string): never => {
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 
-/** A set-up read from a save, a file or the browser, checked field by field. */
+/**
+ * A set-up read from a save, a file or the browser, checked field by field.
+ *
+ * @param v - The value read.
+ * @returns The set-up.
+ */
 export function checkSetup(v: unknown): GameSetup {
   if (!isObj(v)) return { ...DEFAULT_SETUP };
   const out: GameSetup = {
@@ -191,17 +256,27 @@ export function checkSetup(v: unknown): GameSetup {
   return out;
 }
 
-/** A lineage id is the breeder's counter ("0", "1", …): nothing else is one — so a name like
- *  "constructor" or "__proto__" can never be looked up in the node map as if it were a creature. */
+/**
+ * A lineage id is the breeder's counter ("0", "1", …): nothing else is one — so a name like
+ * "constructor" or "__proto__" can never be looked up in the node map as if it were a creature.
+ */
 const NODE_ID = /^\d{1,15}$/;
 /** A menagerie cell is "column:row". */
 const CELL_KEY = /^\d{1,2}:\d{1,2}$/;
 const GENERATION_MAX = 1e9;
-/** The highest number a lineage read from a file may be counting from. No game the breeder makes
- *  comes within a millionth of it; a file past it has had its numbering tampered with or damaged. */
+/**
+ * The highest number a lineage read from a file may be counting from. No game the breeder makes
+ * comes within a millionth of it; a file past it has had its numbering tampered with or damaged.
+ */
 const COUNTER_MAX = 1e9;
 
-/** The same family tree numbered from 0, in the order its creatures were made (their ids' order). */
+/**
+ * The same family tree numbered from 0, in the order its creatures were made (their ids' order).
+ *
+ * @param nodes - The family tree.
+ * @param currentId - The current creature's id.
+ * @returns The renumbered tree and the current id.
+ */
 function renumbered(nodes: LineageNodes, currentId: string): { nodes: LineageNodes; currentId: string } {
   const order = Object.keys(nodes).sort((a, b) => Number(a) - Number(b) || (a < b ? -1 : 1));
   const to = new Map(order.map((id, i) => [id, String(i)]));
@@ -296,8 +371,13 @@ function checkSummary(v: unknown, breeder: BreederSave): SaveSummary {
   };
 }
 
-/** A save from parsed data, checked — or a readable error. (The World inside it is checked when it is
- *  opened: building a valley to validate a list entry would cost a second a save.) */
+/**
+ * A save from parsed data, checked — or a readable error. (The World inside it is checked when it is
+ * opened: building a valley to validate a list entry would cost a second a save.)
+ *
+ * @param v - The parsed data.
+ * @returns The save.
+ */
 export function checkSave(v: unknown): SavedGame {
   if (!isObj(v) || v.format !== SAVE_FORMAT) return fail('This is not a Cambrian saved game.');
   if (v.v !== SAVE_V) return fail(`This save is version ${String(v.v)}; this build reads version ${SAVE_V}.`);
@@ -316,7 +396,12 @@ export function checkSave(v: unknown): SavedGame {
   };
 }
 
-/** A save from the text of a file. */
+/**
+ * A save from the text of a file.
+ *
+ * @param text - The file's text.
+ * @returns The save.
+ */
 export function parseSave(text: string): SavedGame {
   let v: unknown;
   try {
@@ -341,7 +426,11 @@ export interface SaveStore {
   readonly durable: boolean;
 }
 
-/** A store in memory: the fallback where the browser has no database to give, and the tests' store. */
+/**
+ * A store in memory: the fallback where the browser has no database to give, and the tests' store.
+ *
+ * @returns The store.
+ */
 export function memoryStore(): SaveStore {
   const bodies = new Map<string, string>();
   const headers = new Map<string, SaveHeader>();
@@ -366,8 +455,14 @@ export function memoryStore(): SaveStore {
 const DB_NAME = 'cambrian';
 const DB_VERSION = 1;
 
-/** The browser's IndexedDB: a `headers` store (small, listed) and a `bodies` store (large, read one at
- *  a time), written together in one transaction. */
+/**
+ * The browser's IndexedDB: a `headers` store (small, listed) and a `bodies` store (large, read one at
+ * a time), written together in one transaction.
+ *
+ * @param factory - The browser's IndexedDB.
+ * @param dbName - The database's name.
+ * @returns The store.
+ */
 export function idbStore(factory: IDBFactory, dbName = DB_NAME): SaveStore {
   let opening: Promise<IDBDatabase> | null = null;
   const open = (): Promise<IDBDatabase> => {
@@ -426,8 +521,12 @@ export function idbStore(factory: IDBFactory, dbName = DB_NAME): SaveStore {
 
 let STORE: SaveStore | null = null;
 
-/** The page's save store: the browser's database where there is one, else memory (saves then last
- *  until the page closes — the list says so). */
+/**
+ * The page's save store: the browser's database where there is one, else memory (saves then last
+ * until the page closes — the list says so).
+ *
+ * @returns The store.
+ */
 export function saveStore(): SaveStore {
   if (!STORE) {
     const f = typeof indexedDB !== 'undefined' ? indexedDB : null;

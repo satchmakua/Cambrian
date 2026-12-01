@@ -17,13 +17,16 @@
  * Everything here but the store itself is pure (sanitising a stored blob, naming the preset a set of
  * options matches, deriving the budgets), and tested headlessly.
  */
-import { create } from 'zustand';
+import { create, type StoreApi, type UseBoundStore } from 'zustand';
 
 export const SETTINGS_KEY = 'cambrian.settings.v1';
 
+/** A named level of graphics options. */
 export type QualityPreset = 'low' | 'medium' | 'high';
+/** How much detail a creature is drawn with. */
 export type CreatureDetail = 'low' | 'medium' | 'high';
 
+/** The graphics options: the preset they came from, and each option. */
 export interface GraphicsSettings {
   /** the named level these options came from — 'custom' once one of them was changed by hand */
   preset: QualityPreset | 'custom';
@@ -35,14 +38,17 @@ export interface GraphicsSettings {
   /** how much of the rain, the snow and the insects is drawn: 0.25 … 1 */
   weather: number;
   creatureDetail: CreatureDetail;
-  /** the game may lower the quality itself on a machine that draws slowly — until the player sets a
-   *  graphics option by hand, which it then leaves alone */
+  /**
+   * the game may lower the quality itself on a machine that draws slowly — until the player sets a
+   * graphics option by hand, which it then leaves alone
+   */
   auto: boolean;
 }
 
 /** The graphics options a level sets (everything but its name and the `auto` switch). */
 export type GraphicsOptions = Omit<GraphicsSettings, 'preset' | 'auto'>;
 
+/** The sound options. */
 export interface AudioSettings {
   /** the World's ambience and calls (starts on a click — browsers require one) */
   sound: boolean;
@@ -52,6 +58,7 @@ export interface AudioSettings {
   narration: boolean;
 }
 
+/** The gameplay options. */
 export interface GameplaySettings {
   /** how often the running world is kept, in minutes (0: only when leaving) */
   autosaveMinutes: number;
@@ -65,8 +72,10 @@ export interface GameplaySettings {
   moments: boolean;
 }
 
-/** Why the game lowered the graphics itself: the browser draws without a graphics card, or the first
- *  frames were measured slow. */
+/**
+ * Why the game lowered the graphics itself: the browser draws without a graphics card, or the first
+ * frames were measured slow.
+ */
 export type LoweredReason = 'software' | 'slow';
 
 /** What the game did to the graphics on its own, and whether the player has been told. */
@@ -75,6 +84,7 @@ export interface GraphicsNotice {
   seen: boolean;
 }
 
+/** Every option: graphics, sound and gameplay, and the notice about lowered graphics. */
 export interface Settings {
   graphics: GraphicsSettings;
   audio: AudioSettings;
@@ -103,7 +113,12 @@ export const DEFAULT_SETTINGS: Settings = {
 /** Safe mode's graphics: the least of everything. */
 export const SAFE_GRAPHICS: GraphicsOptions = { ...PRESETS.low, renderScale: 0.75, weather: 0.25 };
 
-/** Does this page address (its query string) ask for safe mode? */
+/**
+ * Does this page address (its query string) ask for safe mode?
+ *
+ * @param search - The query string.
+ * @returns True when it does.
+ */
 export function isSafeUrl(search: string): boolean {
   return new URLSearchParams(search).get('safe') === '1';
 }
@@ -116,6 +131,9 @@ export const SAFE = typeof location !== 'undefined' && isSafeUrl(location.search
  * scripts/shoot.mjs)? Such a page is drawn at the kept quality as it is — the game lowers nothing
  * itself — or every capture taken without a graphics card would be of the Low creature: no fur pile,
  * no shadow.
+ *
+ * @param search - The query string.
+ * @returns True when it does.
  */
 export function isHarnessUrl(search: string): boolean {
   const q = new URLSearchParams(search);
@@ -125,7 +143,13 @@ export function isHarnessUrl(search: string): boolean {
 /** A capture harness's page (dev only). */
 export const HARNESS = import.meta.env.DEV && typeof location !== 'undefined' && isHarnessUrl(location.search);
 
-/** The lower of two sets of options, option by option. */
+/**
+ * The lower of two sets of options, option by option.
+ *
+ * @param a - One set.
+ * @param b - The other.
+ * @returns The lower set.
+ */
 export function lowerOf(a: GraphicsOptions, b: GraphicsOptions): GraphicsOptions {
   const detail: CreatureDetail[] = ['low', 'medium', 'high'];
   return {
@@ -137,7 +161,12 @@ export function lowerOf(a: GraphicsOptions, b: GraphicsOptions): GraphicsOptions
   };
 }
 
-/** Which named level these options are, or 'custom'. */
+/**
+ * Which named level these options are, or 'custom'.
+ *
+ * @param g - The options.
+ * @returns The level.
+ */
 export function presetOf(g: GraphicsOptions): QualityPreset | 'custom' {
   for (const name of ['low', 'medium', 'high'] as const) {
     const p = PRESETS[name];
@@ -154,6 +183,9 @@ const nearest = (v: number, choices: readonly number[]): number => choices.reduc
  * Settings from whatever was stored: every field checked and clamped, anything missing or malformed
  * taking its default — an old or a hand-edited blob can never put the game in a state the options
  * screen can't show.
+ *
+ * @param raw - What was stored.
+ * @returns The settings.
  */
 export function sanitize(raw: unknown): Settings {
   const D = DEFAULT_SETTINGS;
@@ -189,8 +221,10 @@ export function sanitize(raw: unknown): Settings {
 
 // --- what the renderers read ---------------------------------------------------------------------
 
-/** Concrete budgets, derived from the graphics options. Add a field here to give a renderer a new
- *  dial; `qualityOf` decides what each level sets it to. */
+/**
+ * Concrete budgets, derived from the graphics options. Add a field here to give a renderer a new
+ * dial; `qualityOf` decides what each level sets it to.
+ */
 export interface RenderQuality {
   /** canvases cap their pixel ratio here (and at their own ceiling) */
   dprMax: number;
@@ -213,16 +247,26 @@ export interface RenderQuality {
   heroSkin: 'high' | 'low';
   /** the hero's soft ground shadow, px a side (0: none) */
   contactShadow: number;
-  /** a coat's relief (scales, plates, feathers) is lit from its slope measured at every pixel — clean
-   *  edges, at three times the relief's cost — rather than once per 2x2 block of pixels */
+  /**
+   * a coat's relief (scales, plates, feathers) is lit from its slope measured at every pixel — clean
+   * edges, at three times the relief's cost — rather than once per 2x2 block of pixels
+   */
   fineRelief: boolean;
-  /** layers of shell fur over a furred coat in the close-up views (0: none — the painted coat alone).
-   *  Each is one more pass of the whole body: on a slow machine, most of a frame */
+  /**
+   * layers of shell fur over a furred coat in the close-up views (0: none — the painted coat alone).
+   * Each is one more pass of the whole body: on a slow machine, most of a frame
+   */
   furShells: number;
 }
 
 const FULL = { grass: 17000, flowers: 900, precipitation: 9000, stars: 2500 };
 
+/**
+ * The render budgets the graphics options call for.
+ *
+ * @param g - The options.
+ * @returns The budgets.
+ */
 export function qualityOf(g: GraphicsOptions): RenderQuality {
   const detail = g.creatureDetail;
   return {
@@ -243,8 +287,14 @@ export function qualityOf(g: GraphicsOptions): RenderQuality {
   };
 }
 
-/** A canvas's pixel-ratio prop: the display's own ratio, between 1 and the cap (a cap under 1 is a
- *  fixed, coarser buffer). `ceiling` is the canvas's own limit — a litter of nine needs less than a hero. */
+/**
+ * A canvas's pixel-ratio prop: the display's own ratio, between 1 and the cap (a cap under 1 is a
+ * fixed, coarser buffer). `ceiling` is the canvas's own limit — a litter of nine needs less than a hero.
+ *
+ * @param q - The render budgets.
+ * @param ceiling - The canvas's own limit.
+ * @returns The prop.
+ */
 export function dprOf(q: RenderQuality, ceiling = 2): number | [number, number] {
   const cap = Math.min(q.dprMax, ceiling);
   return cap < 1 ? cap : [1, cap];
@@ -295,8 +345,12 @@ interface SettingsStore extends Settings {
  * The settings store. In safe mode it starts from the lowest graphics whatever is kept, the game
  * adjusts nothing itself, and nothing is written: the visit leaves the kept options as it found them.
  * `adjusts: false` (a capture harness's page) only stops the game lowering the quality itself.
+ *
+ * @param safe - Whether the visit is in safe mode.
+ * @param adjusts - Whether the game may lower the quality itself.
+ * @returns The store.
  */
-export function createSettingsStore(safe = false, adjusts = true) {
+export function createSettingsStore(safe = false, adjusts = true): UseBoundStore<StoreApi<SettingsStore>> {
   return create<SettingsStore>((set, get) => {
     const apply = (next: Settings) => {
       const clean = sanitize(next);
@@ -332,12 +386,20 @@ export function createSettingsStore(safe = false, adjusts = true) {
 
 export const useSettings = createSettingsStore(SAFE, !HARNESS);
 
-/** The render budgets, for a component (re-renders when an option changes). */
+/**
+ * The render budgets, for a component (re-renders when an option changes).
+ *
+ * @returns The budgets.
+ */
 export function useQuality(): RenderQuality {
   return useSettings((s) => s.quality);
 }
 
-/** The render budgets, read once (a frame loop, a module outside React). */
+/**
+ * The render budgets, read once (a frame loop, a module outside React).
+ *
+ * @returns The budgets.
+ */
 export function getQuality(): RenderQuality {
   return useSettings.getState().quality;
 }

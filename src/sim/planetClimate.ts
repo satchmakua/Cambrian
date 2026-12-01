@@ -28,6 +28,7 @@
 import { fbm } from './noise3';
 import { apronOf, cellIndex, makeGrid, sampleAt, type CubeGrid } from './cubeGrid';
 
+/** What a planet's climate is worked out from: its radius and relief, and its warmth and wetness offsets. */
 export interface ClimateSettings {
   /** the planet's radius (bu) */
   radius: number;
@@ -39,6 +40,7 @@ export interface ClimateSettings {
   salt: number;
 }
 
+/** A planet's climate, per cell: its yearly mean temperature, its rain and its wind. */
 export interface Climate {
   /** each cell's yearly mean temperature (°C) */
   T: Float32Array;
@@ -48,48 +50,88 @@ export interface Climate {
   wind: Float32Array;
 }
 
-/** The sun's yearly warmth at a latitude (radians) at sea level (°C), before noise: 26° at the equator,
- *  about 10 at 45°, freezing near 60, −20 at the poles. */
+/**
+ * The sun's yearly warmth at a latitude (radians) at sea level (°C), before noise: 26° at the equator,
+ * about 10 at 45°, freezing near 60, −20 at the poles.
+ *
+ * @param lat - The latitude, in radians.
+ * @returns The warmth, in degrees C.
+ */
 export function sunWarmth(lat: number): number {
   return -20 + 46 * Math.pow(Math.max(0, Math.cos(lat)), 1.25);
 }
 
-/** how much colder (°C) the ground is for each bu it stands above the sea: its highest ground some 21° below
- *  the shore, whatever the relief */
-export const lapseOf = (relief: number) => 21 / Math.max(4, relief);
+/**
+ * how much colder (°C) the ground is for each bu it stands above the sea: its highest ground some 21° below
+ * the shore, whatever the relief
+ *
+ * @param relief - The planet's relief, in bu.
+ * @returns The degrees C per bu.
+ */
+export const lapseOf = (relief: number): number => 21 / Math.max(4, relief);
 
-/** the wet belts and the dry: the equator's rains, the horse latitudes' drought, the middle latitudes'
- *  fronts, the polar dry (a multiplier on the rain that falls from the air going by) */
+/**
+ * the wet belts and the dry: the equator's rains, the horse latitudes' drought, the middle latitudes'
+ * fronts, the polar dry (a multiplier on the rain that falls from the air going by)
+ *
+ * @param lat - The latitude, in radians.
+ * @returns The multiplier.
+ */
 function belt(lat: number): number {
   const a = Math.abs(lat);
   return 0.85 * Math.exp(-((a / 0.26) ** 2)) + 0.6 * Math.exp(-(((a - 0.95) / 0.3) ** 2)) + 0.35;
 }
 
-/** how much water air holds at a temperature (a share of what it holds at 20°): more the warmer, if less
- *  steeply than the Clausius–Clapeyron relation's seven percent a degree (at that, the fronts that carry
- *  rain into cold lands not being modelled, every boreal forest came out a desert) */
+/**
+ * how much water air holds at a temperature (a share of what it holds at 20°): more the warmer, if less
+ * steeply than the Clausius–Clapeyron relation's seven percent a degree (at that, the fronts that carry
+ * rain into cold lands not being modelled, every boreal forest came out a desert)
+ *
+ * @param t - The temperature, in degrees C.
+ * @returns The share.
+ */
 const holds = (t: number) => Math.min(1.8, Math.exp(0.045 * (t - 20)));
 
 /** how many times the air is passed on: enough to cross the widest land the rain reaches */
 const PASSES = 120;
 /** rain (mm a year) for a share of the air's water let fall each step */
 const MM = 36000;
-/** the share of the air's water let fall each step as it goes by (× its belt), and the share that climbing
- *  a bu wrings out */
+/**
+ * the share of the air's water let fall each step as it goes by (× its belt), and the share that climbing
+ * a bu wrings out
+ */
 const DRIZZLE = 0.022;
 const CLIMB = 0.11;
-/** the storms: how much of the sea's water they bring ashore each step at the coast, and how far inland
- *  that falls away (bu, to a third) */
+/**
+ * the storms: how much of the sea's water they bring ashore each step at the coast, and how far inland
+ * that falls away (bu, to a third)
+ */
 const STORMS = 0.16;
 const STORM_REACH = 150;
 
-/** a place's warmth at sea level (°C): its latitude's, the planet's offset, and a little noise */
+/**
+ * a place's warmth at sea level (°C): its latitude's, the planet's offset, and a little noise
+ *
+ * @param x - The place's x, on the unit sphere.
+ * @param y - Its y.
+ * @param z - Its z.
+ * @param s - The climate's settings.
+ * @returns The warmth, in degrees C.
+ */
 function warmthAt(x: number, y: number, z: number, s: ClimateSettings): number {
   const lat = Math.asin(Math.max(-1, Math.min(1, y)));
   return sunWarmth(lat) + 12 * s.temperature + (fbm(x * 3.1, y * 3.1, z * 3.1, s.salt, 3) - 0.5) * 6;
 }
 
-/** The wind at a place (a tangent, as long as it blows hard): its band's, turned by noise. */
+/**
+ * The wind at a place (a tangent, as long as it blows hard): its band's, turned by noise.
+ *
+ * @param x - The place's x, on the unit sphere.
+ * @param y - Its y.
+ * @param z - Its z.
+ * @param salt - The noise's salt.
+ * @returns The wind.
+ */
 function windAt(x: number, y: number, z: number, salt: number): [number, number, number] {
   const lat = Math.asin(Math.max(-1, Math.min(1, y)));
   const a = Math.abs(lat);
@@ -105,13 +147,28 @@ function windAt(x: number, y: number, z: number, salt: number): [number, number,
 }
 
 const GRIDS = new Map<number, CubeGrid>();
-/** the air's grid (the same for every planet of its size) */
+/**
+ * the air's grid (the same for every planet of its size)
+ *
+ * @param N - The cells along a face's edge.
+ * @returns The grid.
+ */
 function airGrid(N: number): CubeGrid {
   let c = GRIDS.get(N);
   if (!c) GRIDS.set(N, (c = makeGrid(N, 0)));
   return c;
 }
 
+/**
+ * Works out a planet's climate over its grid: the warmth by latitude and height, and the rain the winds carry
+ * in off the sea and the ranges wring out.
+ *
+ * @param g - The grid.
+ * @param h - Each cell's height, in bu.
+ * @param sea - Which cells are sea.
+ * @param s - The climate's settings.
+ * @returns The climate.
+ */
 export function climateOn(g: CubeGrid, h: ArrayLike<number>, sea: Uint8Array, s: ClimateSettings): Climate {
   const n = g.count, pt = g.pt;
   const lapse = lapseOf(s.relief);
@@ -247,8 +304,14 @@ export function climateOn(g: CubeGrid, h: ArrayLike<number>, sea: Uint8Array, s:
 
 // --- what grows on it ------------------------------------------------------------------------------
 
-/** Lieth's Miami model: a year's growth (g/m²) in a climate, the lower of what its warmth and its rain
- *  allow, each saturating toward 3000. */
+/**
+ * Lieth's Miami model: a year's growth (g/m²) in a climate, the lower of what its warmth and its rain
+ * allow, each saturating toward 3000.
+ *
+ * @param t - The yearly mean temperature, in degrees C.
+ * @param p - The yearly rain, in mm.
+ * @returns The growth, in g/m².
+ */
 export function npp(t: number, p: number): number {
   const byWarmth = 3000 / (1 + Math.exp(1.315 - 0.119 * t));
   const byRain = 3000 * (1 - Math.exp(-0.000664 * Math.max(0, p)));
@@ -259,13 +322,24 @@ export function npp(t: number, p: number): number {
 export const VALLEY_CLIMATE = { T: 12, P: 800 };
 const VALLEY_NPP = npp(VALLEY_CLIMATE.T, VALLEY_CLIMATE.P);
 
-/** How much grows in a climate, against the valley's meadow (1 there; a desert's a fifth, a rainforest's
- *  about twice), held under 2. */
+/**
+ * How much grows in a climate, against the valley's meadow (1 there; a desert's a fifth, a rainforest's
+ * about twice), held under 2.
+ *
+ * @param t - The yearly mean temperature, in degrees C.
+ * @param p - The yearly rain, in mm.
+ * @returns The lushness.
+ */
 export function lushness(t: number, p: number): number {
   return Math.min(2, npp(t, p) / VALLEY_NPP);
 }
 
-/** …and in its water: warmer seas and lakes richer, colder ones poorer (1 at the valley's 12°). */
+/**
+ * …and in its water: warmer seas and lakes richer, colder ones poorer (1 at the valley's 12°).
+ *
+ * @param t - The water's yearly mean temperature, in degrees C.
+ * @returns The lushness.
+ */
 export function waterLushness(t: number): number {
   const byWarmth = (x: number) => 3000 / (1 + Math.exp(1.315 - 0.119 * x));
   return Math.min(1.3, Math.max(0.3, byWarmth(t) / byWarmth(VALLEY_CLIMATE.T)));

@@ -15,7 +15,7 @@
  * Geometry is authored NODE-RELATIVE (world minus the mouth node's rest position, no rotation), so
  * the feature group's per-frame translation carries the beak with the animated head.
  */
-import { useEffect, useMemo } from 'react';
+import { type ReactElement, useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import type { Phenotype } from '../../engine/grow';
 import type { Vec3 } from '../../engine/genome';
@@ -26,6 +26,7 @@ import { buildMouthRing, hash01, mouthSpec, type MouthSample, type MouthSpec, ty
 import { sweepTube } from '../sweep';
 import { INTERIOR } from './palette';
 
+/** Everything a beak draws, node-relative: its cere, its mandibles and its gape. */
 export interface BeakBuild {
   spec: MouthSpec;
   r: number;
@@ -41,8 +42,10 @@ export interface BeakBuild {
   lowerLen: number;
   hook: number; // tip pull-down (world units) — 0.25r..0.6r
   hooked: boolean; // a stout, hooked bill: two-toned, yellow at the root to slate at the tip
-  /** the bill's own frame: `dir` runs out along the beak (mostly the head's forward, a little down
-   *  toward the mouth aim), `up` is its top side */
+  /**
+   * the bill's own frame: `dir` runs out along the beak (mostly the head's forward, a little down
+   * toward the mouth aim), `up` is its top side
+   */
   dir: Vec3;
   up: Vec3;
 }
@@ -51,6 +54,12 @@ export interface BeakBuild {
  * Pure builder — all geometry from the phenotype, deterministic, headless. Returns null when the
  * node isn't a mouth. Randomness only via `hash01(seed, salt)`; every draw keys on the node index,
  * never on a side, so the midline beak stays exactly bilateral (M18).
+ *
+ * @param phenotype - The grown body.
+ * @param idx - The mouth's node.
+ * @param carves - The cavities.
+ * @param recessed - Whether the skin carved the mouth's cavity.
+ * @param surface - The skin.
  */
 export function buildBeak(
   phenotype: Phenotype,
@@ -261,8 +270,18 @@ export function buildBeak(
   return { spec, r, collar, upper, lower, interior, ring, seat, upperPath, lowerPath, upperLen, lowerLen, hook, hooked, dir, up: bup };
 }
 
-/** Loft spine: `len` forward along `dir` from `base`, pulled down along `up` by `drop(u)`; its `k` samples
- *  lie at `warp(i / (k - 1))` of the way along (evenly, by default). */
+/**
+ * Loft spine: `len` forward along `dir` from `base`, pulled down along `up` by `drop(u)`; its `k` samples
+ * lie at `warp(i / (k - 1))` of the way along (evenly, by default).
+ *
+ * @param base - The spine's start.
+ * @param dir - Its direction.
+ * @param len - Its length.
+ * @param up - The way up.
+ * @param drop - How far it is pulled down at each point along it.
+ * @param k - How many samples.
+ * @param warp - Where the samples lie, as shares of the length.
+ */
 function loftPath(base: Vec3, dir: Vec3, len: number, up: Vec3, drop: (u: number) => number, k = 9, warp: (s: number) => number = (s) => s): Vec3[] {
   const pts: Vec3[] = [];
   for (let i = 0; i < k; i++) {
@@ -281,6 +300,15 @@ function loftPath(base: Vec3, dir: Vec3, len: number, up: Vec3, drop: (u: number
  * A 5-vertex diamond spanning the gape between the mandible roots: rim at left/top/right/bottom
  * (`rimInset` along the seat normal), throat point at the center sunk to `centerInset`. Drawn
  * DoubleSide; depth reads through darkness on the capsule kit, through real recession when carved.
+ *
+ * @param p - The gape's centre.
+ * @param n - The seat's normal.
+ * @param right - The way right.
+ * @param up - The way up.
+ * @param w - The gape's width.
+ * @param h - Its height.
+ * @param rimInset - How far the rim sinks along the normal.
+ * @param centerInset - How far the throat point sinks.
  */
 function interiorWedge(p: Vec3, n: Vec3, right: Vec3, up: Vec3, w: number, h: number, rimInset: number, centerInset: number): THREE.BufferGeometry {
   const positions: number[] = [];
@@ -303,6 +331,7 @@ function interiorWedge(p: Vec3, n: Vec3, right: Vec3, up: Vec3, w: number, h: nu
   return geo;
 }
 
+/** A beak: its cere, its mandibles and its gape. */
 export function BeakMouth({
   f,
   phenotype,
@@ -317,7 +346,7 @@ export function BeakMouth({
   recessed: boolean; // true when the smooth skin actually carved the cavity behind this mouth
   dark: number;
   surface?: SkinSurface; // which rendered skin to trace the socket ring onto (kit vs blended smooth/hybrid)
-}) {
+}): ReactElement | null {
   const built = useMemo(
     () => buildBeak(phenotype, f.idx, carves, recessed, surface),
     [phenotype, f.idx, carves, recessed, surface],
@@ -387,10 +416,12 @@ export const HOOKED_PITCH = 0.3;
 export const SLIM_SHUT = 0.04;
 /** a shut slim (songbird's) bill's width against its depth: a finch's cone, not a blade on edge */
 export const SLIM_WIDTH = 0.8;
-/** a flightless bird's broad flat bill: its root's half-width (× the mouth's radius), its depth (× its
- *  width) and how much of that it loses by its tip, how far its tip droops, its length, and the rings along
- *  it and round it. (At a depth of 0.42 its root was a fifth of the head's height: a card stuck on the face,
- *  not a bill growing out of it; deep at its root and thin at its tip, it is an ostrich's.) */
+/**
+ * a flightless bird's broad flat bill: its root's half-width (× the mouth's radius), its depth (× its
+ * width) and how much of that it loses by its tip, how far its tip droops, its length, and the rings along
+ * it and round it. (At a depth of 0.42 its root was a fifth of the head's height: a card stuck on the face,
+ * not a bill growing out of it; deep at its root and thin at its tip, it is an ostrich's.)
+ */
 export const BROAD_BILL = { root: 0.6, depth: 0.62, hook: 0.25, len: 2.25, taper: 0.55, rings: 17, radial: 16 };
 
 function smooth(a: number, b: number, x: number): number {
@@ -401,6 +432,14 @@ function smooth(a: number, b: number, x: number): number {
 /**
  * Draw back under the skin every vertex of a swept tube whose ring's spine point is inside the body
  * (`spine` in world space, the geometry node-relative to `o`), by bisection toward that spine point.
+ *
+ * @param geo - The tube.
+ * @param spine - Its spine, in world space.
+ * @param o - The node it is relative to.
+ * @param f - The field's primitives.
+ * @param carves - The cavities.
+ * @param radial - Whether the body is radial.
+ * @param r - The tube's radius.
  */
 function sinkRoot(geo: THREE.BufferGeometry, spine: readonly Vec3[], o: Vec3, f: ReturnType<typeof buildFieldPrims>, carves: readonly Carve[], radial: number, r: number): void {
   const pos = geo.getAttribute('position') as THREE.BufferAttribute;
@@ -430,7 +469,13 @@ function sinkRoot(geo: THREE.BufferGeometry, spine: readonly Vec3[], o: Vec3, f:
   }
 }
 
-/** how far along a spine (0 at its root, 1 at its tip) it leaves the skin */
+/**
+ * how far along a spine (0 at its root, 1 at its tip) it leaves the skin
+ *
+ * @param f - The field's primitives.
+ * @param carves - The cavities.
+ * @param spine - The spine.
+ */
 function emergence(f: ReturnType<typeof buildFieldPrims>, carves: readonly Carve[], spine: readonly Vec3[]): number {
   let prev = fieldAtCarved(f, carves, spine[0][0], spine[0][1], spine[0][2]);
   if (prev > 0) return 0;

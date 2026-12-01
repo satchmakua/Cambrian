@@ -14,6 +14,7 @@ import { basisToQuat, norm3 } from './bodyField';
 import { hash01, type MouthSample } from './mouthLine';
 import { TOOTH } from './mouths/palette';
 
+/** Where one tooth goes: its root, its orientation, its length and width. */
 export interface ToothXform {
   pos: Vec3; // root center, pulled back into the gum by `sink`
   quat: [number, number, number, number]; // local +Y = the emerge axis, +Z ≈ out of the face
@@ -21,6 +22,7 @@ export interface ToothXform {
   w: number; // world base radius
 }
 
+/** A tooth row's profile: how many teeth, their length along the row, their width and their rake. */
 export interface ToothProfile {
   count: number;
   /** crown length (multiples of the mouth radius r) at |t| = u — 0 is the front, 1 the corner */
@@ -34,7 +36,13 @@ export interface ToothProfile {
   salt: number; // seed salt — upper vs lower rows draw independent jitter
 }
 
-/** Interpolate the mouth-line polyline (uniform in t) at an arbitrary t ∈ [−1, 1]. */
+/**
+ * Interpolate the mouth-line polyline (uniform in t) at an arbitrary t ∈ [−1, 1].
+ *
+ * @param row - The polyline.
+ * @param t - Where, -1 to 1.
+ * @returns The sample.
+ */
 function sampleAt(row: readonly MouthSample[], t: number): MouthSample {
   const n = row.length;
   const x = ((t + 1) / 2) * (n - 1);
@@ -43,9 +51,15 @@ function sampleAt(row: readonly MouthSample[], t: number): MouthSample {
   return lerpSamples(row[i], row[i + 1], f, t);
 }
 
-/** Ring interpolation: buildMouthRing's samples are CLOSED (t ∈ [−1, 1), the last segment wraps
- *  back to the first), so mapping t through the open `sampleAt` compresses the ring into n−1
- *  segments and bunches teeth at the wrap. This maps the full turn, wrap segment included. */
+/**
+ * Ring interpolation: buildMouthRing's samples are CLOSED (t ∈ [−1, 1), the last segment wraps
+ * back to the first), so mapping t through the open `sampleAt` compresses the ring into n−1
+ * segments and bunches teeth at the wrap. This maps the full turn, wrap segment included.
+ *
+ * @param ring - The closed ring.
+ * @param t - Where, -1 to 1.
+ * @returns The sample.
+ */
 function sampleAtRing(ring: readonly MouthSample[], t: number): MouthSample {
   const n = ring.length;
   let x = ((t + 1) / 2) * n;
@@ -69,6 +83,13 @@ function lerpSamples(a: MouthSample, b: MouthSample, f: number, t: number): Mout
 /**
  * Place one row of teeth along a lip curve. `r` scales the profile; `seed` feeds every draw;
  * `interlock` shifts the row half a spacing (use on the lower row so closed jaws mesh).
+ *
+ * @param row - The lip curve.
+ * @param profile - The row's profile.
+ * @param r - The mouth's radius.
+ * @param seed - The seed.
+ * @param interlock - Whether to shift the row half a spacing.
+ * @returns The teeth.
  */
 export function toothRow(
   row: readonly MouthSample[],
@@ -128,7 +149,18 @@ export function toothRow(
   return out;
 }
 
-/** Teeth ringing a closed curve (lamprey funnels): emerge inward across the ring, raked down-throat. */
+/**
+ * Teeth ringing a closed curve (lamprey funnels): emerge inward across the ring, raked down-throat.
+ *
+ * @param ring - The closed curve.
+ * @param count - How many teeth.
+ * @param lenR - Their length, in multiples of `r`.
+ * @param r - The mouth's radius.
+ * @param seed - The seed.
+ * @param salt - The salt.
+ * @param inward - The way down the throat.
+ * @returns The teeth.
+ */
 export function toothRing(
   ring: readonly MouthSample[],
   count: number,
@@ -174,6 +206,10 @@ export function toothRing(
  * A BLUNT tooth — a rounded incisor/molar stub for grazers, so herbivore mouths don't render the
  * same pointed fang as predators. It barely tapers and DOMES over at the top instead of coming to
  * a point, reading as a flat chewing tooth. Same root→crown vertex-colour gradient, no throat rake.
+ *
+ * @param rings - The rings along it.
+ * @param radial - The segments round it.
+ * @returns The tooth.
  */
 export function bluntGeometry(rings = 6, radial = 8): THREE.BufferGeometry {
   const positions: number[] = [];
@@ -225,6 +261,11 @@ export function bluntGeometry(rings = 6, radial = 8): THREE.BufferGeometry {
  * throat, once the placement frame orients +Z out of the face). Vertex colors bake a root→tip
  * gradient — shadowed at the gum, grimy ivory mid-crown, faintly translucent-bright at the tip —
  * so instanced teeth read as rooted enamel, not uniform plastic cones.
+ *
+ * @param rings - The rings along it.
+ * @param radial - The segments round it.
+ * @param bend - How far its tip curls.
+ * @returns The fang.
  */
 export function fangGeometry(rings = 7, radial = 7, bend = 0.22): THREE.BufferGeometry {
   const positions: number[] = [];
@@ -274,7 +315,12 @@ export function fangGeometry(rings = 7, radial = 7, bend = 0.22): THREE.BufferGe
   return geo;
 }
 
-/** Write a row of tooth transforms into an InstancedMesh's matrices. */
+/**
+ * Write a row of tooth transforms into an InstancedMesh's matrices.
+ *
+ * @param mesh - The instanced mesh.
+ * @param teeth - The teeth.
+ */
 export function setToothInstances(mesh: THREE.InstancedMesh, teeth: readonly ToothXform[]): void {
   const m = new THREE.Matrix4();
   const q = new THREE.Quaternion();

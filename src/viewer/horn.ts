@@ -23,8 +23,10 @@ const norm = (v: Vec3): Vec3 => {
   return [v[0] / l, v[1] / l, v[2] / l];
 };
 
-/** Where a horn is drawn from, and how long: by default from its node, HORN_LEN of its girth; a horn
- *  grown as links from the skull is drawn whole from its root (see Horn in CreatureMesh). */
+/**
+ * Where a horn is drawn from, and how long: by default from its node, HORN_LEN of its girth; a horn
+ * grown as links from the skull is drawn whole from its root (see Horn in CreatureMesh).
+ */
 export interface HornReach {
   /** its root, relative to the node the geometry is placed at */
   origin?: Vec3;
@@ -34,7 +36,15 @@ export interface HornReach {
   len?: number;
 }
 
-/** The horn's centreline (node-relative, body frame), root first. `sweep` ∈ [0, 1] picks its curve. */
+/**
+ * The horn's centreline (node-relative, body frame), root first. `sweep` ∈ [0, 1] picks its curve.
+ *
+ * @param r - The horn node's radius.
+ * @param quat - Its orientation.
+ * @param sweep - Its curve, 0 to 1.
+ * @param reach - How far it reaches, when grown as links.
+ * @returns The centreline.
+ */
 export function hornPath(r: number, quat: readonly number[], sweep: number, reach: HornReach = {}): Vec3[] {
   const q = new THREE.Quaternion(quat[0], quat[1], quat[2], quat[3]);
   const aim = reach.aim ? new THREE.Vector3(...reach.aim).normalize() : new THREE.Vector3(0, 0, 1).applyQuaternion(q);
@@ -61,7 +71,16 @@ export function hornPath(r: number, quat: readonly number[], sweep: number, reac
   return pts;
 }
 
-/** The horn's geometry (node-relative, body frame) with a vertex colour shade (root dark → point pale). */
+/**
+ * The horn's geometry (node-relative, body frame) with a vertex colour shade (root dark → point pale).
+ *
+ * @param r - The horn node's radius.
+ * @param quat - Its orientation.
+ * @param sweep - Its curve, 0 to 1.
+ * @param ringed - Whether it is ringed.
+ * @param reach - How far it reaches, when grown as links.
+ * @returns The geometry.
+ */
 export function hornGeometry(r: number, quat: readonly number[], sweep: number, ringed: boolean, reach: HornReach = {}): THREE.BufferGeometry {
   const path = hornPath(r, quat, sweep, reach);
   // its flatten axis (round: none) — any direction square to the path

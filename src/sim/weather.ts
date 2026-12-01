@@ -9,10 +9,15 @@
 import { unitHash } from '../engine/rng';
 import { DAY_LENGTH, YEAR_DAYS, climate, seasonal } from './world';
 
-/** a spell lasts half a day (a function, not a constant: world.ts imports this module, so its values
- *  can only be read once both have loaded) */
+/**
+ * a spell lasts half a day (a function, not a constant: world.ts imports this module, so its values
+ * can only be read once both have loaded)
+ *
+ * @returns The spell's length, in seconds.
+ */
 export const spell = (): number => DAY_LENGTH / 2;
 
+/** The weather at a moment: its cloud, its rain, whether the rain is snow, and its wind. */
 export interface Weather {
   /** 0 clear … 1 heavy overcast */
   cloud: number;
@@ -35,6 +40,10 @@ export const DROUGHT_ODDS = 0.25;
  * ordinary year) or 0.5 … 1: its wet spells come that much less often (half, at worst) and the grass
  * and the fruit come back slower. Pure, like the weather — a saved world needs nothing more. (Every
  * year was the same year: the valley settled into one balance and stayed there.)
+ *
+ * @param seed - The world's seed.
+ * @param time - The time, in sim seconds.
+ * @returns How dry the year is.
  */
 export function droughtOf(seed: number, time: number): number {
   const year = Math.floor(time / (DAY_LENGTH * YEAR_DAYS));
@@ -42,6 +51,14 @@ export function droughtOf(seed: number, time: number): number {
   return 0.5 + 0.5 * unitHash(seed, year, 0xd8);
 }
 
+/**
+ * The weather at a moment: a wet or a dry spell each half day, by a hash of the seed, the season's odds and
+ * the year's drought. Pure: a saved world needs nothing more.
+ *
+ * @param seed - The world's seed.
+ * @param time - The time, in sim seconds.
+ * @returns The weather.
+ */
 export function weatherAt(seed: number, time: number): Weather {
   const S = spell();
   const k = Math.floor(time / S);
@@ -56,7 +73,12 @@ export function weatherAt(seed: number, time: number): Weather {
   return { cloud: Math.min(1, cloud * 1.25), rain, snow };
 }
 
-/** A word for the HUD: '' when fair. */
+/**
+ * A word for the HUD: '' when fair.
+ *
+ * @param w - The weather.
+ * @returns The word.
+ */
 export function weatherWord(w: Weather): string {
   if (w.rain > 0.08) return w.snow ? (w.rain > 0.6 ? 'heavy snow' : 'snow') : w.rain > 0.6 ? 'downpour' : 'rain';
   if (w.cloud > 0.25) return 'overcast';

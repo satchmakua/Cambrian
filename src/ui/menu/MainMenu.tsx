@@ -21,7 +21,7 @@
  * graphics for it (until the options are reset): the dark panel is the menu then. It holds still
  * under every panel that does not show a creature on it.
  */
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import { type ReactElement, lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import type { Genome } from '../../engine/genome';
 import { grow } from '../../engine/grow';
 import { coherence } from '../../engine/morphospace';
@@ -41,7 +41,11 @@ type Screen = 'home' | 'new' | 'load' | 'codex' | 'settings' | 'controls' | 'bye
 
 const TITLES: Record<Exclude<Screen, 'home' | 'bye'>, string> = { new: 'New game', load: 'Load game', codex: 'Codex', settings: 'Settings', controls: 'Controls' };
 
-/** This week's challenge, begun: its seed, scenario and world, a random first creature, in the world. */
+/**
+ * This week's challenge, begun: its seed, scenario and world, a random first creature, in the world.
+ *
+ * @param c - The challenge.
+ */
 function playChallenge(c: Challenge): Promise<void> {
   const seed = (Date.now() >>> 0) % 1000000;
   return beginNewGame({ name: `Challenge ${c.week}`, founder: founderFor(seed, null, 'auto'), symmetry: 'auto', worldSeed: c.seed, ecosystem: 'standard', scenario: c.scenario, challenge: c.week, ...(c.planet ? { planet: c.planet, capacity: PLANET_CAP } : {}), startIn: 'world' });
@@ -57,7 +61,8 @@ const STAGE_AFTER_MS = 1000;
 // see what the stage's own frame pacing makes of it.
 const DEV_STAGE = import.meta.env.DEV && typeof location !== 'undefined' && new URLSearchParams(location.search).get('forcestage') === '1';
 
-export function MainMenu() {
+/** The main menu and its screens: new game, load, codex, settings, controls. */
+export function MainMenu(): ReactElement {
   const [screen, setScreen] = useState<Screen>(() => {
     // (dev: ?menu=1&screen=settings opens a sub-screen, for inspection captures)
     const q = import.meta.env.DEV && typeof location !== 'undefined' ? new URLSearchParams(location.search).get('screen') : null;

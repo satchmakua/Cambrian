@@ -106,6 +106,7 @@ function idle(): Promise<void> {
   });
 }
 
+/** A queue of render jobs (see `createRenderQueue`). */
 export interface RenderQueue<T> {
   /** queue a job (or, if it is queued already, find it), urgent or not; resolves when it has run */
   add(key: string, job: () => Promise<T>, urgent: boolean): Promise<T>;
@@ -116,6 +117,8 @@ export interface RenderQueue<T> {
  * urgent is moved up), and each of the others only when the page is idle. (First come first served,
  * the portrait of the animal just clicked waited behind every census icon of the World: eight
  * portraits, each after an idle wait.) A job's result is kept, so asking again is free.
+ *
+ * @param waitIdle - Resolves when the page is idle.
  */
 export function createRenderQueue<T>(waitIdle: () => Promise<void>): RenderQueue<T> {
   type Job = { key: string; run: () => Promise<T>; urgent: boolean; resolve: (v: T) => void; reject: (e: unknown) => void };
@@ -161,14 +164,24 @@ export function createRenderQueue<T>(waitIdle: () => Promise<void>): RenderQueue
 
 const QUEUE = createRenderQueue<string>(idle);
 
-/** A PNG (object/data) URL of this genome's creature (cached; drawn one at a time — an `urgent` one
- *  next, the others when the page is idle). */
+/**
+ * A PNG (object/data) URL of this genome's creature (cached; drawn one at a time — an `urgent` one
+ * next, the others when the page is idle).
+ *
+ * @param genome - The genome.
+ * @param urgent - Whether to draw it next.
+ */
 export function portraitOf(genome: Genome, urgent = false): Promise<string> {
   return QUEUE.add(encodeGenome(genome), () => render(grow(genome)), urgent);
 }
 
-/** React: the portrait's data URL once drawn (null until then). `urgent` for the one being looked at
- *  (a creature's own card), not for a row of icons. */
+/**
+ * React: the portrait's data URL once drawn (null until then). `urgent` for the one being looked at
+ * (a creature's own card), not for a row of icons.
+ *
+ * @param genome - The genome.
+ * @param urgent - Whether to draw it next.
+ */
 export function usePortrait(genome: Genome | null | undefined, urgent = false): string | null {
   const [url, setUrl] = useState<string | null>(null);
   useEffect(() => {

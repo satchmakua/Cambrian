@@ -8,6 +8,7 @@
 import { mulberry32 } from '../engine/rng';
 import { biomeAt, heightAt, type Terrain } from './terrain';
 
+/** A tree, pine or rock: where it stands and how big it is. */
 export interface Stand {
   x: number;
   /** the ground under it (a planet's tree: its place's third coordinate; its ground is `h`, planetGround.ts) */
@@ -19,6 +20,7 @@ export interface Stand {
   r: number;
 }
 
+/** Every tree, pine and rock of a valley. */
 export interface Stands {
   /** broadleaf trees: a trunk 3.2 s tall under a round crown */
   trees: Stand[];
@@ -28,7 +30,12 @@ export interface Stands {
 
 const CACHE = new WeakMap<Terrain, Stands>();
 
-/** Every tree, pine and rock of a valley (the same for the same terrain, every time). */
+/**
+ * Every tree, pine and rock of a valley (the same for the same terrain, every time).
+ *
+ * @param terrain - The valley's terrain.
+ * @returns The stands.
+ */
 export function standsOf(terrain: Terrain): Stands {
   let out = CACHE.get(terrain);
   if (out) return out;
@@ -54,13 +61,26 @@ export function standsOf(terrain: Terrain): Stands {
   return out;
 }
 
-/** How high above its ground a bird perches in a broadleaf's crown: on its upper boughs. */
+/**
+ * How high above its ground a bird perches in a broadleaf's crown: on its upper boughs.
+ *
+ * @param tree - The tree.
+ * @returns The height, in bu.
+ */
 export function perchHeight(tree: Stand): number {
   return 3.2 * tree.s + 0.9 * tree.s + 1.1 * tree.s;
 }
 
-/** The nearest broadleaf to (x, z) within `within`, as its index in `trees` (-1: none). A tie goes to the
- *  one listed first. */
+/**
+ * The nearest broadleaf to (x, z) within `within`, as its index in `trees` (-1: none). A tie goes to the
+ * one listed first.
+ *
+ * @param terrain - The valley's terrain.
+ * @param x - The x, in bu.
+ * @param z - The z, in bu.
+ * @param within - How far to look, in bu.
+ * @returns The tree's index, or -1.
+ */
 export function nearestTree(terrain: Terrain, x: number, z: number, within: number): number {
   const { trees } = standsOf(terrain);
   let best = -1, bd = within * within;

@@ -31,6 +31,7 @@ import {
 } from './bodyField';
 import { mouthVariant, type MouthVariant } from './partStyles';
 
+/** One sample of a lip line: where it lies on the skin, its normal and tangent. */
 export interface MouthSample {
   t: number; // −1 (left corner) … 0 (front center) … +1 (right corner)
   p: Vec3; // on-surface point
@@ -40,6 +41,10 @@ export interface MouthSample {
   //            down for the bottom) — teeth emerge along −away, lips thicken along ±away
 }
 
+/**
+ * A mouth's lip lines, traced on the skin: the upper and lower, the width, and the nose seat of a muzzled
+ * mouth.
+ */
 export interface MouthLine {
   upper: MouthSample[]; // corner → corner along the top lip line
   lower: MouthSample[]; // corner → corner along the bottom lip line (dropped by the gape)
@@ -56,8 +61,10 @@ export interface MouthSpec {
   gape: number; // 0 closed … 1 agape — deterministic per creature, always a little open
   arc: number; // corner half-angle around the muzzle (rad) — how far the slit wraps
   droop: number; // extra downward pitch at the corners (rad) — a grim, heavy mouth
-  /** a mammal mouth (furred, jawed): it rides a muzzle, rests CLOSED, and opens by dropping the
-   *  mandible only — the upper lip stays put on the muzzle the way a skull stays put */
+  /**
+   * a mammal mouth (furred, jawed): it rides a muzzle, rests CLOSED, and opens by dropping the
+   * mandible only — the upper lip stays put on the muzzle the way a skull stays put
+   */
   muzzled: boolean;
   node: BodyNode;
   anchor: BodyNode; // the body node the mouth seats on (ray origin lives inside it)
@@ -85,7 +92,13 @@ export type SkinSurface = 'kit' | 'smooth' | 'hybrid';
 // Keyed weakly on the phenotype, so caches die with the creature.
 const PRIM_CACHE = new WeakMap<Phenotype, Map<SkinSurface, FieldPrims>>();
 
-/** Field prims tuned to the rendered surface (the same blend k smoothSkin uses, per mode). */
+/**
+ * Field prims tuned to the rendered surface (the same blend k smoothSkin uses, per mode).
+ *
+ * @param p - The grown body.
+ * @param surface - The skin.
+ * @returns The primitives.
+ */
 export function surfacePrims(p: Phenotype, surface: SkinSurface): FieldPrims {
   let per = PRIM_CACHE.get(p);
   if (!per) {
@@ -101,12 +114,24 @@ export function surfacePrims(p: Phenotype, surface: SkinSurface): FieldPrims {
   return prims;
 }
 
-/** Deterministic per-creature 0..1 from the genome seed + a salt (the viewer-side jig, but seeded). */
+/**
+ * Deterministic per-creature 0..1 from the genome seed + a salt (the viewer-side jig, but seeded).
+ *
+ * @param seed - The genome's seed.
+ * @param salt - The salt.
+ * @returns The number, 0 to 1.
+ */
 export function hash01(seed: number, salt: number): number {
   return unitHash(seed, salt);
 }
 
-/** Locate the body node a mouth seats on: walk parents until a node that is part of the skin field. */
+/**
+ * Locate the body node a mouth seats on: walk parents until a node that is part of the skin field.
+ *
+ * @param p - The grown body.
+ * @param mouthIdx - The mouth's node.
+ * @returns The node.
+ */
 function findAnchor(p: Phenotype, mouthIdx: number): BodyNode {
   const parentOf = new Map<number, number>();
   for (const [a, b] of p.edges) parentOf.set(b, a);
@@ -121,7 +146,13 @@ function findAnchor(p: Phenotype, mouthIdx: number): BodyNode {
   return p.nodes[mouthIdx]; // degenerate topology — anchor on the mouth itself
 }
 
-/** Build the spec for one mouth node (null if the node isn't a mouth). */
+/**
+ * Build the spec for one mouth node (null if the node isn't a mouth).
+ *
+ * @param p - The grown body.
+ * @param mouthIdx - The mouth's node.
+ * @returns The spec, or null.
+ */
 export function mouthSpec(p: Phenotype, mouthIdx: number): MouthSpec | null {
   const node = p.nodes[mouthIdx];
   if (!node || node.terminal !== 'mouth') return null;
@@ -168,6 +199,12 @@ export function mouthSpec(p: Phenotype, mouthIdx: number): MouthSpec | null {
  * every mouth it has. (Cached per phenotype.)
  */
 const DRAWN_MOUTHS = new WeakMap<Phenotype, Set<number>>();
+/**
+ * The mouths that are drawn: on a radial body the first of each style; on any other, every mouth.
+ *
+ * @param p - The grown body.
+ * @returns The mouths' nodes.
+ */
 export function drawnMouths(p: Phenotype): Set<number> {
   let s = DRAWN_MOUTHS.get(p);
   if (s) return s;
@@ -185,6 +222,12 @@ export function drawnMouths(p: Phenotype): Set<number> {
   return s;
 }
 
+/**
+ * The specs of the mouths that are drawn.
+ *
+ * @param p - The grown body.
+ * @returns The specs.
+ */
 export function mouthSpecs(p: Phenotype): MouthSpec[] {
   const out: MouthSpec[] = [];
   const drawn = drawnMouths(p);
@@ -203,6 +246,9 @@ export function mouthSpecs(p: Phenotype): MouthSpec[] {
  * carve is then shrunk until it spares the eyes: a cavity that eats the flesh BEHIND an eye
  * leaves the eyeball hovering over a crater (measured on ~37% of carve-bearing creatures before
  * this clamp), and the eye is the emotional anchor — it always wins over maw size.
+ *
+ * @param p - The grown body.
+ * @returns The carves.
  */
 export function mouthCarves(p: Phenotype): Carve[] {
   const out: Carve[] = [];
@@ -248,7 +294,13 @@ export function mouthCarves(p: Phenotype): Carve[] {
   return out;
 }
 
-/** Shrink a carve (deterministically, bounded) until every eye keeps solid flesh behind it. */
+/**
+ * Shrink a carve (deterministically, bounded) until every eye keeps solid flesh behind it.
+ *
+ * @param p - The grown body.
+ * @param c - The carve.
+ * @returns The carve, shrunk.
+ */
 function spareTheEyes(p: Phenotype, c: Carve): Carve {
   // the flesh an eye needs: the point its bulb is seated over, just inside the skin
   const backings: { pt: Vec3; margin: number }[] = [];
@@ -289,6 +341,16 @@ const SEAM_DROP = 0.04;
  * Trace a lip at the pitches `pitch` gives, then nudge each sample's pitch (secant steps: a point at
  * distance d from the origin moves about d·Δpitch) until its height along `up` is `target(t, the
  * middle's height)`. The middle sample keeps its pitch.
+ *
+ * @param f - The primitives.
+ * @param carves - The cavities.
+ * @param s - The mouth's spec.
+ * @param origin - The rays' origin.
+ * @param samples - How many samples.
+ * @param pitch - Each sample's pitch.
+ * @param up - The head's up.
+ * @param target - The height each sample should reach.
+ * @returns The samples.
  */
 function levelCurve(
   f: FieldPrims,
@@ -327,7 +389,14 @@ const LEVEL_MAX = 0.7;
 /** a mouth aimed closer than this (cosine) to the head's vertical sweeps about its own up instead */
 const SWEEP_ALONG = 0.9;
 
-/** `v` turned by `a` about the unit axis `k` (Rodrigues) */
+/**
+ * `v` turned by `a` about the unit axis `k` (Rodrigues)
+ *
+ * @param v - The vector.
+ * @param k - The axis.
+ * @param a - The angle, in radians.
+ * @returns The turned vector.
+ */
 function rotateAbout(v: Vec3, k: Vec3, a: number): Vec3 {
   const c = Math.cos(a), sn = Math.sin(a);
   const kv = cross3(k, v);
@@ -401,31 +470,53 @@ const UNDERSIDE = 0.8;
 const LONG_SNOUT = 1.3;
 /** a mandibled mouth is at most this many of its own radii from corner to corner */
 const MANDIBLE_SPAN = 2.0;
-/** …and so is a mouth set on a headless body's trunk (a slug's): its line's span is an angle about the
- *  whole body there, and it ran from flank to flank — a grin across the front of the animal. (At 2.4 of
- *  its radii it was still half the body's breadth: a long double slot, a mail slot.) */
+/**
+ * …and so is a mouth set on a headless body's trunk (a slug's): its line's span is an angle about the
+ * whole body there, and it ran from flank to flank — a grin across the front of the animal. (At 2.4 of
+ * its radii it was still half the body's breadth: a long double slot, a mail slot.)
+ */
 /** how far past a funnel mouth's cavity wall its wet flesh shading reaches (× the mouth's size) */
 export const FUNNEL_BAND = 0.2;
 /** the cone angles (rad, off the mouth's aim) a rim-searched mouth ring may take */
 const RIM_MIN_SPREAD = 0.08;
 const RIM_MAX_SPREAD = 1.25;
 export const TRUNK_MOUTH_SPAN = 1.5;
-/** An UNDERSLUNG mouth (see isUnderslung) wraps at least this far round its head (rad), and its corners
- *  stand this far up its jaw (× the mouth's size, at the corners)… */
+/**
+ * An UNDERSLUNG mouth (see isUnderslung) wraps at least this far round its head (rad), and its corners
+ * stand this far up its jaw (× the mouth's size, at the corners)…
+ */
 export const CRESCENT_ARC = 1.75;
 export const CRESCENT_RISE = 0.06;
-/** …a mouth aimed further below its head's level than this (aim · head up): grow floors every other mouth
- *  at elevation 0.95 (−0.58) */
+/**
+ * …a mouth aimed further below its head's level than this (aim · head up): grow floors every other mouth
+ * at elevation 0.95 (−0.58)
+ */
 const UNDERSLUNG_AIM = -0.62;
 
-/** Is this mouth UNDERSLUNG — set back under a snout that runs on ahead of it, and aimed at the floor (a
- *  shark's)? */
+/**
+ * Is this mouth UNDERSLUNG — set back under a snout that runs on ahead of it, and aimed at the floor (a
+ * shark's)?
+ *
+ * @param p - The grown body.
+ * @param s - The mouth's spec.
+ * @returns True when it is.
+ */
 export function isUnderslung(p: Phenotype, s: MouthSpec): boolean {
   if (p.genomeRef.symmetry === 'radial' || s.muzzled || !JAWED.has(s.variant) || s.anchor.kind !== 'spine') return false;
   const ahead = p.edges.some(([a, b]) => p.nodes[a] === s.anchor && p.nodes[b].kind === 'spine' && p.nodes[b].segment === s.anchor.segment);
   return ahead && dot3(s.aim, norm3(qRotateV(s.anchor.quat, [0, 1, 0]))) < UNDERSLUNG_AIM;
 }
 
+/**
+ * A mouth's lip lines, traced on the skin from its spec.
+ *
+ * @param p - The grown body.
+ * @param spec - The mouth's spec.
+ * @param carves - The cavities.
+ * @param samples - How many samples per lip.
+ * @param surface - The skin.
+ * @returns The lines.
+ */
 export function buildMouthLine(
   p: Phenotype,
   spec: MouthSpec,
@@ -561,11 +652,15 @@ function flipAway(sm: MouthSample): void {
   sm.away = [-sm.away[0], -sm.away[1], -sm.away[2]];
 }
 
-/** how far past its eye a reptile's shut seam runs back to its hinge (× the eye's radius): a
- *  crocodile's grin runs on behind its eye, a lizard's to its back edge */
+/**
+ * how far past its eye a reptile's shut seam runs back to its hinge (× the eye's radius): a
+ * crocodile's grin runs on behind its eye, a lizard's to its back edge
+ */
 export const HINGE_PAST_EYE = 0.6;
-/** how far up the side of the head (from its underside, × its depth there) a reptile's shut seam runs:
- *  a crocodile's lower jaw is a third of its snout's depth */
+/**
+ * how far up the side of the head (from its underside, × its depth there) a reptile's shut seam runs:
+ * a crocodile's lower jaw is a third of its snout's depth
+ */
 export const JAW_LINE_UP = 0.33;
 /** samples round the snout's tip, and along each side's run back to the hinge */
 const FAN_SAMPLES = 17;
@@ -573,9 +668,15 @@ const RUN_BACK_SAMPLES = 6;
 /** a shut seam's lower lip under its upper at the front (× the mouth's size): parted a sliver */
 const SEAM_PART = 0.05;
 
-/** Is this mouth a reptile's shut seam, drawn along its jaw (see runSeamBack)? A bilateral body's
- *  sealed jawed mouth in scales, plates, bare skin or feathers — a crocodile's, a lizard's, a frog's, a
- *  snake's, a dragon's, a theropod's — but not a fish's or a shark's (a swimmer's mouth is its own). */
+/**
+ * Is this mouth a reptile's shut seam, drawn along its jaw (see runSeamBack)? A bilateral body's
+ * sealed jawed mouth in scales, plates, bare skin or feathers — a crocodile's, a lizard's, a frog's, a
+ * snake's, a dragon's, a theropod's — but not a fish's or a shark's (a swimmer's mouth is its own).
+ *
+ * @param p - The grown body.
+ * @param s - The mouth's spec.
+ * @returns True when it is.
+ */
 export function reptileSeam(p: Phenotype, s: MouthSpec): boolean {
   if (s.muzzled || !JAWED.has(s.variant) || p.genomeRef.symmetry !== 'bilateral') return false;
   const cov = p.genomeRef.covering.type;
@@ -588,11 +689,20 @@ export function reptileSeam(p: Phenotype, s: MouthSpec): boolean {
   return legs || !fins;
 }
 
-/** …and a BONY FISH's (a finned, legless body in scales: not a shark's bare skin): its gape runs back from
- *  the point of its snout to a corner under the front of its eye, FISH_GAPE × the eye's radius ahead of the
- *  eye's centre. (Drawn round the snout's tip alone, it was a short line across the front of a round head:
- *  a puppet's grin, from the side no jaw at all.) */
+/**
+ * …and a BONY FISH's (a finned, legless body in scales: not a shark's bare skin): its gape runs back from
+ * the point of its snout to a corner under the front of its eye, FISH_GAPE × the eye's radius ahead of the
+ * eye's centre. (Drawn round the snout's tip alone, it was a short line across the front of a round head:
+ * a puppet's grin, from the side no jaw at all.)
+ */
 export const FISH_GAPE = 0.25;
+/**
+ * Whether a mouth is a bony fish's gape, run back along its jaw.
+ *
+ * @param p - The grown body.
+ * @param s - The mouth's spec.
+ * @returns True when it is.
+ */
 export function fishSeam(p: Phenotype, s: MouthSpec): boolean {
   return !s.muzzled && JAWED.has(s.variant) && p.genomeRef.covering.type === 'scales' && isBonyFish(p);
 }
@@ -606,6 +716,12 @@ export function fishSeam(p: Phenotype, s: MouthSpec): boolean {
  * a fan of level rays round the tip, each at the seam's height where it lands, then a run back along
  * each side; the lips part a sliver at the front and meet along the sides. Rows come back resampled
  * evenly by length (a tooth row reads them as uniform in `t`).
+ *
+ * @param p - The grown body.
+ * @param s - The mouth's spec.
+ * @param line - The mouth's traced lines.
+ * @param surface - The skin.
+ * @returns The seam's lines.
  */
 export function runSeamBack(p: Phenotype, s: MouthSpec, line: MouthLine, surface: SkinSurface = 'kit'): MouthLine {
   const fish = fishSeam(p, s);
@@ -736,6 +852,15 @@ export function runSeamBack(p: Phenotype, s: MouthSpec, line: MouthLine, surface
  * `t` ∈ [−1, 1) maps the full turn, and the LAST sample does not repeat the first (pass
  * `closed: true` to sweepTube). Each sample's `away` points radially out of the ring (away from
  * the opening), so teeth emerge inward along −away exactly like the jawed rows.
+ *
+ * @param p - The grown body.
+ * @param s - The mouth's spec.
+ * @param spread - The fan's half-angle, in radians.
+ * @param carves - The cavities.
+ * @param samples - How many samples.
+ * @param surface - The skin.
+ * @param rim - The cavities and how far outside them to trace a socket's rim.
+ * @returns The ring.
  */
 export function buildMouthRing(
   p: Phenotype,

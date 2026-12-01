@@ -4,7 +4,7 @@
  * cost one draw and no per-frame CPU), and a shared WEATHER_LOOK the sky, the ground and the sound
  * read from. The weather itself is the sim's (src/sim/weather.ts) — a pure function of seed and time.
  */
-import { useEffect, useMemo } from 'react';
+import { type ReactElement, useEffect, useMemo } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { skyNow, type World } from '../sim/world';
@@ -14,7 +14,12 @@ import { useQuality } from '../ui/settings';
 /** The look of the sky right now — eased toward the sim's weather; `wet` lags behind the rain. */
 export const WEATHER_LOOK = { cloud: 0, rain: 0, snow: false, wet: 0, lastT: -1 };
 
-/** Ease the shared look toward the weather at the world's time (call once a frame). */
+/**
+ * Ease the shared look toward the weather at the world's time (call once a frame).
+ *
+ * @param w - The world.
+ * @param dt - The frame's time, in seconds.
+ */
 export function updateWeatherLook(w: World, dt: number): void {
   const sky = skyNow(w); // (the weather, or the shower god mode called down)
   const L = WEATHER_LOOK;
@@ -82,7 +87,8 @@ function snowGeometry(N_SNOW: number): THREE.BufferGeometry {
   return g;
 }
 
-export function Precipitation() {
+/** The rain and snow round the camera. */
+export function Precipitation(): ReactElement {
   const camera = useThree((s) => s.camera);
   // (how many streaks and flakes is a graphics option: rebuilt when it changes)
   const n = Math.max(1, useQuality().precipitation);
@@ -181,7 +187,11 @@ export function Precipitation() {
   );
 }
 
-/** Daylight 0..1 for the precipitation's tint (set by the sky). */
+/**
+ * Daylight 0..1 for the precipitation's tint (set by the sky).
+ *
+ * @param day - The daylight, 0 to 1.
+ */
 export function setPrecipDaylight(day: number): void {
   PRECIP_DAY.value = day;
 }

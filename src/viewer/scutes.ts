@@ -17,6 +17,7 @@ import { isScullingTail, type Phenotype } from '../engine/grow';
 import type { Vec3 } from '../engine/genome';
 import { buildFieldPrims, fieldAt, type FieldPrims } from './bodyField';
 
+/** One scute of a crocodile's armour: the link it rides, where it sits on the skin, its size and its kind. */
 export interface Scute {
   /** the link (node index) it rides */
   node: number;
@@ -30,8 +31,10 @@ export interface Scute {
   wid: number;
   /** height of the keel at its rear */
   h: number;
-  /** which run it belongs to: the back's rows, the tail's crest — or the boss on the snout's tip that
-   *  carries the nostrils (a smooth dome, not a keeled plate: `h` is its height) */
+  /**
+   * which run it belongs to: the back's rows, the tail's crest — or the boss on the snout's tip that
+   * carries the nostrils (a smooth dome, not a keeled plate: `h` is its height)
+   */
   on: 'back' | 'tail' | 'snout';
 }
 
@@ -43,11 +46,15 @@ const BACK_LEN = 1.2;
 const BACK_PAIRS = 3;
 /** rows stay on the top of the back: none further out than this × the body's half-width there */
 const BACK_REACH = 0.9;
-/** a back scute's keel, × its width (the outer rows lie flatter). (At half its width and more, peaked
- *  over a plate pitched to it, each scute was a cone: the back a hairbrush, a saw blade, of thin spikes.) */
+/**
+ * a back scute's keel, × its width (the outer rows lie flatter). (At half its width and more, peaked
+ * over a plate pitched to it, each scute was a cone: the back a hairbrush, a saw blade, of thin spikes.)
+ */
 const BACK_KEEL = [0.24, 0.2, 0.15] as const;
-/** a back scute's slab: how far its flat top stands off the skin (× its width), and how far in from the
- *  base its top's edges lie (× its half-size) */
+/**
+ * a back scute's slab: how far its flat top stands off the skin (× its width), and how far in from the
+ * base its top's edges lie (× its half-size)
+ */
 const PLATE_T = 0.1;
 const PLATE_INSET = 0.85;
 /** the tail's two crests start this far apart (× the trunk's half-width: the back's second rows)… */
@@ -56,9 +63,11 @@ const CREST_SPREAD = 0.3;
 const CREST_JOIN = 0.45;
 /** a crest blade's height, × the trunk's greatest half-width, at its tallest */
 const CREST_H = 0.36;
-/** the nostril boss sits this far out along the snout's last link (× its half-length)… (at 0.4, 1.8 of the
- *  tip's half-width long, its front ran out past the end of the snout and its rim stood off the skin there:
- *  a cap over the tip, a clown's nose — from the front, a frog's nose between its eyes) */
+/**
+ * the nostril boss sits this far out along the snout's last link (× its half-length)… (at 0.4, 1.8 of the
+ * tip's half-width long, its front ran out past the end of the snout and its rim stood off the skin there:
+ * a cap over the tip, a clown's nose — from the front, a frog's nose between its eyes)
+ */
 const NOSE_AT = 0.1;
 /** …this long and this wide (× the snout tip's half-width) */
 const NOSE_LEN = 1.2;
@@ -71,7 +80,13 @@ const ARMOURED: ReadonlySet<string> = new Set(['scales', 'plates', 'skin']);
 
 type Surface = 'kit' | 'smooth' | 'hybrid';
 
-/** The skin a scute is seated on — the field the rendered surface is meshed from (smoothSkin's blend). */
+/**
+ * The skin a scute is seated on — the field the rendered surface is meshed from (smoothSkin's blend).
+ *
+ * @param p - The grown body.
+ * @param surface - The skin.
+ * @returns The field's primitives.
+ */
 function skinField(p: Phenotype, surface: Surface): FieldPrims {
   // (the capsule kit draws the tail round — see meshData — so there the crest sits on a round tail)
   const body = surface === 'kit' ? { ...p, nodes: p.nodes.map((n) => (n.kind === 'spine' || !n.scale ? n : { ...n, scale: undefined })) } : p;
@@ -84,7 +99,12 @@ function skinField(p: Phenotype, surface: Surface): FieldPrims {
   return f;
 }
 
-/** The sculling tail's links, root to tip (empty when the body has none). */
+/**
+ * The sculling tail's links, root to tip (empty when the body has none).
+ *
+ * @param p - The grown body.
+ * @returns The links.
+ */
 export function scullingTail(p: Phenotype): number[] {
   if (p.genomeRef.symmetry === 'radial') return [];
   const parent = new Map<number, number>();
@@ -111,7 +131,14 @@ interface Station {
   u: number; // 0..1 along the run
 }
 
-/** Stations every `pitch` along a chain of links (given tail-end first, so `fwd` points at the head). */
+/**
+ * Stations every `pitch` along a chain of links (given tail-end first, so `fwd` points at the head).
+ *
+ * @param p - The grown body.
+ * @param chain - The links, tail end first.
+ * @param pitch - The spacing.
+ * @returns The stations.
+ */
 function stations(p: Phenotype, chain: number[], pitch: number): Station[] {
   const out: Station[] = [];
   const seg: number[] = [];
@@ -147,7 +174,14 @@ function stations(p: Phenotype, chain: number[], pitch: number): Station[] {
 }
 
 const G: Vec3 = [0, 0, 0];
-/** The skin straight above the chain's axis at a station, `x` out to the side: its point and normal. */
+/**
+ * The skin straight above the chain's axis at a station, `x` out to the side: its point and normal.
+ *
+ * @param f - The skin's field.
+ * @param st - The station.
+ * @param x - How far out to the side.
+ * @returns The point and the normal, or null.
+ */
 function seat(f: FieldPrims, st: Station, x: number): { at: Vec3; up: Vec3 } | null {
   // "above": square to the chain, in the body's midline plane
   const fy = st.fwd[1], fz = st.fwd[2];
@@ -173,7 +207,13 @@ function seat(f: FieldPrims, st: Station, x: number): { at: Vec3; up: Vec3 } | n
   return { at, up: [G[0] / gl, G[1] / gl, G[2] / gl] };
 }
 
-/** `fwd` laid into the skin's plane at a seat */
+/**
+ * `fwd` laid into the skin's plane at a seat
+ *
+ * @param fwd - The direction.
+ * @param up - The skin's normal.
+ * @returns The direction, in the skin's plane.
+ */
 function along(fwd: Vec3, up: Vec3): Vec3 {
   const d = fwd[0] * up[0] + fwd[1] * up[1] + fwd[2] * up[2];
   const v: Vec3 = [fwd[0] - up[0] * d, fwd[1] - up[1] * d, fwd[2] - up[2] * d];
@@ -181,12 +221,23 @@ function along(fwd: Vec3, up: Vec3): Vec3 {
   return [v[0] / l, v[1] / l, v[2] / l];
 }
 
-/** Whether a body wears the armour: a sculling tail on a reptile's hide. */
+/**
+ * Whether a body wears the armour: a sculling tail on a reptile's hide.
+ *
+ * @param p - The grown body.
+ * @returns True when it does.
+ */
 export function armoured(p: Phenotype): boolean {
   return ARMOURED.has(p.genomeRef.covering.type) && scullingTail(p).length > 0;
 }
 
-/** Every scute of a body's armour (none for a body without a sculling tail). */
+/**
+ * Every scute of a body's armour (none for a body without a sculling tail).
+ *
+ * @param p - The grown body.
+ * @param surface - The skin.
+ * @returns The scutes.
+ */
 export function scutePlan(p: Phenotype, surface: Surface = 'hybrid'): Scute[] {
   if (!armoured(p)) return [];
   const tail = scullingTail(p);
@@ -251,7 +302,12 @@ export function scutePlan(p: Phenotype, surface: Surface = 'hybrid'): Scute[] {
   return out;
 }
 
-/** A dome: a boss rising out of the skin (the nostrils' mound). */
+/**
+ * A dome: a boss rising out of the skin (the nostrils' mound).
+ *
+ * @param s - The scute.
+ * @param pos - The positions to push onto.
+ */
 function pushDome(s: Scute, pos: number[]): void {
   const { at, up, fwd } = s;
   const rt: Vec3 = [up[1] * fwd[2] - up[2] * fwd[1], up[2] * fwd[0] - up[0] * fwd[2], up[0] * fwd[1] - up[1] * fwd[0]];
@@ -272,7 +328,15 @@ function pushDome(s: Scute, pos: number[]): void {
   }
 }
 
-/** A triangle wound outward from a point inside the solid it belongs to. */
+/**
+ * A triangle wound outward from a point inside the solid it belongs to.
+ *
+ * @param pos - The positions to push onto.
+ * @param inside - A point inside the solid.
+ * @param a - One corner.
+ * @param b - Another.
+ * @param c - The third.
+ */
 function pushTri(pos: number[], inside: Vec3, a: Vec3, b: Vec3, c: Vec3): void {
   const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
   const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
@@ -287,6 +351,9 @@ function pushTri(pos: number[], inside: Vec3, a: Vec3, b: Vec3, c: Vec3): void {
  * width, with a keel along its middle rising from the front to its rear edge; a crest blade (the tail's)
  * is a saw tooth from the side, its ridge rising from the front to a point over its rear edge. Vertices are
  * pushed onto `pos` in body space.
+ *
+ * @param s - The scute.
+ * @param pos - The positions to push onto.
  */
 function pushScute(s: Scute, pos: number[]): void {
   const { at, up, fwd } = s;
@@ -333,6 +400,10 @@ function pushScute(s: Scute, pos: number[]): void {
 /**
  * The armour as meshes: one per link, positions relative to that link's node (so it can hang from the
  * link's bone), flat-shaded, carrying the body-space attributes the skin's own material reads.
+ *
+ * @param p - The grown body.
+ * @param scutes - The scutes.
+ * @returns Each link's mesh.
  */
 export function scuteGeometries(p: Phenotype, scutes: readonly Scute[]): { node: number; geo: THREE.BufferGeometry }[] {
   const by = new Map<number, number[]>();
@@ -374,10 +445,20 @@ export function scuteGeometries(p: Phenotype, scutes: readonly Scute[]): { node:
 // (raked back 0.6 and 4.0 long it is a thorn from above, 3.1 r along the back by 1.7 r across, still standing
 // 2.7 r: at 0.3 and 3.4 its footprint was round, 1.7 r by 1.6 r — a dot)
 export const DORSAL_SPIKE: readonly [number, number, number] = [4.0, 0.7, 0.6];
-/** …and a tail's claw (a manticore's): a STING run on from the tail's tip along its last link, unraked —
- *  [length, sink, rake] as DORSAL_SPIKE. (Drawn as a leg's claw it was a dark disc floating over the end of
- *  the tail.) */
+/**
+ * …and a tail's claw (a manticore's): a STING run on from the tail's tip along its last link, unraked —
+ * [length, sink, rake] as DORSAL_SPIKE. (Drawn as a leg's claw it was a dark disc floating over the end of
+ * the tail.)
+ */
 export const TAIL_STING: readonly [number, number, number] = [2.8, 0.6, 0];
+/**
+ * A spike along a node's aim, its base sunk into the hide (a dorsal spike, or a tail's sting).
+ *
+ * @param r - The node's radius.
+ * @param quat - Its orientation.
+ * @param shape - The spike's length, sink and rake (see `DORSAL_SPIKE`).
+ * @returns The spike.
+ */
 export function dorsalSpikeGeometry(r: number, quat: readonly number[], shape: readonly [number, number, number] = DORSAL_SPIKE): THREE.BufferGeometry {
   const [len, sink, rake] = shape;
   const g = new THREE.ConeGeometry(r, len * r, 9, 1);

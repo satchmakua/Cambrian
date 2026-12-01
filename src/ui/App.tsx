@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react';
+import { type ReactElement, lazy, Suspense } from 'react';
 import { useStore } from './store';
 import { MainMenu } from './menu/MainMenu';
 import { fetching } from './ScreenBoundary';
@@ -16,7 +16,7 @@ const Game = lazy(fetching(() => import('./GameScreens').then((m) => ({ default:
 const BARE = import.meta.env.DEV && typeof location !== 'undefined' && new URLSearchParams(location.search).get('bare') === '1';
 
 /** The app: the main menu, or — once a game is being played — its screens. */
-export function App() {
+export function App(): ReactElement {
   const view = useStore((s) => s.view);
   // The menu stands on its own. It is where a player lands when a screen has failed, and the failure
   // may be the creature being bred — one that cannot be grown, or drawn — so the way to the menu must

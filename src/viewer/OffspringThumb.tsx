@@ -15,7 +15,7 @@
  * gallery's canvas sits in the right-hand rail, so after its first frame every thumbnail decided it
  * was offscreen and never drew again: the litter froze on the first generation it showed.)
  */
-import { useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
+import { type ReactElement, useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
 import { createPortal, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { grow } from '../engine/grow';
@@ -42,8 +42,12 @@ function nextTurn(): void {
   job();
   afterFrame(nextTurn);
 }
-/** (once two of the page's frames have come close together — the slow one just asked for is behind
- *  them — and then the pause) */
+/**
+ * (once two of the page's frames have come close together — the slow one just asked for is behind
+ * them — and then the pause)
+ *
+ * @param then - What to run.
+ */
 function afterFrame(then: () => void): void {
   let last = 0;
   const tick = (t: number) => {
@@ -55,7 +59,11 @@ function afterFrame(then: () => void): void {
   };
   requestAnimationFrame(tick);
 }
-/** Run `job` when its turn comes; returns a way to withdraw it. */
+/**
+ * Run `job` when its turn comes; returns a way to withdraw it.
+ *
+ * @param job - The job.
+ */
 function takeTurn(job: () => void): () => void {
   turns.push(job);
   if (!turning) {
@@ -68,9 +76,11 @@ function takeTurn(job: () => void): () => void {
   };
 }
 
-/** `onDrawn` is told each time this slot has been drawn whole: its creature's seed, and whether that
- *  was its smooth skin (the kit is drawn first, while the skin is built). */
-export function OffspringThumb({ genome, slot, track, onDrawn }: { genome: Genome; slot: number; track: MutableRefObject<(HTMLElement | null)[]>; onDrawn?: (slot: number, seed: number, skin: boolean) => void }) {
+/**
+ * `onDrawn` is told each time this slot has been drawn whole: its creature's seed, and whether that
+ * was its smooth skin (the kit is drawn first, while the skin is built).
+ */
+export function OffspringThumb({ genome, slot, track, onDrawn }: { genome: Genome; slot: number; track: MutableRefObject<(HTMLElement | null)[]>; onDrawn?: (slot: number, seed: number, skin: boolean) => void }): ReactElement {
   // (a snake lies in its resting S, as it does on the main stage — no rig here to pose it)
   const phenotype = useMemo(() => restPosed(grow(genome)), [genome]);
   const framing = useMemo(() => framingOf(phenotype), [phenotype]);

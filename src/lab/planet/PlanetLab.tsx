@@ -5,7 +5,7 @@
  * spreading out over the rest of it, under a sun that goes round once a day. Stepped on the page, and not
  * saved: the worker and the saves are later steps (ROADMAP.md, "The planet, in a branch").
  */
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { type ReactElement, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
 import { setRadialUp } from '../../viewer/creatureMaterial';
 import { createPlanet, DAY_LENGTH, dayNumber, dayPhase, speciesById, stepWorld, STEP, yearNumber, yearPhase, YEAR_DAYS, type World } from '../../sim/world';
@@ -25,15 +25,20 @@ import { Trees } from '../../world/planet/Trees';
 
 /** frames drawn a second, for the HUD */
 const FRAME = { fps: 0 };
-/** how long each planet took to make (its terrain baked, its world laid out), for the HUD: its first making
- *  (in development React makes each world twice, the second time on the ground already baked) */
+/**
+ * how long each planet took to make (its terrain baked, its world laid out), for the HUD: its first making
+ * (in development React makes each world twice, the second time on the ground already baked)
+ */
 const MADE = new Map<string, number>();
 const madeKey = (s: { seed: number; radius: number; relief: number; land: number; continents: number; rugged: number; temperature: number; wetness: number; tilt: number; shelf: number; cap: number }) =>
   [s.seed, s.radius, s.relief, s.land, s.continents, s.rugged, s.temperature, s.wetness, s.tilt, s.shelf, s.cap].join(':');
 /** the valley's crowding: 165 animals on its 200 bu square */
 const GROUND_EACH = (200 * 200) / 165;
 
-export default function PlanetLab() {
+/**
+ * The planet lab (dev: `/?lab=planet`): a living planet under a globe camera, with sliders for its making.
+ */
+export default function PlanetLab(): ReactElement {
   const radius = useLab((s) => s.radius);
   const relief = useLab((s) => s.relief);
   const land = useLab((s) => s.land);
@@ -102,8 +107,10 @@ export default function PlanetLab() {
   );
 }
 
-/** Steps the world on the page at the chosen speed (a frame's debt beyond a few dozen steps is dropped:
- *  better a slower clock than a frozen page). */
+/**
+ * Steps the world on the page at the chosen speed (a frame's debt beyond a few dozen steps is dropped:
+ * better a slower clock than a frozen page).
+ */
 function Stepper({ world }: { world: World }) {
   const owed = useRef(0);
   useFrame((_, dt) => {
@@ -203,8 +210,10 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-/** A slider that changes the planet when it is let go (each change makes a new planet: dragged, it would
- *  make one at every step of the drag). */
+/**
+ * A slider that changes the planet when it is let go (each change makes a new planet: dragged, it would
+ * make one at every step of the drag).
+ */
 function Slider({ value, min, max, step, onCommit }: { value: number; min: number; max: number; step: number; onCommit: (v: number) => void }) {
   const [v, setV] = useState(value);
   useEffect(() => setV(value), [value]);
@@ -217,13 +226,21 @@ function button(on: boolean): React.CSSProperties {
 }
 
 const SEASON_NAMES = ['spring', 'summer', 'autumn', 'winter'];
-/** the season in each hemisphere (the south's half a year on from the north's) */
+/**
+ * the season in each hemisphere (the south's half a year on from the north's)
+ *
+ * @param t - The world's time, in seconds.
+ */
 function seasonsOf(t: number): string {
   const q = Math.floor(yearPhase(t) * 4) % 4;
   return `${SEASON_NAMES[q]} in the north, ${SEASON_NAMES[(q + 2) % 4]} in the south`;
 }
 
-/** the time of day where the homeland is, as a clock (its noon a quarter through the day) */
+/**
+ * the time of day where the homeland is, as a clock (its noon a quarter through the day)
+ *
+ * @param t - The world's time, in seconds.
+ */
 function clockOf(t: number): string {
   const h = (dayPhase(t) * 24 + 6) % 24;
   return `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor((h % 1) * 60)).padStart(2, '0')}`;

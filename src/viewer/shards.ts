@@ -10,6 +10,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { hash01 } from './mouthLine';
 
+/** One crystal shard: its length, its radius, and how it leans. */
 export interface Shard {
   /** from its buried root to its point */
   len: number;
@@ -26,7 +27,13 @@ const POINT = 0.3;
 /** the shoulder of the point, × the root's width */
 const SHOULDER = 0.8;
 
-/** The shards of one cluster, for a part of radius `r` (pure: `seed` makes each cluster its own). */
+/**
+ * The shards of one cluster, for a part of radius `r` (pure: `seed` makes each cluster its own).
+ *
+ * @param r - The part's radius.
+ * @param seed - The cluster's seed.
+ * @returns The shards.
+ */
 export function shardPlan(r: number, seed: number): Shard[] {
   const h = (k: number) => hash01(seed, 0x5a4d + k);
   const sides = h(0) < 0.5 ? 2 : 3;
@@ -44,7 +51,13 @@ export function shardPlan(r: number, seed: number): Shard[] {
   return out;
 }
 
-/** One cluster as a mesh (flat-shaded), in the part's frame: +Z the aim, the roots sunk at the origin. */
+/**
+ * One cluster as a mesh (flat-shaded), in the part's frame: +Z the aim, the roots sunk at the origin.
+ *
+ * @param r - The part's radius.
+ * @param seed - The cluster's seed.
+ * @returns The mesh.
+ */
 export function shardGeometry(r: number, seed: number): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = [];
   for (const s of shardPlan(r, seed)) {

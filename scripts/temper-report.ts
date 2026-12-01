@@ -30,7 +30,14 @@ function rootOf(w: World, sp: Species): Species {
   return s;
 }
 
-/** Each year's mean temperament, lines of a kind weighed alike: [year][prey | hunters] → Temper (null: none alive). */
+/**
+ * Each year's mean temperament, lines of a kind weighed alike: [year][prey | hunters] → Temper (null: none
+ * alive).
+ *
+ * @param seed - The world's seed.
+ * @param hunted - Whether the hunters are released too.
+ * @returns Each year's means, prey first, then hunters.
+ */
 function runValley(seed: number, hunted: boolean): (Temper | null)[][] {
   const w = createWorld(seed);
   // (populated as a new game's standard valley is, and as the fingerprint does)

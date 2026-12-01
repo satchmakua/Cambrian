@@ -6,6 +6,7 @@
  * not more WebGL canvases — same call as the lineage tree). Click a cell to pull that
  * creature back as a fresh parent. The grid fills with divergent forms as you play.
  */
+import type { ReactElement } from 'react';
 import { MENAGERIE_GRID, type Menagerie } from './archive';
 import type { Palette } from '../engine/genome';
 
@@ -14,6 +15,7 @@ const PAD_L = 18;
 const PAD_B = 18;
 const PAD = 6;
 
+/** The menagerie browser: the archive's specimens on its grid, each a click to load. */
 export function Menagerie({
   entries,
   currentKey,
@@ -22,7 +24,7 @@ export function Menagerie({
   entries: Menagerie;
   currentKey?: string;
   onLoad: (key: string) => void;
-}) {
+}): ReactElement {
   const G = MENAGERIE_GRID;
   const width = PAD_L + G * CELL + PAD;
   const height = PAD + G * CELL + PAD_B;

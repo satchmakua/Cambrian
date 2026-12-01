@@ -2,10 +2,11 @@
  * Share / import (DESIGN §7): shows the current creature's `CAM1:` string. Copy it to
  * share; paste a different one and hit Load to regrow someone else's beast exactly.
  */
-import { useEffect, useState } from 'react';
+import { type ReactElement, useEffect, useState } from 'react';
 import { encodeGenome } from '../engine/share';
 import type { Genome } from '../engine/genome';
 
+/** The share bar: the creature's share string to copy, a field to paste one into, and the glTF export. */
 export function ShareBar({
   genome,
   onImport,
@@ -14,7 +15,7 @@ export function ShareBar({
   genome: Genome;
   onImport: (s: string) => void;
   onExport?: () => Promise<void> | void;
-}) {
+}): ReactElement {
   const current = encodeGenome(genome);
   const [text, setText] = useState(current);
   const [status, setStatus] = useState<string | null>(null);

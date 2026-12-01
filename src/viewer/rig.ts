@@ -42,8 +42,10 @@ import { buildFieldPrims, roundConeDist } from './bodyField';
  */
 export type Gait = 'trot' | 'bound' | 'stride' | 'waddle' | 'scuttle' | 'sprawl' | 'walk' | 'legless';
 
-/** a waddler's rock over its feet (rad), a scuttler's and a waddler's shorter step (× the leg's), and a
- *  bound's back flexing (rad) */
+/**
+ * a waddler's rock over its feet (rad), a scuttler's and a waddler's shorter step (× the leg's), and a
+ * bound's back flexing (rad)
+ */
 const WADDLE_ROLL = 0.11;
 const STEP_SCUTTLE = 0.6;
 const STEP_WADDLE = 0.75;
@@ -51,8 +53,10 @@ const BOUND_FLEX = 0.34;
 /** how much shorter a runner's foot is down (of its cycle, at half again its cruising speed) */
 const DUTY_RUN = 0.14;
 
+/** The role a bone plays in a rig. */
 export type Role = 'spine' | 'leg' | 'arm' | 'tail' | 'wing' | 'fin' | 'tentacle' | 'other';
 
+/** A leg's chain of nodes, hip to foot, its side and pair, and how it folds. */
 export interface LegChain {
   nodes: number[]; // hip → foot
   side: number; // +1 right (x > 0), −1 left
@@ -64,20 +68,30 @@ export interface LegChain {
   length: number; // hip→foot reach (bu)
   /** the index in the trunk chain of the node this leg's hip hangs from (−1: not the trunk) */
   trunkAt: number;
-  /** an arched (sprawled) leg sweeps about the vertical at its hip, so its foot's fore-aft travel is
-   *  levered by the foot's SIDEWAYS offset from the hip (a leg fanned forward or back moves its foot
-   *  less per radian) */
+  /**
+   * an arched (sprawled) leg sweeps about the vertical at its hip, so its foot's fore-aft travel is
+   * levered by the foot's SIDEWAYS offset from the hip (a leg fanned forward or back moves its foot
+   * less per radian)
+   */
   reachH: number;
-  /** asleep: the fold of the leg's last joint (the ankle, or a two-link leg's knee) that sets its foot
-   *  on the floor beside the lying body — or, an arched leg, the roll at its hip that does */
+  /**
+   * asleep: the fold of the leg's last joint (the ankle, or a two-link leg's knee) that sets its foot
+   * on the floor beside the lying body — or, an arched leg, the roll at its hip that does
+   */
   sleepLast: number;
   /** feeding: the hip, knee and ankle pitches that keep the foot planted while the chest dips */
   graze: [number, number, number];
-  /** how far the foot's node stands over the ground the body stands on, at rest (body units): where a
-   *  foot planted on uneven ground is held (see plant.ts) */
+  /**
+   * how far the foot's node stands over the ground the body stands on, at rest (body units): where a
+   * foot planted on uneven ground is held (see plant.ts)
+   */
   footUp: number;
 }
 
+/**
+ * What a body's rig is built from: each node's parent and role, its trunk, neck, legs, arms and tails, and
+ * the poses solved for it.
+ */
 export interface RigTemplate {
   parent: Int32Array;
   roles: Role[];
@@ -92,23 +106,33 @@ export interface RigTemplate {
   legless: boolean;
   /** four column legs: it can break into a gallop at a run */
   gallops: boolean;
-  /** how far the trunk's underside stands off the ground (bu): a sleeper lowers itself this far
-   *  to lie on its belly */
+  /**
+   * how far the trunk's underside stands off the ground (bu): a sleeper lowers itself this far
+   * to lie on its belly
+   */
   belly: number;
-  /** feeding: the first neck joint's pitch, and the trunk's forward dip (rad), that bring the mouth
-   *  down to the grass */
+  /**
+   * feeding: the first neck joint's pitch, and the trunk's forward dip (rad), that bring the mouth
+   * down to the grass
+   */
   graze: number;
   grazeDip: number;
   /** …and each later neck / head joint's pitch (parallel to `neck`; the first entry unused) */
   grazeCurl: number[];
-  /** …and, for a two-legged feeder, how far the whole body shifts (up, forward) as it tips, so that it
-   *  see-saws about its hips instead of swinging them off their legs (see solveGraze) */
+  /**
+   * …and, for a two-legged feeder, how far the whole body shifts (up, forward) as it tips, so that it
+   * see-saws about its hips instead of swinging them off their legs (see solveGraze)
+   */
   grazeShift: [number, number];
-  /** a two-legged feeder tips as ONE piece, about its rump (the shift then holds its hips in place):
-   *  bent joint by joint like a grazer's, its back curled under and its folded wings stood off it */
+  /**
+   * a two-legged feeder tips as ONE piece, about its rump (the shift then holds its hips in place):
+   * bent joint by joint like a grazer's, its back curled under and its folded wings stood off it
+   */
   grazeRigid: boolean;
-  /** how far the whole body pitches forward on the wing (rad, at its root): an upright body lies
-   *  along its line of flight; 0 for a level one (see flightLevel) */
+  /**
+   * how far the whole body pitches forward on the wing (rad, at its root): an upright body lies
+   * along its line of flight; 0 for a level one (see flightLevel)
+   */
   flyLevel: number;
   /** a long legless body's resting line: at rest it lies in a loose S (see restBends) */
   rest: RestLine | null;
@@ -137,8 +161,14 @@ export interface ArmPose {
   feed: [number, number] | null;
 }
 
-/** The shoulder pitch (rad; negative swings the hand forward) that rests a hanging arm's hand on the
- *  floor once the body has dropped `drop` toward it; 0 while the hand still hangs clear. */
+/**
+ * The shoulder pitch (rad; negative swings the hand forward) that rests a hanging arm's hand on the
+ * floor once the body has dropped `drop` toward it; 0 while the hand still hangs clear.
+ *
+ * @param a - The arm's pose.
+ * @param drop - How far the body has dropped.
+ * @returns The pitch, in radians.
+ */
 export function armLie(a: ArmPose, drop: number): number {
   if (!(a.reach > 1e-6) || !Number.isFinite(a.shoulderH)) return 0;
   const c = (a.shoulderH - drop) / a.reach;
@@ -157,8 +187,10 @@ export interface RestLine {
   tailAt: number; // the trunk index the tail hangs from
   /** the bends' amplitude (rad of heading): full for a long thin body, none for a stubby one */
   amp: number;
-  /** each animal lies its own way: the side its body swings to, and 1 (an S) … 1.5 (an S with a
-   *  hook) waves of bend from tail to head */
+  /**
+   * each animal lies its own way: the side its body swings to, and 1 (an S) … 1.5 (an S with a
+   * hook) waves of bend from tail to head
+   */
   side: 1 | -1;
   waves: number;
 }
@@ -174,7 +206,13 @@ const FEED_STRETCH = 1.3;
 const SLITHER_K = 0.95;
 const SWIM_K = 1.1;
 
-/** the mean length of a chain's links */
+/**
+ * the mean length of a chain's links
+ *
+ * @param p - The grown body.
+ * @param chain - The chain's node indices.
+ * @returns The length.
+ */
 function meanLink(p: Phenotype, chain: number[]): number {
   if (chain.length < 2) return 0;
   let L = 0;
@@ -204,6 +242,11 @@ const LIE_KNEE = { fore: 0.25, hind: 1.55 };
  * a node's position is its parent's plus the rest offset rotated by the parent's accumulated pitch,
  * exactly as the bone hierarchy composes it. Parents always precede children (a node is grown off an
  * existing one), so one pass in index order suffices. Returns (y, z) per node.
+ *
+ * @param p - The grown body.
+ * @param parent - Each node's parent.
+ * @param pitch - Each node's bone pitch.
+ * @returns Each node's y and z.
  */
 function planarFK(p: Phenotype, parent: Int32Array, pitch: Float64Array): { y: Float64Array; z: Float64Array } {
   const n = p.nodes.length;
@@ -230,33 +273,46 @@ export const LOOK_MAX = 1.1;
 
 /** the second and later neck joints' share of a feeding head's curl (the face turns down to the grass) */
 const GRAZE_CURL = 0.12;
-/** …and the most a joint of a LONG neck (three links and more, before the head's own) may add: an
- *  ostrich's neck arches down along its whole length — its root alone leaves the head hanging far
- *  above the ground on legs as long as an ostrich's. A head's own links are never bent more than the
- *  small curl (a skull is not a hose), nor is a short neck's. */
+/**
+ * …and the most a joint of a LONG neck (three links and more, before the head's own) may add: an
+ * ostrich's neck arches down along its whole length — its root alone leaves the head hanging far
+ * above the ground on legs as long as an ostrich's. A head's own links are never bent more than the
+ * small curl (a skull is not a hose), nor is a short neck's.
+ */
 const GRAZE_ARCH_MAX = 0.45;
-/** the most the first neck joint pitches to feed (rad): a neck carried high (a deer's, a dragon's,
- *  an ostrich's — raised 80° and more at rest) has that much to come down before it even points at
- *  the ground; at 1.5 such a neck only reached level, and its owner grazed the air */
+/**
+ * the most the first neck joint pitches to feed (rad): a neck carried high (a deer's, a dragon's,
+ * an ostrich's — raised 80° and more at rest) has that much to come down before it even points at
+ * the ground; at 1.5 such a neck only reached level, and its owner grazed the air
+ */
 const GRAZE_NECK_MAX = 2.0;
 /** the most a feeder's chest dips (rad) — past this a body reads as kneeling, not grazing */
 const GRAZE_DIP_MAX = 0.55;
-/** …and a two-legged body's: a bird pecks by tipping its whole body forward over its legs, tail up —
- *  its chest stands high (and higher the more upright it stands), and no neck of its own reaches the
- *  ground from there. */
+/**
+ * …and a two-legged body's: a bird pecks by tipping its whole body forward over its legs, tail up —
+ * its chest stands high (and higher the more upright it stands), and no neck of its own reaches the
+ * ground from there.
+ */
 const GRAZE_DIP_BIPED = 1.0;
-/** …and a body that stands UPRIGHT (a hawk's: rump to shoulders, its trunk rises more than this off
- *  the level) has all of that rise to come down through before it has tipped at all: held to the
- *  dip of a level bird, a hawk bowed to the horizontal and tore at the air half its own height above
- *  its kill. Past the band it may dip by its own rise as well. (By degrees, so a bird bred a little
- *  more upright does not suddenly feed differently; no level or leaning body is inside it.) */
+/**
+ * …and a body that stands UPRIGHT (a hawk's: rump to shoulders, its trunk rises more than this off
+ * the level) has all of that rise to come down through before it has tipped at all: held to the
+ * dip of a level bird, a hawk bowed to the horizontal and tore at the air half its own height above
+ * its kill. Past the band it may dip by its own rise as well. (By degrees, so a bird bred a little
+ * more upright does not suddenly feed differently; no level or leaning body is inside it.)
+ */
 const GRAZE_UPRIGHT_FROM = 0.5;
 const GRAZE_UPRIGHT_FULL = 0.58;
 /** how nose-up an upright body still flies, once it has levelled out (rad) */
 const FLY_NOSE_UP = 0.15;
 
-/** How far a body's trunk rises off the level, rump to shoulders (rad), and how UPRIGHT that makes
- *  it: 0 a level or a leaning body (every songbird, every theropod) … 1 a hawk's. */
+/**
+ * How far a body's trunk rises off the level, rump to shoulders (rad), and how UPRIGHT that makes
+ * it: 0 a level or a leaning body (every songbird, every theropod) … 1 a hawk's.
+ *
+ * @param p - The grown body.
+ * @returns The rise, in radians, and how upright it is.
+ */
 export function trunkRise(p: Phenotype): { rise: number; upright: number } {
   const trunk = p.nodes.filter((n) => n.kind === 'spine' && (n.segment ?? 0) === 0);
   if (trunk.length < 2) return { rise: 0, upright: 0 };
@@ -270,6 +326,9 @@ export function trunkRise(p: Phenotype): { rise: number; upright: number } {
  * along its line of flight. (Carried through the air as it stood, it flew like a rocket — chest
  * first, tail hanging, its spread wings a pair of oars at its neck.) 0 for any level or leaning body.
  * The spread wing is built tilted back by as much (see the viewer's Wing), so it comes out level.
+ *
+ * @param p - The grown body.
+ * @returns The pitch, in radians.
  */
 export function flightLevel(p: Phenotype): number {
   const { rise, upright } = trunkRise(p);
@@ -285,6 +344,14 @@ export function flightLevel(p: Phenotype): number {
  * arms) eats from its hands and keeps the old glance down; a legless body has no ground to reach.
  * (The searches walk only the chains that move — the mouth's ancestry, then each leg — so a new body
  * costs a millisecond or two, not a frame.)
+ *
+ * @param p - The grown body.
+ * @param parent - Each node's parent.
+ * @param trunk - The trunk's nodes.
+ * @param neck - The neck's nodes.
+ * @param legs - The legs.
+ * @param handFed - Whether the body eats from its hands.
+ * @returns The neck root's pitch and the trunk's dip.
  */
 function solveGraze(p: Phenotype, parent: Int32Array, trunk: number[], neck: number[], legs: LegChain[], handFed: boolean): { neck: number; dip: number; curl: number[]; shift: [number, number]; rigid: boolean } {
   const plain = neck.map(() => GRAZE_CURL);
@@ -425,7 +492,12 @@ function solveGraze(p: Phenotype, parent: Int32Array, trunk: number[], neck: num
   return best;
 }
 
-/** the default fold of a leg's last joint when it lies down (before the floor is consulted) */
+/**
+ * the default fold of a leg's last joint when it lies down (before the floor is consulted)
+ *
+ * @param l - The leg.
+ * @returns The fold, in radians.
+ */
 function lieLastDefault(l: LegChain): number {
   if (l.nodes.length >= 4) return l.fore ? -0.3 : -0.95;
   return l.fore ? LIE_KNEE.fore : LIE_KNEE.hind;
@@ -436,6 +508,11 @@ function lieLastDefault(l: LegChain): number {
  * swings up about its hip (a roll about the body axis, raising its side) just far enough to keep the
  * foot on the floor. A fixed roll left a resting insect's feet treading the air a third of its height
  * up, and would have driven a long-legged spider's through the ground.
+ *
+ * @param p - The grown body.
+ * @param l - The leg.
+ * @param drop - How far the body drops.
+ * @returns The roll, in radians.
  */
 function solveArchedLie(p: Phenotype, l: LegChain, drop: number): number {
   const hip = p.nodes[l.nodes[0]].pos;
@@ -456,6 +533,12 @@ function solveArchedLie(p: Phenotype, l: LegChain, drop: number): number {
  * lowest link down to the floor without driving it through (`floor` is the ground in the rest frame,
  * raised by the drop). One fold for every leg read fine on a cat and drove a deer's long cannon
  * bones half their length into the ground.
+ *
+ * @param p - The grown body.
+ * @param l - The leg.
+ * @param floor - The ground's height in the rest frame.
+ * @param belly - The belly's height.
+ * @returns The fold, in radians.
  */
 function solveSleepFold(p: Phenotype, l: LegChain, floor: number, belly: number): number {
   if (l.arched) return solveArchedLie(p, l, belly * SLEEP_DROP);
@@ -498,7 +581,14 @@ function solveSleepFold(p: Phenotype, l: LegChain, floor: number, belly: number)
   return bestErr < Infinity ? best : fallback;
 }
 
-/** Where the mouth is, in (y, z), once the head has nodded to meet a feeding hand (null: no mouth). */
+/**
+ * Where the mouth is, in (y, z), once the head has nodded to meet a feeding hand (null: no mouth).
+ *
+ * @param p - The grown body.
+ * @param parent - Each node's parent.
+ * @param neck - The neck's nodes.
+ * @returns The mouth's y and z, or null.
+ */
 function feedingMouth(p: Phenotype, parent: Int32Array, neck: number[]): [number, number] | null {
   const mouth = p.nodes.findIndex((n) => n.terminal === 'mouth');
   if (mouth < 0) return null;
@@ -559,6 +649,12 @@ function armPoseOf(p: Phenotype, chain: number[], legs: LegChain[], mouth: [numb
 /**
  * A legless body's resting line (null when it is too short to lie in an S). The bends scale with the
  * body's slenderness: a snake thirty times longer than it is thick lies in a full S, a slug in none.
+ *
+ * @param p - The grown body.
+ * @param parent - Each node's parent.
+ * @param trunk - The trunk's nodes.
+ * @param tails - The tails' chains.
+ * @returns The line, or null.
  */
 function restLine(p: Phenotype, parent: Int32Array, trunk: number[], tails: number[][]): RestLine | null {
   const nT = trunk.length;
@@ -619,7 +715,14 @@ function restLine(p: Phenotype, parent: Int32Array, trunk: number[], tails: numb
   };
 }
 
-/** The resting S's heading at arc position s (0 tail tip … 1 head end), about the line's own axis. */
+/**
+ * The resting S's heading at arc position s (0 tail tip … 1 head end), about the line's own axis.
+ *
+ * @param R - The resting line.
+ * @param amp - The bends' amplitude.
+ * @param s - The arc position, 0 to 1.
+ * @returns The heading, in radians.
+ */
 function restCurve(R: RestLine, amp: number, s: number): number {
   return R.side * amp * Math.cos(2 * Math.PI * R.waves * s - Math.PI * (R.waves - 1));
 }
@@ -629,6 +732,11 @@ function restCurve(R: RestLine, amp: number, s: number): number {
  * the S lies along the body's facing, the last bone sets the neck on the curve's end tangent), and
  * `tail[j]` for each bone of the main tail. The headings come from the curve sampled at each link's
  * midpoint; a joint's yaw is the change in heading across it.
+ *
+ * @param R - The resting line.
+ * @param amp - The bends' amplitude.
+ * @param trunk - Filled with the trunk's yaws.
+ * @param tail - Filled with the tail's yaws.
  */
 export function restBends(R: RestLine, amp: number, trunk: number[], tail: number[]): void {
   // the axis from tail tip to head end, so the S is centred on the way the body faces
@@ -670,6 +778,9 @@ const POSED = new WeakMap<Phenotype, Phenotype>();
  * bends are applied to the nodes themselves — positions and frames, down the tree — so its skin is
  * built along the curve at no extra cost. Every bend is a yaw, so the rotations compose by adding
  * angles. Returns the phenotype itself when it has no S to lie in. (Pure; cached per phenotype.)
+ *
+ * @param p - The grown body.
+ * @returns The posed body, or `p` itself.
  */
 export function restPosed(p: Phenotype): Phenotype {
   const hit = POSED.get(p);
@@ -739,11 +850,22 @@ function quatMul(a: Quat4, b: Quat4): Quat4 {
   ];
 }
 
-/** Is this body's rig template made (so a rig for it costs little)? */
+/**
+ * Is this body's rig template made (so a rig for it costs little)?
+ *
+ * @param p - The grown body.
+ * @returns True when it is.
+ */
 export function hasRigTemplate(p: Phenotype): boolean {
   return TEMPLATES.has(p);
 }
 
+/**
+ * A body's rig template, made once and cached per body.
+ *
+ * @param p - The grown body.
+ * @returns The template.
+ */
 export function rigTemplate(p: Phenotype): RigTemplate {
   const hit = TEMPLATES.get(p);
   if (hit) return hit;
@@ -915,6 +1037,7 @@ export function rigTemplate(p: Phenotype): RigTemplate {
 
 // --- instance: bones + skeleton ------------------------------------------------------------------
 
+/** A posable rig: its template, its bones and skeleton, and its pose's state. */
 export interface RigInstance {
   template: RigTemplate;
   bones: THREE.Bone[];
@@ -930,9 +1053,11 @@ export interface RigInstance {
   /** scratch: this pose's resting-S joint yaws (trunk bones, main tail bones) */
   restT: number[];
   restTail: number[];
-  /** each leg (parallel to the template's) as this pose left it, for the feet's planting (plant.ts): where
-   *  it is in its cycle (0 … ½ its foot is down, ½ … 1 it swings), its hip's yaw, roll and pitch, its knee's
-   *  and its ankle's pitch */
+  /**
+   * each leg (parallel to the template's) as this pose left it, for the feet's planting (plant.ts): where
+   * it is in its cycle (0 … ½ its foot is down, ½ … 1 it swings), its hip's yaw, roll and pitch, its knee's
+   * and its ankle's pitch
+   */
   legT: Float64Array;
   legYaw: Float64Array;
   legRoll: Float64Array;
@@ -941,11 +1066,19 @@ export interface RigInstance {
   legAnkle: Float64Array;
   /** how far this pose's feet may be planted: 0 (standing still, asleep, feeding, aloft, swimming) … 1 */
   plantW: number;
-  /** the share of its cycle a foot is down: half at a walk and a trot, less at a run (a runner's feet are
-   *  in the air longer than on the ground) */
+  /**
+   * the share of its cycle a foot is down: half at a walk and a trot, less at a run (a runner's feet are
+   * in the air longer than on the ground)
+   */
   duty: number;
 }
 
+/**
+ * A new rig for a body: a bone per node under a root at the origin, at rest.
+ *
+ * @param p - The grown body.
+ * @returns The rig.
+ */
 export function createRig(p: Phenotype): RigInstance {
   const template = rigTemplate(p);
   const root = new THREE.Bone();
@@ -978,6 +1111,9 @@ const SKINNED = new WeakSet<THREE.BufferGeometry>();
  * Add skinIndex/skinWeight to a smooth-skin geometry (once). Bone indices are skeleton indices:
  * 0 = the synthetic root, node i = i + 1. A vertex rides the bones of its nearest skeleton
  * segments, weighted by exp(−(d − d_min)/σ) on the true round-cone distance, top 4 kept.
+ *
+ * @param geo - The smooth skin.
+ * @param p - The grown body.
  */
 export function ensureSkinWeights(geo: THREE.BufferGeometry, p: Phenotype): void {
   if (SKINNED.has(geo)) return;
@@ -1110,6 +1246,10 @@ export function ensureSkinWeights(geo: THREE.BufferGeometry, p: Phenotype): void
 
 // --- the procedural pose -------------------------------------------------------------------------
 
+/**
+ * What a rig is posed from each frame: the time, its speed and cruise, how asleep it is, what it is doing,
+ * and the rest.
+ */
 export interface PoseInput {
   dt: number;
   speed: number; // ground speed (bu/s) in body units (already divided by growth scale)
@@ -1125,9 +1265,11 @@ export interface PoseInput {
   display?: number;
   /** 0 … 1 stalking: crouched, head low and level, the tail held still */
   stalk?: number;
-  /** where it is looking, relative to straight ahead (rad): yaw (+ toward the body's +X) and pitch
-   *  (+ down) — a hunter fixes on its prey, prey on the predator, a suitor on its mate. Shared down the
-   *  neck so the head turns smoothly; clamped to what a neck can do. */
+  /**
+   * where it is looking, relative to straight ahead (rad): yaw (+ toward the body's +X) and pitch
+   * (+ down) — a hunter fixes on its prey, prey on the predator, a suitor on its mate. Shared down the
+   * neck so the head turns smoothly; clamped to what a neck can do.
+   */
   look?: [number, number];
 }
 
@@ -1144,8 +1286,13 @@ function setRot(b: THREE.Bone, ax: number, ay: number, az: number): void {
   if (az) b.quaternion.multiply(q2.setFromAxisAngle(Z, az));
 }
 
-/** A leg's fore-aft stroke through the gait cycle, −1 … 1. The stance half (cos(ph) > 0) runs a
- *  straight line from −1 to 1; the swing half eases back from 1 to −1. */
+/**
+ * A leg's fore-aft stroke through the gait cycle, −1 … 1. The stance half (cos(ph) > 0) runs a
+ * straight line from −1 to 1; the swing half eases back from 1 to −1.
+ *
+ * @param ph - The gait's phase, in radians.
+ * @returns The stroke.
+ */
 export function strokeOf(ph: number): number {
   const t = ((((ph + Math.PI / 2) / (Math.PI * 2)) % 1) + 1) % 1; // 0 … ½ stance, ½ … 1 swing
   return t < 0.5 ? -1 + 4 * t : Math.cos(((t - 0.5) / 0.5) * Math.PI);
@@ -1159,7 +1306,13 @@ function smooth01(x: number): number {
 /** the hip swing at a full run (rad) — the template's stride is measured for it */
 const GAIT_AMP_MAX = 0.42;
 
-/** The hip's fore-aft swing for a speed: short steps at a walk, the full reach at a run. */
+/**
+ * The hip's fore-aft swing for a speed: short steps at a walk, the full reach at a run.
+ *
+ * @param speed - The ground speed.
+ * @param cruise - The cruise speed.
+ * @returns The swing.
+ */
 export function gaitAmplitude(speed: number, cruise: number): number {
   const f = Math.min(1, Math.max(0, speed / Math.max(cruise, 1e-3) / 1.3));
   return 0.16 + (GAIT_AMP_MAX - 0.16) * f;
@@ -1172,6 +1325,8 @@ const DEAD_CURL = [0.35, 0.75, 0.3];
  * A carcass's pose: the body gone limp. The legs hang half-flexed (a dead animal's legs neither stand
  * nor fold neatly), the neck sags, the trunk bends a little along its length and the tail curls. A
  * body toppled over in its standing pose read as a statue knocked off its plinth, not a dead animal.
+ *
+ * @param r - The rig.
  */
 export function poseDead(r: RigInstance): void {
   const T = r.template;
@@ -1195,6 +1350,12 @@ export function poseDead(r: RigInstance): void {
   for (const chain of T.tails) chain.forEach((i) => setRot(r.bones[i], 0.08, 0.18, 0));
 }
 
+/**
+ * Poses a rig for a frame: its gait, its head and tail, its breathing, sleeping, feeding and flight.
+ *
+ * @param r - The rig.
+ * @param inp - The frame's input.
+ */
 export function poseRig(r: RigInstance, inp: PoseInput): void {
   const T = r.template;
   r.t += inp.dt;

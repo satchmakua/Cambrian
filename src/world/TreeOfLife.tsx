@@ -7,7 +7,7 @@
  * split off. Rows are laid out depth-first so a lineage stays together. Click a living branch to fly
  * the camera to one of its members.
  */
-import { useMemo } from 'react';
+import { type ReactElement, useMemo } from 'react';
 import type { TreeNode } from './worldStore';
 import { usePanel } from './usePanel';
 
@@ -19,7 +19,11 @@ function hueCss(h: number, l = 58): string {
   return `hsl(${Math.round(h * 360)} 62% ${l}%)`;
 }
 
-export function TreeOfLife({ tree, now, onPick, onClose }: { tree: TreeNode[]; now: number; onPick: (speciesId: number) => void; onClose: () => void }) {
+/**
+ * The tree of life: every species as a line from its founding to now or to its end, branches joined where
+ * they split.
+ */
+export function TreeOfLife({ tree, now, onPick, onClose }: { tree: TreeNode[]; now: number; onPick: (speciesId: number) => void; onClose: () => void }): ReactElement {
   // (moved and folded at will, like the census)
   const panel = usePanel('tree');
   const W = 560;

@@ -21,8 +21,10 @@ import { heightOn, levelOn, rainOn, tempOn, type PlanetGround } from './planetGr
 import { cubeToSphere, type Vec3 } from './sphere';
 import type { Place, SeasonsNow } from './surface';
 
-/** how often (sim-seconds) the seasons and the weather are worked out again: they move slowly (a front some
- *  3 bu in the time) */
+/**
+ * how often (sim-seconds) the seasons and the weather are worked out again: they move slowly (a front some
+ * 3 bu in the time)
+ */
 export const SEASON_EVERY = 6;
 /** how far (°C) the valley's year swings either side of its mean: its summers 25°, its winters −1 */
 export const SWING = 13;
@@ -39,27 +41,53 @@ const smooth = (a: number, b: number, x: number) => {
   return u * u * (3 - 2 * u);
 };
 
-/** How far a place's year swings (the valley's year is 1): the tilt by the latitude (y is its sine), none
- *  at the equator, 1 at 45° on an Earth's tilt (0.5), more toward the poles. */
+/**
+ * How far a place's year swings (the valley's year is 1): the tilt by the latitude (y is its sine), none
+ * at the equator, 1 at 45° on an Earth's tilt (0.5), more toward the poles.
+ *
+ * @param tilt - The planet's tilt.
+ * @param y - The sine of the latitude.
+ * @returns The swing.
+ */
 export function swingAt(tilt: number, y: number): number {
   return (tilt / 0.5) * (Math.min(1, Math.abs(y)) / Math.SQRT1_2);
 }
 
-/** The time it is in the year at a place: a southern place's year runs half a year behind a northern one's
- *  (as `seasonal` reads it). */
+/**
+ * The time it is in the year at a place: a southern place's year runs half a year behind a northern one's
+ * (as `seasonal` reads it).
+ *
+ * @param time - The time, in sim seconds.
+ * @param y - The sine of the latitude.
+ * @returns The place's time.
+ */
 export function localTime(time: number, y: number): number {
   return y < 0 ? time + (DAY_LENGTH * YEAR_DAYS) / 2 : time;
 }
 
-/** A place's warmth now (°C): its year's mean, swung by its season. */
+/**
+ * A place's warmth now (°C): its year's mean, swung by its season.
+ *
+ * @param tMean - The year's mean, in degrees C.
+ * @param swing - How far its year swings.
+ * @param time - The time, in sim seconds.
+ * @param y - The sine of the latitude.
+ * @returns The warmth, in degrees C.
+ */
 export function warmthNow(tMean: number, swing: number, time: number, y: number): number {
   return tMean + swing * SWING * seasonal(localTime(time, y), WARMTH);
 }
 
-/** the valley's cold (0 mild … 1 a hard frost) for a warmth: none at 16° and above, the valley's hard frost
- *  at −1° */
-export const coldOf = (t: number) => Math.min(1.5, Math.max(0, (16 - t) / 17));
+/**
+ * the valley's cold (0 mild … 1 a hard frost) for a warmth: none at 16° and above, the valley's hard frost
+ * at −1°
+ *
+ * @param t - The warmth, in degrees C.
+ * @returns The cold.
+ */
+export const coldOf = (t: number): number => Math.min(1.5, Math.max(0, (16 - t) / 17));
 
+/** A weather front: where it is, how far it reaches, and how strong it is now. */
 export interface Front {
   /** its middle (a unit vector), its reach (radians, to a third) and how strong it is now (0 … 1) */
   at: Vec3;
@@ -70,8 +98,15 @@ export interface Front {
 /** how far a front drifts along its band in a day (radians, at the band's strongest wind) */
 const DRIFT = 0.35;
 
-/** The weather's fronts at a time: each born, swelling, dying away and born again elsewhere, by a hash of
- *  (the planet's seed, the front, its life) — no state, so every replay sees the same skies. */
+/**
+ * The weather's fronts at a time: each born, swelling, dying away and born again elsewhere, by a hash of
+ * (the planet's seed, the front, its life) — no state, so every replay sees the same skies.
+ *
+ * @param seed - The planet's seed.
+ * @param radius - The planet's radius, in bu.
+ * @param time - The time, in sim seconds.
+ * @returns The fronts.
+ */
 export function frontsAt(seed: number, radius: number, time: number): Front[] {
   const count = Math.max(8, Math.round(32 * (radius / 300) ** 2));
   const out: Front[] = [];
@@ -90,8 +125,14 @@ export function frontsAt(seed: number, radius: number, time: number): Front[] {
   return out;
 }
 
-/** The weather at the unit vector p: its cloud (0 … 1) and how hard it would rain there on a climate as wet
- *  as the valley's (the caller weighs it by the place's own). */
+/**
+ * The weather at the unit vector p: its cloud (0 … 1) and how hard it would rain there on a climate as wet
+ * as the valley's (the caller weighs it by the place's own).
+ *
+ * @param fronts - The fronts.
+ * @param p - The unit vector.
+ * @returns The cloud and the rain.
+ */
 export function weatherOf(fronts: Front[], p: Vec3): { cloud: number; rain: number } {
   let sum = 0;
   for (const f of fronts) {
@@ -105,9 +146,19 @@ export function weatherOf(fronts: Front[], p: Vec3): { cloud: number; rain: numb
   return { cloud: Math.min(1, 1.3 * sum), rain: Math.min(1, 1.1 * sum) };
 }
 
-/** A planet's seasons, over its fields' cells (`N` along each face's edge), for its surface (`seaOf`: where
- *  its sea stands now, moved by the sea-level lever; `dryAt`: whether a place stands above its water). */
-export function planetSeasons(g: PlanetGround, tilt: number, N: number, cellOf: (p: Place) => number, seaOf: () => number = () => 0, dryAt: (p: Place) => boolean = () => true) {
+/**
+ * A planet's seasons, over its fields' cells (`N` along each face's edge), for its surface (`seaOf`: where
+ * its sea stands now, moved by the sea-level lever; `dryAt`: whether a place stands above its water).
+ *
+ * @param g - The ground.
+ * @param tilt - The planet's tilt.
+ * @param N - The field cells along a face's edge.
+ * @param cellOf - The field cell a place falls in.
+ * @param seaOf - Where the sea stands now.
+ * @param dryAt - Whether a place stands above its water.
+ * @returns The seasons.
+ */
+export function planetSeasons(g: PlanetGround, tilt: number, N: number, cellOf: (p: Place) => number, seaOf: () => number = () => 0, dryAt: (p: Place) => boolean = () => true): { now(w: World): SeasonsNow; fronts: (time: number) => Front[]; } {
   const n = 6 * N * N;
   const unit = new Float32Array(n * 3), tMean = new Float32Array(n), wetness = new Float32Array(n), swing = new Float32Array(n), land = new Uint8Array(n);
   for (let k = 0; k < n; k++) {

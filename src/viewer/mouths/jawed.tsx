@@ -15,7 +15,7 @@
  * is a thin wrapper that adds materials. (The mandible used to idle open/shut; the idle
  * animation pass was removed — creatures hold the rest pose grow() produced.)
  */
-import { useContext, useEffect, useMemo, useRef } from 'react';
+import { type ReactElement, useContext, useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -37,6 +37,7 @@ import { INTERIOR, LIP } from './palette';
 import { interiorBowl, muzzleSkirt, relRow, bakeBodySpace } from './shared';
 import { JawContext, hingeOf, poseJaw } from './jaw';
 
+/** A jawed mouth's variant. */
 export type JawedVariant = 'herbivore' | 'maw' | 'fanged' | 'underbite';
 
 /** how far a jaw hangs open at rest (0 = lips meeting) */
@@ -49,13 +50,25 @@ const REST_SHUT = 0;
  * like a pair of whiskers; and the mandible behind it hung under the jaw as a loose strip.
  */
 export const JAW_SHOWN = 0.08;
-/** …and a mammal's teeth only show once its mouth has opened this far (over a shut lip the canines'
- *  tips were stray pegs hanging off the mouth line) */
+/**
+ * …and a mammal's teeth only show once its mouth has opened this far (over a shut lip the canines'
+ * tips were stray pegs hanging off the mouth line)
+ */
 export const TEETH_SHOWN = 0.12;
 
-/** Is the lower jaw (its lip, its mass, its tooth row) drawn at this much opening? */
+/**
+ * Is the lower jaw (its lip, its mass, its tooth row) drawn at this much opening?
+ *
+ * @param open - How far the mouth is open.
+ */
 export const jawDrawn = (open: number): boolean => open > JAW_SHOWN;
-/** Is the upper tooth row drawn? A reptile's or a shark's always, along its seam; a mammal's once the mouth opens. */
+/**
+ * Is the upper tooth row drawn? A reptile's or a shark's always, along its seam; a mammal's once the mouth
+ * opens.
+ *
+ * @param muzzled - Whether the mouth is a furred muzzle.
+ * @param open - How far it is open.
+ */
 export const teethDrawn = (muzzled: boolean, open: number): boolean => !muzzled || open > TEETH_SHOWN;
 
 interface JawedParams {
@@ -63,9 +76,11 @@ interface JawedParams {
   lower: ToothProfile | null;
   lipR: (u: number) => number; // upper lip tube radius (× r) at |t| = u
   lowerLipR: (u: number) => number;
-  /** upper-jaw (muzzle) and lower-jaw (mandible) MASS radii, × r — the volume behind the lips.
-   *  Without these a mouth is only two thin tubes drawn on a smooth head: anatomically placed but
-   *  reading as scratched-on lines. The masses give the jaw a silhouette to sit in. */
+  /**
+   * upper-jaw (muzzle) and lower-jaw (mandible) MASS radii, × r — the volume behind the lips.
+   * Without these a mouth is only two thin tubes drawn on a smooth head: anatomically placed but
+   * reading as scratched-on lines. The masses give the jaw a silhouette to sit in.
+   */
   muzzleR: number;
   jawR: number;
   /** how far the mouth's front centre projects off the skull, × r — this is what makes a SNOUT */
@@ -150,32 +165,50 @@ export const SEALED_TEETH: Record<JawedVariant, { upper: ToothProfile | null; lo
   underbite: { upper: null, lower: { ...SEALED_ROW, count: 2, len: () => 0.42, width: 0.26, curl: -0.2, margin: 0.5, salt: 5 } },
 };
 
-/** A jawed mouth that shuts as a seam: any that isn't a furred muzzle (a lizard, a croc, a frog, a
- *  snake, a fish, a shark). */
+/**
+ * A jawed mouth that shuts as a seam: any that isn't a furred muzzle (a lizard, a croc, a frog, a
+ * snake, a fish, a shark).
+ *
+ * @param _phenotype - The grown body (unused).
+ * @param muzzled - Whether the mouth is a furred muzzle.
+ */
 export function sealedMouth(_phenotype: Phenotype, muzzled: boolean): boolean {
   return !muzzled;
 }
 
-/** Is a shut seam drawn across the face? Not on a slug's (a slime body's): its mouth lies under its
- *  head, and a crease across the front of its dome was a line painted on a pickle. Nor on a crystal
- *  beast's: a cut stone has no lips, and the crease across its glass head was a cartoon's smile. */
+/**
+ * Is a shut seam drawn across the face? Not on a slug's (a slime body's): its mouth lies under its
+ * head, and a crease across the front of its dome was a line painted on a pickle. Nor on a crystal
+ * beast's: a cut stone has no lips, and the crease across its glass head was a cartoon's smile.
+ *
+ * @param p - The grown body.
+ * @param sealed - Whether the mouth shuts as a seam.
+ */
 export function seamShown(p: Phenotype, sealed: boolean): boolean {
   const t = p.genomeRef.covering.type;
   return !(sealed && (t === 'slime' || t === 'crystal'));
 }
 
-/** a smooth bump of width ~0.16 centered at u = c — one emphasized canine position */
+/**
+ * a smooth bump of width ~0.16 centered at u = c — one emphasized canine position
+ *
+ * @param u - The position along the row.
+ * @param c - The canine's position.
+ */
 function spike(u: number, c: number): number {
   const d = (u - c) / 0.16;
   return Math.max(0, 1 - d * d);
 }
 
+/** Everything a jawed mouth draws, node-relative: its lip curves, lips, jaw, teeth, nose and the rest. */
 export interface JawedBuild {
   r: number;
   aim: Vec3; // the mouth's forward aim (node-relative frame)
-  /** the node-relative, PROJECTED lip curves every piece is anchored to (tests verify against
-   *  these: after projection the muzzle stands off the raw skull by design, so the anti-floating
-   *  guarantee is "rooted in the mouth line", not "within sink-depth of the skull") */
+  /**
+   * the node-relative, PROJECTED lip curves every piece is anchored to (tests verify against
+   * these: after projection the muzzle stands off the raw skull by design, so the anti-floating
+   * guarantee is "rooted in the mouth line", not "within sink-depth of the skull")
+   */
   upper: MouthSample[];
   lower: MouthSample[];
   muzzle: THREE.BufferGeometry; // upper-jaw mass above the lip line
@@ -199,7 +232,17 @@ export interface JawedBuild {
   fold: boolean;
 }
 
-/** Pure, node-relative jawed-mouth build — everything derived from the surface mouth line. */
+/**
+ * Pure, node-relative jawed-mouth build — everything derived from the surface mouth line.
+ *
+ * @param phenotype - The grown body.
+ * @param idx - The mouth's node.
+ * @param carves - The cavities.
+ * @param recessed - Whether the skin carved the mouth's cavity.
+ * @param variant - The variant.
+ * @param surface - The skin.
+ * @param quality - The skin's fineness.
+ */
 export function buildJawed(
   phenotype: Phenotype,
   idx: number,
@@ -454,6 +497,10 @@ export function buildJawed(
  * two-fifths of the mouth's size along the jaw, and at the tip, where it narrows below a cell, short by up to
  * most of a cell. Traced on the field, the seam (and the skin-toned fold over it) stood off the drawn snout all
  * along the jaw and ran on round the end of it through the air: a wire hoop with teeth.
+ *
+ * @param line - The seam.
+ * @param drawn - The drawn skin's field and its cell size.
+ * @param inner - A point inside the head.
  */
 export function layOnDrawn(line: MouthLine, drawn: { field: (x: number, y: number, z: number) => number; cell: number }, inner: Vec3): MouthLine {
   // the crossing of the drawn surface along `dir` from `p`, within `reach` (null if there is none)
@@ -496,7 +543,11 @@ function dot(a: Vec3, b: Vec3): number {
   return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 }
 
-/** a lip row's length along its samples */
+/**
+ * a lip row's length along its samples
+ *
+ * @param row - The row.
+ */
 function seamLength(row: readonly MouthSample[]): number {
   let L = 0;
   for (let i = 1; i < row.length; i++) L += Math.hypot(row[i].p[0] - row[i - 1].p[0], row[i].p[1] - row[i - 1].p[1], row[i].p[2] - row[i - 1].p[2]);
@@ -506,38 +557,61 @@ function seamLength(row: readonly MouthSample[]): number {
 const RUN_TEETH_MAX = 22;
 /** how far a shut reptile's teeth tilt out from its skin (rad) so their crowns clear the closed jaw */
 export const TEETH_OUT = 0.32;
-/** how deep a reptile's seam along its jaw lies in the skin (× its own thickness): a groove, not a wire.
- *  (Its tube is pressed flat to 0.45 of that along the skin's normal — the lips' `flatten` — so sunk 0.55 it lay
- *  wholly under the skin: along the jaw a snake, a crocodile had no mouth at all. At 0.2 a quarter of it stands
- *  out, nine-tenths of its width showing.) */
+/**
+ * how deep a reptile's seam along its jaw lies in the skin (× its own thickness): a groove, not a wire.
+ * (Its tube is pressed flat to 0.45 of that along the skin's normal — the lips' `flatten` — so sunk 0.55 it
+ * lay
+ * wholly under the skin: along the jaw a snake, a crocodile had no mouth at all. At 0.2 a quarter of it
+ * stands
+ * out, nine-tenths of its width showing.)
+ */
 export const SEAM_SINK = 0.2;
-/** A THEROPOD's upper teeth: ten blades along its jaw, most of each crown showing below the shut lip, the
- *  biggest a third of the way back, each its own length. (A crocodile's small pegs, sunk 0.42 of their
- *  length, stood a fiftieth of a unit off a theropod's skin — no teeth in its face — and an underbite's upper
- *  row was none; a dozen even blades, multiplied by the seam's length, were a row of stitching.) They hang straight
- *  from the seam, rooted in it — a twentieth of their length sunk, inside the seam's own width, and slimmer — with no
- *  fold over them (see buildJawed's `fold`): sunk 0.28 of their length, their broad roots stood above the seam. */
+/**
+ * A THEROPOD's upper teeth: ten blades along its jaw, most of each crown showing below the shut lip, the
+ * biggest a third of the way back, each its own length. (A crocodile's small pegs, sunk 0.42 of their
+ * length, stood a fiftieth of a unit off a theropod's skin — no teeth in its face — and an underbite's upper
+ * row was none; a dozen even blades, multiplied by the seam's length, were a row of stitching.) They hang
+ * straight
+ * from the seam, rooted in it — a twentieth of their length sunk, inside the seam's own width, and slimmer —
+ * with no
+ * fold over them (see buildJawed's `fold`): sunk 0.28 of their length, their broad roots stood above the
+ * seam.
+ */
 export const THEROPOD_TEETH: ToothProfile = { count: 10, len: (u: number) => 0.34 + 0.26 * Math.sin(Math.PI * Math.min(1, (u + 0.1) / 0.95)), width: 0.18, curl: -TEETH_OUT, jitterLen: 0.15, jitterRock: 0.1, sink: 0.05, margin: 0.14, salt: 2 };
-/** A DRAGON's (a wyvern's) shut jaw shows a pair of long fangs either side of its snout, just behind the
- *  turn of its nose. (Six along the front third of the seam, the foremost pair stood on the front of the
- *  snout over the chin: from the front a row of stitches across the face, from the side two whiskers.) */
+/**
+ * A DRAGON's (a wyvern's) shut jaw shows a pair of long fangs either side of its snout, just behind the
+ * turn of its nose. (Six along the front third of the seam, the foremost pair stood on the front of the
+ * snout over the chin: from the front a row of stitches across the face, from the side two whiskers.)
+ */
 export const DRAGON_FANGS: ToothProfile = { count: 2, len: (u: number) => 0.95 - 0.32 * u, width: 0.26, curl: -TEETH_OUT, jitterLen: 0.18, jitterRock: 0.1, sink: 0.3, margin: 0.56, salt: 3 };
-/** …but a blunt head's shorter jaw (its seam under FANG_RUN mouth radii long: a dragon's and a wyvern's run 8.3–13,
- *  a chimera's 1.6–5.8) shows only its two foremost, apart, short and fine (as long as a dragon's they hung from a blunt face as buck teeth) */
+/**
+ * …but a blunt head's shorter jaw (its seam under FANG_RUN mouth radii long: a dragon's and a wyvern's run
+ * 8.3–13,
+ * a chimera's 1.6–5.8) shows only its two foremost, apart, short and fine (as long as a dragon's they hung
+ * from a blunt face as buck teeth)
+ */
 export const FANG_RUN = 7;
 export const SHORT_FANGS: ToothProfile = { ...DRAGON_FANGS, count: 2, len: () => 0.4, width: 0.12, margin: 0.7 };
-/** A crocodile's grin: its teeth each their own length (± this share), and a band of bigger ones a little
- *  way back along the jaw (GRIN_BULGE more, at 0.4 of the way to the corner) */
+/**
+ * A crocodile's grin: its teeth each their own length (± this share), and a band of bigger ones a little
+ * way back along the jaw (GRIN_BULGE more, at 0.4 of the way to the corner)
+ */
 export const GRIN_JITTER = 0.32;
 export const GRIN_BULGE = 0.55;
-/** …each crown GRIN_LEN of the sealed row's, sunk GRIN_SINK of its length (the sealed row's 0.42 of a crown
- *  0.2–0.46 of the mouth's size laid its tips along the shut lower jaw a hundredth of a unit off the skin:
- *  from the side and in the face close-up, no teeth at all) */
+/**
+ * …each crown GRIN_LEN of the sealed row's, sunk GRIN_SINK of its length (the sealed row's 0.42 of a crown
+ * 0.2–0.46 of the mouth's size laid its tips along the shut lower jaw a hundredth of a unit off the skin:
+ * from the side and in the face close-up, no teeth at all)
+ */
 export const GRIN_LEN = 1.1;
 export const GRIN_SINK = 0.15;
-/** Which teeth a shut reptile's jaw shows (its seam run back along the jaw): a crocodile's grin (a
- *  sculling-tailed, armoured body — scutes.ts armoured), a theropod's blades, a winged reptile's fangs; a
- *  lizard's and a snake's none. */
+/**
+ * Which teeth a shut reptile's jaw shows (its seam run back along the jaw): a crocodile's grin (a
+ * sculling-tailed, armoured body — scutes.ts armoured), a theropod's blades, a winged reptile's fangs; a
+ * lizard's and a snake's none.
+ *
+ * @param p - The grown body.
+ */
 export function shutTeeth(p: Phenotype): 'grin' | 'blades' | 'fangs' | 'none' {
   if (!p.nodes.some((n) => n.part?.kind === 'leg')) return 'none';
   if (isTheropod(p)) return 'blades';
@@ -550,6 +624,9 @@ export function shutTeeth(p: Phenotype): 'grin' | 'blades' | 'fangs' | 'none' {
  * How far a muzzle runs out ahead of its braincase: the mouth's distance from its head section's first
  * node, in that node's radii — about 1.6 on a cat, 2 on a mouse, 2.4 on a dog or a bear, 2.7–2.9 on a
  * weasel, 3 on a deer.
+ *
+ * @param p - The grown body.
+ * @param mouthIdx - The mouth's node.
  */
 export function snoutReach(p: Phenotype, mouthIdx: number): number {
   const parent = p.edges.find(([, b]) => b === mouthIdx)?.[0];
@@ -567,45 +644,70 @@ const NO_FUR: readonly THREE.Material[] = [];
 /** a whisker pad's offset from the nose, sideways and down (×the mouth's radius) */
 const PAD_SPREAD = 0.3;
 const PAD_DROP = 0.5;
-/** …its size (×the mouth's radius: across, down, out) and how far it is set back into the muzzle: a tall lobe
- *  from under the nose down onto the upper lip. (Two round balls 0.26 tall under the nose stopped a third of the
- *  mouth's radius short of the lip, a band of bare chin between: a teddy's muzzle over a drawn-on mouth.) */
+/**
+ * …its size (×the mouth's radius: across, down, out) and how far it is set back into the muzzle: a tall lobe
+ * from under the nose down onto the upper lip. (Two round balls 0.26 tall under the nose stopped a third of
+ * the
+ * mouth's radius short of the lip, a band of bare chin between: a teddy's muzzle over a drawn-on mouth.)
+ */
 export const PAD_SIZE: readonly [number, number, number] = [0.3, 0.4, 0.2];
-/** (…sunk far enough that, furred in the coat's shells like the skin round them, they stand 0.4–0.75 of a pile
- *  proud of the muzzle: at 0.14 the bare lobes stood a whole pile — a quarter of the mouth's radius — off it,
- *  and furred they would be two puffballs) */
+/**
+ * (…sunk far enough that, furred in the coat's shells like the skin round them, they stand 0.4–0.75 of a pile
+ * proud of the muzzle: at 0.14 the bare lobes stood a whole pile — a quarter of the mouth's radius — off it,
+ * and furred they would be two puffballs)
+ */
 export const PAD_SINK = 0.3;
 
 /** …and a long muzzle's nose pad against the mouth's size */
 const NOSE_LONG = 1.5;
-/** …which only a skull with a STOP wears (grow's headStop: a dog's, a bear's). A muzzle running straight
- *  on from the brow — a weasel's, a mouse's, a deer's — ends in a pad no bigger than this, however far it
- *  reaches. (By reach alone a weasel's long snout ended in a dog's rhinarium as wide as the muzzle, past
- *  the fur; a deer's in a glossy black rubber ball.) */
+/**
+ * …which only a skull with a STOP wears (grow's headStop: a dog's, a bear's). A muzzle running straight
+ * on from the brow — a weasel's, a mouse's, a deer's — ends in a pad no bigger than this, however far it
+ * reaches. (By reach alone a weasel's long snout ended in a dog's rhinarium as wide as the muzzle, past
+ * the fur; a deer's in a glossy black rubber ball.)
+ */
 export const NOSE_POINTED = 0.9;
-/** …and a skull WITH a stop wears at least this, however short its muzzle: a bear's runs shorter than a dog's
- *  (sized by its reach, 1.8 of its braincase's radii, its pad was a cat's: a button on a teddy's snout). Every
- *  dog's reach already gives it more. */
+/**
+ * …and a skull WITH a stop wears at least this, however short its muzzle: a bear's runs shorter than a dog's
+ * (sized by its reach, 1.8 of its braincase's radii, its pad was a cat's: a button on a teddy's snout). Every
+ * dog's reach already gives it more.
+ */
 export const NOSE_STOPPED = 1.3;
-/** An ape's nose pad against the mouth's size (a cat's is 0.75, a dog's up to NOSE_LONG): a gorilla's is as wide
- *  as two thirds of the span between its eyes. Its flare is negative: wider at the foot than across the top. */
+/**
+ * An ape's nose pad against the mouth's size (a cat's is 0.75, a dog's up to NOSE_LONG): a gorilla's is as
+ * wide
+ * as two thirds of the span between its eyes. Its flare is negative: wider at the foot than across the top.
+ */
 export const APE_NOSE = 1.45;
 export const APE_NOSE_FLARE = -0.3;
-/** A GRAZER's rhinarium (face.ts isGrazer: a deer's, an antelope's) against the mouth's size: a broad moist pad
- *  across the front of its long muzzle, nearly as tall as it is wide, its nostrils two big commas at its sides
- *  slanting down and out. (Held to NOSE_POINTED with a weasel's, a deer's was a small round black button — a
- *  dog's — its nostrils specks a seventieth of a unit across, black on black: none.) */
+/**
+ * A GRAZER's rhinarium (face.ts isGrazer: a deer's, an antelope's) against the mouth's size: a broad moist
+ * pad
+ * across the front of its long muzzle, nearly as tall as it is wide, its nostrils two big commas at its sides
+ * slanting down and out. (Held to NOSE_POINTED with a weasel's, a deer's was a small round black button — a
+ * dog's — its nostrils specks a seventieth of a unit across, black on black: none.)
+ */
 export const GRAZER_NOSE = 1.25;
 export const GRAZER_NOSE_FLARE = 0.15;
-/** …its nostrils' place on the pad (across, down — ×the mouth's radius × GRAZER_NOSE) and their slant (rad): low on
- *  its FACE, half-way out. (At 0.25 across and level with its middle, each lay on the pad's rim where it rounds
- *  away: from three-quarters the far one was gone and the near one a dark nick in the edge — a pad with no
- *  nostrils, the open end of a tube.) */
+/**
+ * …its nostrils' place on the pad (across, down — ×the mouth's radius × GRAZER_NOSE) and their slant (rad):
+ * low on
+ * its FACE, half-way out. (At 0.25 across and level with its middle, each lay on the pad's rim where it
+ * rounds
+ * away: from three-quarters the far one was gone and the near one a dark nick in the edge — a pad with no
+ * nostrils, the open end of a tube.)
+ */
 export const GRAZER_NOSTRIL: readonly [number, number, number] = [0.16, 0.1, 0.8];
 /** …and the pad is a deer's charcoal, not black: its black nostrils show on it (black on black they were none) */
 export const GRAZER_PAD = 0x3a3032;
-/** A wet nose's colour: a grazer's charcoal, near-black, or on a small animal as often the dusky pink of a mouse's or a
- *  kitten's; an ape's is its bare face's own skin, a shade darker. */
+/**
+ * A wet nose's colour: a grazer's charcoal, near-black, or on a small animal as often the dusky pink of a
+ * mouse's or a
+ * kitten's; an ape's is its bare face's own skin, a shade darker.
+ *
+ * @param p - The grown body.
+ * @param mouthIdx - The mouth's node.
+ */
 export function noseColorOf(p: Phenotype, mouthIdx: number): number {
   const ape = faceMaskOf(p);
   if (ape) return new THREE.Color(ape.color).multiplyScalar(0.7).getHex();
@@ -614,11 +716,22 @@ export function noseColorOf(p: Phenotype, mouthIdx: number): number {
 }
 /** the nostrils' colour */
 export const NOSTRIL = 0x050405;
-/** Does this mouth wear a cat's whisker pads? A short muzzle on a skull with no stop, not an ape's. */
+/**
+ * Does this mouth wear a cat's whisker pads? A short muzzle on a skull with no stop, not an ape's.
+ *
+ * @param p - The grown body.
+ * @param mouthIdx - The mouth's node.
+ * @param muzzled - Whether the mouth is a furred muzzle.
+ */
 export function whiskerPads(p: Phenotype, mouthIdx: number, muzzled: boolean): boolean {
   return muzzled && snoutReach(p, mouthIdx) < SNOUT_SHORT && stopOf(p, mouthIdx) < 0.5 && !isApe(p);
 }
-/** the stop of the head section a mouth is on (grow's headStop): 1 on a dog's or a bear's skull */
+/**
+ * the stop of the head section a mouth is on (grow's headStop): 1 on a dog's or a bear's skull
+ *
+ * @param p - The grown body.
+ * @param mouthIdx - The mouth's node.
+ */
 export function stopOf(p: Phenotype, mouthIdx: number): number {
   const parent = p.edges.find(([, b]) => b === mouthIdx)?.[0];
   const depth = parent === undefined ? undefined : p.nodes[parent].segment;
@@ -627,9 +740,13 @@ export function stopOf(p: Phenotype, mouthIdx: number): number {
   for (let d = 0; d < depth && seg; d++) seg = seg.child;
   return seg ? headStop(seg, depth) : 0;
 }
-/** the nose pad's size against the mouth's, by the muzzle's reach: 0.75 on a cat's short muzzle, half
- *  as big again on a dog's or a bear's, where the pad covers most of the muzzle's front (at 0.6 a
- *  cat's was a pink speck; at the cat's size a bear's was a dot on the end of a hippo's snout) */
+/**
+ * the nose pad's size against the mouth's, by the muzzle's reach: 0.75 on a cat's short muzzle, half
+ * as big again on a dog's or a bear's, where the pad covers most of the muzzle's front (at 0.6 a
+ * cat's was a pink speck; at the cat's size a bear's was a dot on the end of a hippo's snout)
+ *
+ * @param reach - The muzzle's reach.
+ */
 export function noseScaleOf(reach: number): number {
   return Math.min(NOSE_LONG, Math.max(0.75, 0.75 + ((NOSE_LONG - 0.75) * (reach - 1.6)) / (SNOUT_LONG - 1.6)));
 }
@@ -642,14 +759,26 @@ export function noseScaleOf(reach: number): number {
 /** …and a short muzzle's (a cat's) rose more often than not, whatever its size */
 const SHORT_PINK = 0.65;
 
-/** Is this mouth's nose pink? A small animal's often (pinkNoseChance); a CAT's — a short muzzle on a skull with no
- *  stop — more often than not (SHORT_PINK). Never a bear's: its muzzle is as short as a cat's, but its skull has a
- *  stop. (Keyed on the reach alone, three bears in five wore a cat's pink button: a pig's snout, a hamster's.) */
+/**
+ * Is this mouth's nose pink? A small animal's often (pinkNoseChance); a CAT's — a short muzzle on a skull
+ * with no
+ * stop — more often than not (SHORT_PINK). Never a bear's: its muzzle is as short as a cat's, but its skull
+ * has a
+ * stop. (Keyed on the reach alone, three bears in five wore a cat's pink button: a pig's snout, a hamster's.)
+ *
+ * @param p - The grown body.
+ * @param mouthIdx - The mouth's node.
+ */
 export function pinkNose(p: Phenotype, mouthIdx: number): boolean {
   const cat = snoutReach(p, mouthIdx) < SNOUT_SHORT && stopOf(p, mouthIdx) < 0.5;
   return hash01(p.genomeRef.seed, 0x4e05) < Math.max(pinkNoseChance(p), cat ? SHORT_PINK : 0);
 }
 
+/**
+ * How likely a body's nose is to be pink rather than near-black: the smaller the animal, the likelier.
+ *
+ * @param p - The grown body.
+ */
 export function pinkNoseChance(p: Phenotype): number {
   let top = -Infinity;
   let floor = Infinity;
@@ -664,10 +793,13 @@ export function pinkNoseChance(p: Phenotype): number {
   const brush = tail > BRUSH_TAIL && Number.isFinite(tail);
   return 0.7 * Math.min(1, Math.max(0, (2.0 - height) / 0.6)) * (brush ? 0.3 : 1);
 }
-/** a tail's root this thick against the trunk (×its radius) is a brush: a weasel's (~0.37), not a rat's
- *  (~0.12), a cat's (~0.2) or a dog's (~0.16) */
+/**
+ * a tail's root this thick against the trunk (×its radius) is a brush: a weasel's (~0.37), not a rat's
+ * (~0.12), a cat's (~0.2) or a dog's (~0.16)
+ */
 const BRUSH_TAIL = 0.3;
 
+/** A jawed mouth: its lips or seam, its jaw, its teeth, and a muzzle's nose and whisker pads. */
 export function JawedMouth({
   f,
   phenotype,
@@ -690,7 +822,7 @@ export function JawedMouth({
   surface?: SkinSurface; // which rendered skin to trace lips onto (kit vs blended smooth/hybrid)
   quality?: SkinQuality; // …and the quality it is drawn at (a crocodile's seam is laid on it: see layOnDrawn)
   fur?: readonly THREE.Material[]; // the coat's fur shells (close-up views): a cat's whisker pads wear them
-}) {
+}): ReactElement | null {
   // (only a seam laid on the drawn skin reads its quality: every other mouth keeps one build across the World's
   // switches between a near and a far skin, not a rebuild in render at each)
   const q = surface !== 'kit' && (hullBody(phenotype) || isTheropod(phenotype)) ? quality : undefined;

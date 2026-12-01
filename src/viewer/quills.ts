@@ -16,6 +16,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { isQuill, type Phenotype } from '../engine/grow';
 
+/** A quill: its root and its point, and its girth. */
 export interface Quill {
   /** where it leaves the body (its first link's node) and where its point is (its last) */
   root: [number, number, number];
@@ -33,7 +34,12 @@ const SINK = 1.2;
 /** the most links a quill has */
 const QUILL_LINKS = 2;
 
-/** Every quill's chain of nodes, root first. */
+/**
+ * Every quill's chain of nodes, root first.
+ *
+ * @param p - The grown body.
+ * @returns The chains.
+ */
 function quillChains(p: Phenotype): number[][] {
   const parent = new Int32Array(p.nodes.length).fill(-1);
   for (const [a, b] of p.edges) parent[b] = a;
@@ -50,7 +56,12 @@ function quillChains(p: Phenotype): number[][] {
 }
 
 const QUILL_NODES = new WeakMap<Phenotype, Set<number>>();
-/** The nodes of a body's quills (kept out of its skin and its capsule kit: the quill draws itself). */
+/**
+ * The nodes of a body's quills (kept out of its skin and its capsule kit: the quill draws itself).
+ *
+ * @param p - The grown body.
+ * @returns The nodes.
+ */
 export function quillNodes(p: Phenotype): Set<number> {
   let set = QUILL_NODES.get(p);
   if (!set) {
@@ -60,7 +71,12 @@ export function quillNodes(p: Phenotype): Set<number> {
   return set;
 }
 
-/** Every quill of a body: its root, its point and its girth. */
+/**
+ * Every quill of a body: its root, its point and its girth.
+ *
+ * @param p - The grown body.
+ * @returns The quills.
+ */
 export function quillsOf(p: Phenotype): Quill[] {
   return quillChains(p).map((c) => {
     const a = p.nodes[c[0]];
@@ -69,14 +85,24 @@ export function quillsOf(p: Phenotype): Quill[] {
   });
 }
 
-/** how far a quill pales from its root to its point (the tip colour's share), and how much each quill's
- *  own shade wanders */
+/**
+ * how far a quill pales from its root to its point (the tip colour's share), and how much each quill's
+ * own shade wanders
+ */
 export const QUILL_PALE = 0.55;
 const QUILL_JITTER = 0.16;
 
-/** All of a body's quills as one mesh, in the body frame; null if it has none. Given a root and a tip
- *  colour, each quill is vertex-coloured from one to the other — darkest at the root, paling to the
- *  point, each its own shade (one flat colour for every spine read as a cushion of nails). */
+/**
+ * All of a body's quills as one mesh, in the body frame; null if it has none. Given a root and a tip
+ * colour, each quill is vertex-coloured from one to the other — darkest at the root, paling to the
+ * point, each its own shade (one flat colour for every spine read as a cushion of nails).
+ *
+ * @param p - The grown body.
+ * @param radial - The segments round each quill.
+ * @param root - The color at the root.
+ * @param tip - The color at the point.
+ * @returns The mesh, or null.
+ */
 export function quillGeometry(p: Phenotype, radial = 8, root?: THREE.Color, tip?: THREE.Color): THREE.BufferGeometry | null {
   const qs = quillsOf(p);
   if (!qs.length) return null;

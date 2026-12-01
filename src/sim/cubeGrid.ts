@@ -14,13 +14,16 @@
 import { mulberry32 } from '../engine/rng';
 import { cubeToSphere, FACE_COUNT, sphereToCube, type Vec3 } from './sphere';
 
+/** A planet's grid: the cells of a cube-sphere, each a point on the unit sphere with its eight neighbours. */
 export interface CubeGrid {
   /** cells along a face's edge */
   N: number;
   /** cells in all (6N²) */
   count: number;
-  /** each cell's point (x, y, z in turn): its middle, moved a little at random within it, so the rivers
-   *  traced through the points neither run along the grid's lines nor kink at its seams */
+  /**
+   * each cell's point (x, y, z in turn): its middle, moved a little at random within it, so the rivers
+   * traced through the points neither run along the grid's lines nor kink at its seams
+   */
   pt: Float64Array;
   /** each cell's neighbours, eight to a cell (−1 for the eighth a cube corner lacks) */
   nbr: Int32Array;
@@ -45,7 +48,13 @@ const WAYS: readonly [number, number][] = [
 /** how far a cell's point may sit from its middle (a share of the cell's width, either way) */
 const JITTER = 0.35;
 
-/** The cell holding the unit vector p. */
+/**
+ * The cell holding the unit vector p.
+ *
+ * @param N - The cells along a face's edge.
+ * @param p - The unit vector.
+ * @returns The cell's index.
+ */
 export function cellIndex(N: number, p: Vec3): number {
   const { face, s, t } = sphereToCube(p);
   const i = Math.min(N - 1, Math.max(0, Math.floor(((s + 1) / 2) * N)));
@@ -53,14 +62,27 @@ export function cellIndex(N: number, p: Vec3): number {
   return face * N * N + j * N + i;
 }
 
-/** A cell's middle (unjittered), on the unit sphere. */
+/**
+ * A cell's middle (unjittered), on the unit sphere.
+ *
+ * @param N - The cells along a face's edge.
+ * @param k - The cell's index.
+ * @returns The point.
+ */
 export function cellCentre(N: number, k: number): Vec3 {
   const face = Math.floor(k / (N * N)), r = k - face * N * N;
   const j = Math.floor(r / N), i = r - j * N;
   return cubeToSphere(face, -1 + (2 * i + 1) / N, -1 + (2 * j + 1) / N);
 }
 
-/** The solid angle of the spherical triangle a, b, c (Van Oosterom and Strackee). */
+/**
+ * The solid angle of the spherical triangle a, b, c (Van Oosterom and Strackee).
+ *
+ * @param a - One corner.
+ * @param b - Another.
+ * @param c - The third.
+ * @returns The solid angle, in steradians.
+ */
 function triangleArea(a: Vec3, b: Vec3, c: Vec3): number {
   const det = a[0] * (b[1] * c[2] - b[2] * c[1]) - a[1] * (b[0] * c[2] - b[2] * c[0]) + a[2] * (b[0] * c[1] - b[1] * c[0]);
   const ab = a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -69,6 +91,14 @@ function triangleArea(a: Vec3, b: Vec3, c: Vec3): number {
   return 2 * Math.abs(Math.atan2(det, 1 + ab + bc + ca));
 }
 
+/**
+ * Makes a planet's grid: `N` cells along each face's edge, their points jittered by `seed`, with each cell's
+ * neighbours across the seams as within the faces. The same `N` and seed make the same grid.
+ *
+ * @param N - The cells along a face's edge.
+ * @param seed - The jitter's seed.
+ * @returns The grid.
+ */
 export function makeGrid(N: number, seed: number): CubeGrid {
   const count = FACE_COUNT * N * N;
   const pt = new Float64Array(count * 3);
@@ -114,7 +144,13 @@ export function makeGrid(N: number, seed: number): CubeGrid {
   return { N, count, pt, nbr, gap, area };
 }
 
-/** a cell's point, as a vector */
+/**
+ * a cell's point, as a vector
+ *
+ * @param g - The grid.
+ * @param k - The cell's index.
+ * @returns The point.
+ */
 export function pointOf(g: CubeGrid, k: number): Vec3 {
   return [g.pt[k * 3], g.pt[k * 3 + 1], g.pt[k * 3 + 2]];
 }
@@ -132,8 +168,15 @@ export interface Apron {
   v: Float32Array;
 }
 
-/** The field read between the middles of one face's own cells, run on straight past its outermost middles
- *  toward its edges (a border cell's place lies between them, and clamped there it would read a step). */
+/**
+ * The field read between the middles of one face's own cells, run on straight past its outermost middles
+ * toward its edges (a border cell's place lies between them, and clamped there it would read a step).
+ *
+ * @param N - The cells along a face's edge.
+ * @param field - The field, one value per cell.
+ * @param p - The unit vector.
+ * @returns The field's value there.
+ */
 function insideFace(N: number, field: ArrayLike<number>, p: Vec3): number {
   const { face, s, t } = sphereToCube(p);
   const u = ((s + 1) / 2) * N - 0.5, v = ((t + 1) / 2) * N - 0.5;
@@ -145,6 +188,13 @@ function insideFace(N: number, field: ArrayLike<number>, p: Vec3): number {
   return (a00 * (1 - fu) + a10 * fu) * (1 - fv) + (a01 * (1 - fu) + a11 * fu) * fv;
 }
 
+/**
+ * Lays a field out for reading anywhere (see `Apron`).
+ *
+ * @param N - The cells along a face's edge.
+ * @param field - The field, one value per cell.
+ * @returns The apron.
+ */
 export function apronOf(N: number, field: ArrayLike<number>): Apron {
   const B = N + 2;
   const v = new Float32Array(FACE_COUNT * B * B);
@@ -160,7 +210,13 @@ export function apronOf(N: number, field: ArrayLike<number>): Apron {
   return { N, v };
 }
 
-/** The field at the unit vector p: read between the four cells' middles round it (bilinearly). */
+/**
+ * The field at the unit vector p: read between the four cells' middles round it (bilinearly).
+ *
+ * @param a - The apron.
+ * @param p - The unit vector.
+ * @returns The field's value there.
+ */
 export function sampleAt(a: Apron, p: Vec3): number {
   const N = a.N, B = N + 2;
   const { face, s, t } = sphereToCube(p);

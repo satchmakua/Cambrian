@@ -5,7 +5,15 @@
  * Pure: the same arguments give the same number, everywhere.
  */
 
-/** a lattice point's value (∈ [0, 1)) */
+/**
+ * a lattice point's value (∈ [0, 1))
+ *
+ * @param ix - The lattice x.
+ * @param iy - The lattice y.
+ * @param iz - The lattice z.
+ * @param salt - The noise's salt.
+ * @returns The value.
+ */
 export function hash3(ix: number, iy: number, iz: number, salt: number): number {
   let h = Math.imul(ix | 0, 0x27d4eb2d) ^ Math.imul(iy | 0, 0x165667b1) ^ Math.imul(iz | 0, 0x1b873593) ^ salt;
   h = Math.imul(h ^ (h >>> 15), 0x85ebca6b);
@@ -13,7 +21,15 @@ export function hash3(ix: number, iy: number, iz: number, salt: number): number 
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 }
 
-/** value noise (∈ [0, 1)), smoothly interpolated between the lattice's points */
+/**
+ * value noise (∈ [0, 1)), smoothly interpolated between the lattice's points
+ *
+ * @param x - The x.
+ * @param y - The y.
+ * @param z - The z.
+ * @param salt - The noise's salt.
+ * @returns The value.
+ */
 export function vnoise(x: number, y: number, z: number, salt: number): number {
   const ix = Math.floor(x), iy = Math.floor(y), iz = Math.floor(z);
   const fx = x - ix, fy = y - iy, fz = z - iz;
@@ -27,7 +43,16 @@ export function vnoise(x: number, y: number, z: number, salt: number): number {
   return y0 + (y1 - y0) * uz;
 }
 
-/** fractal value noise (∈ [0, 1)): `octaves` layers, each about twice as fine and half as strong */
+/**
+ * fractal value noise (∈ [0, 1)): `octaves` layers, each about twice as fine and half as strong
+ *
+ * @param x - The x.
+ * @param y - The y.
+ * @param z - The z.
+ * @param salt - The noise's salt.
+ * @param octaves - How many layers.
+ * @returns The value.
+ */
 export function fbm(x: number, y: number, z: number, salt: number, octaves: number): number {
   let v = 0, amp = 0.5, f = 1, sum = 0;
   for (let i = 0; i < octaves; i++) {
@@ -43,6 +68,13 @@ export function fbm(x: number, y: number, z: number, salt: number, octaves: numb
  * Ridged noise (∈ [0, 1]): each layer folded about its middle into sharp crests, and each finer layer
  * weighted by the one above it, so the detail gathers on the crests and the hollows between stay smooth
  * (Musgrave's ridged multifractal). Mountain ranges, where the plates push one into another.
+ *
+ * @param x - The x.
+ * @param y - The y.
+ * @param z - The z.
+ * @param salt - The noise's salt.
+ * @param octaves - How many layers.
+ * @returns The value.
  */
 export function ridged(x: number, y: number, z: number, salt: number, octaves: number): number {
   let v = 0, amp = 0.5, f = 1, sum = 0, weight = 1;

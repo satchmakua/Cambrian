@@ -3,7 +3,7 @@
  * water. Each egg wears a pale tint of its species' colour (speckled for the birds), sized by the
  * species' body. Eggs vanish as they hatch (or are raided) — the cast re-renders on that change.
  */
-import { useMemo } from 'react';
+import { type ReactElement, useMemo } from 'react';
 import * as THREE from 'three';
 import { bodyOf, type Egg, type World } from '../sim/world';
 
@@ -30,7 +30,8 @@ function shellMaterial(e: Egg): THREE.MeshStandardMaterial {
   return m;
 }
 
-export function Nests({ world }: { world: World }) {
+/** The eggs in the world, drawn as clutches. */
+export function Nests({ world }: { world: World }): ReactElement {
   // group the eggs into their clutches
   const clutches = useMemo(() => {
     const by = new Map<number, Egg[]>();

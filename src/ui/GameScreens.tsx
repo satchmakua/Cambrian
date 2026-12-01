@@ -5,7 +5,7 @@
  * They live apart from the app's root so the main menu can come up without them: this file brings
  * the 3D library and the creature renderer with it, and is fetched when a game is entered.
  */
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { type ReactElement, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { grow } from '../engine/grow';
 import { coherence, describe } from '../engine/morphospace';
 import { CreatureViewer } from '../viewer/CreatureViewer';
@@ -46,18 +46,24 @@ settleGraphics();
 // Dev/headless: ?bare=1 renders just the creature full-bleed (no UI chrome) for clean face shots.
 const BARE = import.meta.env.DEV && typeof location !== 'undefined' && new URLSearchParams(location.search).get('bare') === '1';
 
-/** Each screen is shown from behind a loading screen, once it is ready to play (a capture harness's
- *  page goes without: it shoots the screen as it comes). */
+/**
+ * Each screen is shown from behind a loading screen, once it is ready to play (a capture harness's
+ * page goes without: it shoots the screen as it comes).
+ */
 const GATED = !BARE && !HARNESS;
-/** how long a screen must have been ready, without a break, before the loading screen lifts (ms): a
- *  canvas can draw a first frame whole before what it shows has arrived in it */
+/**
+ * how long a screen must have been ready, without a break, before the loading screen lifts (ms): a
+ * canvas can draw a first frame whole before what it shows has arrived in it
+ */
 const READY_HOLD_MS = 300;
-/** …and where the drawing was found slow on built-in graphics, long enough to read the line saying
- *  what draws it (ms) */
+/**
+ * …and where the drawing was found slow on built-in graphics, long enough to read the line saying
+ * what draws it (ms)
+ */
 const HINT_HOLD_MS = 4000;
 
 /** The game being played: whichever of its screens is up. */
-export function Game() {
+export function Game(): ReactElement {
   const nodes = useStore((s) => s.nodes);
   const currentId = useStore((s) => s.currentId);
   const offspring = useStore((s) => s.offspring);
@@ -366,8 +372,10 @@ export function Game() {
   );
 }
 
-/** Shown for the moment a screen's code is fetched, the first time it is opened (behind the loading
- *  screen, where there is one). */
+/**
+ * Shown for the moment a screen's code is fetched, the first time it is opened (behind the loading
+ * screen, where there is one).
+ */
 function ScreenLoading() {
   return <div className="screen-loading">Loading…</div>;
 }

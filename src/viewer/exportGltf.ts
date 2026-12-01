@@ -30,7 +30,13 @@ const ROUGH: Record<Covering['type'], { rough: number; metal: number }> = {
   crystal: { rough: 0.12, metal: 0 },
 };
 
-/** A static THREE.Group of the creature in base pose (capsule-union or smooth) + its features. */
+/**
+ * A static THREE.Group of the creature in base pose (capsule-union or smooth) + its features.
+ *
+ * @param phenotype - The grown body.
+ * @param smooth - Whether to use the smooth skin.
+ * @returns The group.
+ */
 export function buildExportGroup(phenotype: Phenotype, smooth: boolean): THREE.Group {
   const data = buildMeshData(phenotype);
   const pal: Palette = phenotype.genomeRef.palette;
@@ -148,7 +154,13 @@ export function buildExportGroup(phenotype: Phenotype, smooth: boolean): THREE.G
   return group;
 }
 
-/** Export the creature as a binary GLB. Browser-only (GLTFExporter uses FileReader). */
+/**
+ * Export the creature as a binary GLB. Browser-only (GLTFExporter uses FileReader).
+ *
+ * @param phenotype - The grown body.
+ * @param smooth - Whether to use the smooth skin.
+ * @returns The GLB.
+ */
 export async function exportCreatureGlb(phenotype: Phenotype, smooth: boolean): Promise<ArrayBuffer> {
   const group = buildExportGroup(phenotype, smooth);
   const exporter = new GLTFExporter();
@@ -161,7 +173,13 @@ export async function exportCreatureGlb(phenotype: Phenotype, smooth: boolean): 
   return result as ArrayBuffer;
 }
 
-/** Trigger a browser download of the creature's GLB. */
+/**
+ * Trigger a browser download of the creature's GLB.
+ *
+ * @param phenotype - The grown body.
+ * @param smooth - Whether to use the smooth skin.
+ * @param filename - The file's name.
+ */
 export async function downloadCreatureGlb(phenotype: Phenotype, smooth: boolean, filename: string): Promise<void> {
   const glb = await exportCreatureGlb(phenotype, smooth);
   const blob = new Blob([glb], { type: 'model/gltf-binary' });

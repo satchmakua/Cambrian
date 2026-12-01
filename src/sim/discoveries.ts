@@ -33,6 +33,10 @@ export interface Census {
   members: Map<number, Creature[]>;
 }
 
+/**
+ * A discovery the player can make: its title, the hint said before it is made, its worth in the codex, and
+ * the test that judges it.
+ */
 export interface Discovery {
   id: string;
   title: string;
@@ -48,15 +52,30 @@ export interface Discovery {
 
 const YEAR = DAY_LENGTH * YEAR_DAYS;
 
-/** A trait is a species' own once this many of its members have it, and at least half of them: one mutant
- *  with wings is a mutant, not a flying kind (a single ungulate "flew" on a valley's sixth day). */
+/**
+ * A trait is a species' own once this many of its members have it, and at least half of them: one mutant
+ * with wings is a mutant, not a flying kind (a single ungulate "flew" on a valley's sixth day).
+ */
 export const ESTABLISHED = 4;
 
-/** the body its line's first founder had, whatever its line has become since */
+/**
+ * the body its line's first founder had, whatever its line has become since
+ *
+ * @param w - The world.
+ * @param s - The species.
+ * @returns The founder's traits.
+ */
 const rootTraits = (w: World, s: Species): Traits => bodyOf(lineRoot(w, s).founder).traits;
 
-/** The first species (in the order they arose) of whose living members `test` holds for an established
- *  share — given its line's first founder's body, to judge against. */
+/**
+ * The first species (in the order they arose) of whose living members `test` holds for an established
+ * share — given its line's first founder's body, to judge against.
+ *
+ * @param w - The world.
+ * @param c - The census.
+ * @param test - The test, given a member and its line's founder's traits.
+ * @returns The species, or null.
+ */
 function establishedWhere(w: World, c: Census, test: (m: Creature, root: Traits) => boolean): Species | null {
   for (const s of w.species) {
     const ms = c.members.get(s.id);
@@ -69,7 +88,12 @@ function establishedWhere(w: World, c: Census, test: (m: Creature, root: Traits)
   return null;
 }
 
-/** the middle value of a list of numbers */
+/**
+ * the middle value of a list of numbers
+ *
+ * @param v - The numbers.
+ * @returns The median.
+ */
 function median(v: number[]): number {
   const a = [...v].sort((x, y) => x - y);
   if (!a.length) return 0;
@@ -78,9 +102,21 @@ function median(v: number[]): number {
 }
 
 const isPlanet = (w: World) => w.surface.kind === 'planet';
-/** a land animal that goes on foot: no wings to carry it, and not of the water */
+/**
+ * a land animal that goes on foot: no wings to carry it, and not of the water
+ *
+ * @param m - The creature.
+ * @returns True for a walker.
+ */
 const walker = (m: Creature) => m.traits.habitat !== 'water' && !m.traits.flies && !m.traits.glides;
-/** "a rodent α of the tenth generation" */
+/**
+ * "a rodent α of the tenth generation"
+ *
+ * @param w - The world.
+ * @param m - The creature.
+ * @param nth - The generation, as an ordinal word.
+ * @returns The phrase.
+ */
 const ofGeneration = (w: World, m: Creature, nth: string) => `${aName(speciesById(w, m.species)?.name ?? 'creature')} of the ${nth} generation`;
 
 export const DISCOVERIES: readonly Discovery[] = [
@@ -260,11 +296,21 @@ export const DISCOVERIES: readonly Discovery[] = [
   },
 ];
 
+/**
+ * The discovery with an id.
+ *
+ * @param id - The id.
+ * @returns The discovery, or undefined.
+ */
 export function discoveryById(id: string): Discovery | undefined {
   return DISCOVERIES.find((d) => d.id === id);
 }
 
-/** At each dawn: every discovery not yet made is judged; one made is kept, and told in the journal. */
+/**
+ * At each dawn: every discovery not yet made is judged; one made is kept, and told in the journal.
+ *
+ * @param w - The world.
+ */
 export function discoverDaily(w: World): void {
   // (no world to speak of yet: nothing is discovered in an empty valley)
   if (w.creatures.length === 0) return;

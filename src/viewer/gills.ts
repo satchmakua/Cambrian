@@ -14,8 +14,14 @@ import type { Phenotype } from '../engine/grow';
 import { projectToSurface } from './bodyField';
 import { surfacePrims, type SkinSurface } from './mouthLine';
 
+/** How a gill is drawn: a cover, a rake of bars, or slits. */
 export type GillCut = 'cover' | 'bars' | 'slits';
-/** the look a gill part's style gene gives it (bars: the rake of dark bars standing off the neck) */
+/**
+ * the look a gill part's style gene gives it (bars: the rake of dark bars standing off the neck)
+ *
+ * @param style - The style gene.
+ * @returns The cut.
+ */
 export const gillCutOf = (style: number): GillCut => (style < 0.35 ? 'cover' : style > 0.65 ? 'slits' : 'bars');
 
 const COVER_SPAN = 0.45 * Math.PI; // half the cover's arc, either side of the tailward direction
@@ -32,9 +38,11 @@ const PROUD = 0.35;
 
 /** a gill cover's radius, at the least, ×the half-depth of the body link it lies on */
 export const COVER_OF_DEPTH = 0.4;
-/** …and a shark's slits: each runs about half the flank's depth. (The size of the gill part, five creases
- *  a twelfth of it long, they were a smudge in front of the fin: no shark at all; at a third of it, five
- *  tiny scratches.) */
+/**
+ * …and a shark's slits: each runs about half the flank's depth. (The size of the gill part, five creases
+ * a twelfth of it long, they were a smudge in front of the fin: no shark at all; at a third of it, five
+ * tiny scratches.)
+ */
 export const SLITS_OF_DEPTH = 0.95;
 
 /**
@@ -42,6 +50,12 @@ export const SLITS_OF_DEPTH = 0.95;
  * over a bony fish's gills — its rim crosses more than half the depth of the flank — so it is sized to
  * the body link it lies on, or to the gill part if that is larger. (Sized to the part alone, a third
  * of a girth, it was a comma scratched on the flank.)
+ *
+ * @param p - The grown body.
+ * @param idx - The gill's node.
+ * @param cut - The gill's cut.
+ * @param r - The gill's radius.
+ * @returns The radius drawn.
  */
 export function gillRadiusOf(p: Phenotype, idx: number, cut: GillCut, r: number): number {
   if (cut === 'bars') return r;
@@ -53,6 +67,7 @@ export function gillRadiusOf(p: Phenotype, idx: number, cut: GillCut, r: number)
   return Math.max(r, (cut === 'cover' ? COVER_OF_DEPTH : SLITS_OF_DEPTH) * link.radius * (link.scale?.[1] ?? 1));
 }
 
+/** A flush gill's marks: their centrelines and the cord's radius. */
 export interface GillMarks {
   /** each mark's centre line, relative to the gill node's position (body frame) */
   lines: THREE.Vector3[][];
@@ -60,7 +75,16 @@ export interface GillMarks {
   radius: number;
 }
 
-/** The marks of a flush gill — the cover's rim, or the five slits — traced over the skin. */
+/**
+ * The marks of a flush gill — the cover's rim, or the five slits — traced over the skin.
+ *
+ * @param p - The grown body.
+ * @param idx - The gill's node.
+ * @param surface - The skin.
+ * @param cut - The gill's cut.
+ * @param r - The gill's radius.
+ * @returns The marks.
+ */
 export function gillMarks(p: Phenotype, idx: number, surface: SkinSurface, cut: 'cover' | 'slits', r: number): GillMarks {
   const prims = surfacePrims(p, surface);
   const o = p.nodes[idx].pos;
@@ -103,8 +127,10 @@ export function gillMarks(p: Phenotype, idx: number, surface: SkinSurface, cut: 
 
 /** a slit's half-width at its middle (×the gill's radius): a cut, narrowing to a point at either end */
 export const SLIT_HALF = 0.035;
-/** …and how far it lies over the skin (×the gill's radius): a hair, so the polygonized skin's facets
- *  and vertices, a little off the field, never cover it — and nothing of it stands out of the outline */
+/**
+ * …and how far it lies over the skin (×the gill's radius): a hair, so the polygonized skin's facets
+ * and vertices, a little off the field, never cover it — and nothing of it stands out of the outline
+ */
 export const SLIT_LIFT = 0.01;
 const SLIT_ROWS = 13;
 
@@ -114,6 +140,12 @@ const SLIT_ROWS = 13;
  * a tenth of the gill's radius thick and a third of it proud, they were five black rods standing on the
  * flank: from three-quarters a vent grille bolted to the head, the far ones breaking its outline.)
  * Node-relative, like the marks: the same five slits, at the same places, as gillMarks traces.
+ *
+ * @param p - The grown body.
+ * @param idx - The gill's node.
+ * @param surface - The skin.
+ * @param r - The gill's radius.
+ * @returns The slits.
  */
 export function gillSlits(p: Phenotype, idx: number, surface: SkinSurface, r: number): THREE.BufferGeometry {
   const prims = surfacePrims(p, surface);
@@ -175,6 +207,16 @@ export function gillSlits(p: Phenotype, idx: number, surface: SkinSurface, r: nu
  * dark cord alone, the rim was an arc in ink: with the mouth's seam, a smile.) Node-relative, like the marks.
  */
 export const COVER_FLAP = { from: 0.62, lift: 0.1, wall: 0.06, sink: 0.25, cols: 25 } as const;
+/**
+ * A gill cover's raised edge (see `COVER_FLAP`): it stands proud of the skin along the rim and drops back
+ * just behind it.
+ *
+ * @param p - The grown body.
+ * @param idx - The gill's node.
+ * @param surface - The skin.
+ * @param r - The gill's radius.
+ * @returns The flap and the crease at its foot.
+ */
 export function gillCoverFlap(p: Phenotype, idx: number, surface: SkinSurface, r: number): { flap: THREE.BufferGeometry; crease: THREE.BufferGeometry } {
   const prims = surfacePrims(p, surface);
   const o = p.nodes[idx].pos;
@@ -232,7 +274,12 @@ export function gillCoverFlap(p: Phenotype, idx: number, surface: SkinSurface, r
   return { flap, crease: gillGeometry({ lines: [crease], radius: r * COVER_CORD * 0.7 }) };
 }
 
-/** The marks as one mesh: a cord along each line. */
+/**
+ * The marks as one mesh: a cord along each line.
+ *
+ * @param m - The marks.
+ * @returns The mesh.
+ */
 export function gillGeometry(m: GillMarks): THREE.BufferGeometry {
   const cords = m.lines.map((pts) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), (pts.length - 1) * 2, m.radius, 5, false));
   const merged = mergeGeometries(cords);

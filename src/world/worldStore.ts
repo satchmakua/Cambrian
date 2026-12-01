@@ -38,6 +38,11 @@ let VERSION = 0; // bumps whenever the set of live creatures/corpses changes sha
 
 /** who steps the valley while its screen is open (a worker, or the page: see simHost.ts) */
 let HOST: SimHost | null = null;
+/**
+ * Sets who steps the world.
+ *
+ * @param h - The host, or null.
+ */
 export function setHost(h: SimHost | null): void {
   HOST = h;
 }
@@ -45,9 +50,15 @@ export function setHost(h: SimHost | null): void {
 export function changed(): void {
   HOST?.invalidate();
 }
-/** How fast the world runs flat out, lately (sim seconds a real second; null: not yet measured), at full detail
- *  or `fast`: the last pass of time's own pace in that mode, where this world has had one, else the other
- *  mode's (or its steps as it runs) by the gain a fast pass is measured to make. */
+/**
+ * How fast the world runs flat out, lately (sim seconds a real second; null: not yet measured), at full
+ * detail
+ * or `fast`: the last pass of time's own pace in that mode, where this world has had one, else the other
+ * mode's (or its steps as it runs) by the gain a fast pass is measured to make.
+ *
+ * @param fast - Whether at the fast step.
+ * @returns The rate, or null.
+ */
 export function simRate(fast = false): number | null {
   const mine = (p: { world: World; rate: number } | null) => (p && p.world === WORLD ? p.rate : null);
   const full = mine(PASS_PACE.full), quick = mine(PASS_PACE.fast);
@@ -60,17 +71,32 @@ export function simRate(fast = false): number | null {
 /** the pace the last pass of time went at in each mode, and the world it ran */
 const PASS_PACE: { full: { world: World; rate: number } | null; fast: { world: World; rate: number } | null } = { full: null, fast: null };
 
+/**
+ * The world in play: the one left running last visit, or a new one of the game's set-up.
+ *
+ * @returns The world.
+ */
 export function getWorld(): World {
   if (!WORLD) WORLD = resumeWorld() ?? worldFromSetup(SETUP);
   return WORLD;
 }
 
-/** A new world for a game's set-up: its valley, or its planet (made from its design and the seed). */
+/**
+ * A new world for a game's set-up: its valley, or its planet (made from its design and the seed).
+ *
+ * @param setup - The set-up.
+ * @returns The world.
+ */
 export function worldFromSetup(setup: GameSetup): World {
   return setup.planet ? createPlanet(specOf(setup.worldSeed, setup.planet), setup.capacity) : createWorld(setup.worldSeed >>> 0, setup.capacity);
 }
 
-/** Is this world a planet (not a valley)? */
+/**
+ * Is this world a planet (not a valley)?
+ *
+ * @param w - The world.
+ * @returns True for a planet.
+ */
 export function isPlanet(w: World): boolean {
   return w.surface.kind === 'planet';
 }
@@ -80,6 +106,9 @@ export function isPlanet(w: World): boolean {
  * page's thread first (planet/planetBaker.ts), so making the world does not stall the page for the second or
  * two a bake takes. A valley's needs nothing; and a planet whose bake cannot be had there is baked on the
  * page all the same.
+ *
+ * @param setup - The set-up.
+ * @param json - The saved world, or null.
  */
 export async function readyWorld(setup: GameSetup, json: string | null): Promise<void> {
   const spec = json !== null ? savedPlanetSpec(json) : setup.planet ? specOf(setup.worldSeed, setup.planet) : null;
@@ -91,8 +120,12 @@ export async function readyWorld(setup: GameSetup, json: string | null): Promise
 const AUTOSAVE_KEY = 'cambrian.world';
 const SETUP_KEY = 'cambrian.world.setup';
 
-/** Is this a dev page opened with query parameters (the screenshot harness)? Those start from the
- *  same fresh valley every time, whatever game the browser holds. */
+/**
+ * Is this a dev page opened with query parameters (the screenshot harness)? Those start from the
+ * same fresh valley every time, whatever game the browser holds.
+ *
+ * @returns True for one.
+ */
 function devFresh(): boolean {
   return import.meta.env.DEV && typeof location !== 'undefined' && !!location.search && !new URLSearchParams(location.search).has('resume');
 }
@@ -109,8 +142,12 @@ function loadSetup(): GameSetup {
   return { ...DEFAULT_SETUP };
 }
 
-/** (dev: ?planet=earthlike|archipelago|…, or 1 — a planet of that design in place of the valley, with
- *  ?wseed=… its seed and ?cap=… its room, for inspection shots of the game's planet) */
+/**
+ * (dev: ?planet=earthlike|archipelago|…, or 1 — a planet of that design in place of the valley, with
+ * ?wseed=… its seed and ?cap=… its room, for inspection shots of the game's planet)
+ *
+ * @returns The set-up.
+ */
 function devSetup(): GameSetup {
   const q = new URLSearchParams(location.search);
   const p = q.get('planet');
@@ -122,6 +159,11 @@ function devSetup(): GameSetup {
 /** The valley's set-up: its seed, and the cast it starts with (a game's choice, kept with it). */
 let SETUP: GameSetup = loadSetup();
 
+/**
+ * The game's set-up.
+ *
+ * @returns The set-up.
+ */
 export function worldSetup(): GameSetup {
   return SETUP;
 }
@@ -163,14 +205,22 @@ const READY: Promise<void> = (async () => {
   await readyWorld(SETUP, RESUME);
 })();
 
-/** Resolves once the valley kept in the browser has been read (the World screen waits for it). */
+/**
+ * Resolves once the valley kept in the browser has been read (the World screen waits for it).
+ *
+ * @returns A promise that resolves when it has been read.
+ */
 export function valleyReady(): Promise<void> {
   return READY;
 }
 
-/** The world left running last visit, if there is one (and it still loads). Dev pages opened with
- *  query parameters (the screenshot harness) start fresh, so they stay reproducible — unless they
- *  ask to `resume`. */
+/**
+ * The world left running last visit, if there is one (and it still loads). Dev pages opened with
+ * query parameters (the screenshot harness) start fresh, so they stay reproducible — unless they
+ * ask to `resume`.
+ *
+ * @returns The world, or null.
+ */
 function resumeWorld(): World | null {
   if (devFresh() || RESUME === null) return null;
   try {
@@ -192,7 +242,11 @@ function keepValley(json: string | null): void {
   KEEPING = KEEPING.then(() => (json !== null ? store.put(json).catch(() => store.clear()) : store.clear())).catch(() => undefined);
 }
 
-/** Resolves once every write of the valley asked for so far has landed (or failed). */
+/**
+ * Resolves once every write of the valley asked for so far has landed (or failed).
+ *
+ * @returns A promise that resolves when they have.
+ */
 export function valleyKept(): Promise<void> {
   return KEEPING;
 }
@@ -205,19 +259,31 @@ export function autosave(): void {
   keepValley(saveWorld(WORLD!));
 }
 
-/** Has the valley been opened (does it hold anything a save should keep)? */
+/**
+ * Has the valley been opened (does it hold anything a save should keep)?
+ *
+ * @returns True when it has.
+ */
 function worldStarted(): boolean {
   return !!WORLD && (WORLD.creatures.length > 0 || WORLD.species.length > 0);
 }
 
-/** The valley as a save holds it: null where it was never opened (a save then keeps its set-up only).
- *  A world left in the browser by an earlier visit counts — it is read back first. */
+/**
+ * The valley as a save holds it: null where it was never opened (a save then keeps its set-up only).
+ * A world left in the browser by an earlier visit counts — it is read back first.
+ *
+ * @returns The saved world, or null.
+ */
 export function worldForSave(): string | null {
   if (!WORLD) WORLD = resumeWorld();
   return worldStarted() ? saveWorld(WORLD!) : null;
 }
 
-/** Day, head-count and species of the valley, for a save's summary (null: never opened). */
+/**
+ * Day, head-count and species of the valley, for a save's summary (null: never opened).
+ *
+ * @returns The summary, or null.
+ */
 export function worldSummary(): { day: number; population: number; species: number } | null {
   if (!WORLD) WORLD = resumeWorld();
   if (!worldStarted()) return null;
@@ -229,6 +295,9 @@ export function worldSummary(): { day: number; population: number; species: numb
  * Put a game's valley in place: the saved World where there is one, else a fresh, empty valley of
  * its set-up (populated on the first visit, with the creature then being bred). Throws — leaving
  * the current valley — if a saved World will not load.
+ *
+ * @param setup - The set-up.
+ * @param json - The saved world, or null.
  */
 export function installWorld(setup: GameSetup, json: string | null): void {
   const next = json !== null ? loadWorld(json) : worldFromSetup(setup);
@@ -271,13 +340,20 @@ export function downloadWorld(): void {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
+/**
+ * The world's version, bumped when it is replaced.
+ *
+ * @returns The version.
+ */
 export function worldVersion(): number {
   return VERSION;
 }
+/** Bumps the world's version, for whoever holds the old world. */
 export function bumpVersion(): void {
   VERSION++;
 }
 
+/** A species as the census lists it. */
 export interface SpeciesRow {
   id: number;
   name: string;
@@ -293,6 +369,7 @@ export interface SpeciesRow {
   aloft: number;
 }
 
+/** A creature as its card shows it. */
 export interface CreatureCard {
   id: number;
   species: string;
@@ -331,6 +408,7 @@ export interface TreeNode {
   alive: number;
 }
 
+/** What the HUD shows of the world, taken a few times a second. */
 export interface Snapshot {
   tree: TreeNode[];
   season: Season;
@@ -388,8 +466,10 @@ interface WorldUi {
   setSpeed: (v: number) => void;
   /** set the subject (the camera director uses this too: it leaves the creature panel as it is) */
   select: (id: number | null) => void;
-  /** a creature picked by hand (clicked, stepped to, followed from the census): selected, and its panel
-   *  opened */
+  /**
+   * a creature picked by hand (clicked, stepped to, followed from the census): selected, and its panel
+   * opened
+   */
   pick: (id: number) => void;
   /** the selected creature's panel is showing (closed, the subject stays selected; I opens it again) */
   panel: boolean;
@@ -398,23 +478,32 @@ interface WorldUi {
   refresh: () => void;
   /** Start a new world from a seed, populated with a starter ecosystem (and optionally `founder`). */
   reset: (seed: number, founder?: Genome | null, capacity?: number) => void;
-  /** Swap in a loaded world (from a saved file): a valley or a planet, the game's set-up following it.
-   *  Throws, leaving the current world, if it won't load. (A planet's ground is best made ready first:
-   *  readyWorld.) */
+  /**
+   * Swap in a loaded world (from a saved file): a valley or a planet, the game's set-up following it.
+   * Throws, leaving the current world, if it won't load. (A planet's ground is best made ready first:
+   * readyWorld.)
+   */
   open: (json: string) => void;
-  /** a fast-forward in progress (run in a worker): how far through, a line of news, how long it was asked
-   *  to run (sim s), and how long it has left to run here (real s; null: not yet known) */
+  /**
+   * a fast-forward in progress (run in a worker): how far through, a line of news, how long it was asked
+   * to run (sim s), and how long it has left to run here (real s; null: not yet known)
+   */
   ff: { f: number; label: string; seconds: number; left: number | null; fast: boolean } | null;
   /** what happened over the last fast-forward (shown until dismissed) */
   chronicle: (Chronicle & { span: string }) | null;
-  /** run the world on `seconds` of sim time in a worker (a day, or a century), then show what happened; `fast`:
-   *  at the coarser step (FAST_STEP, about 2½× as quick and less exact) */
+  /**
+   * run the world on `seconds` of sim time in a worker (a day, or a century), then show what happened;
+   * `fast`:
+   * at the coarser step (FAST_STEP, about 2½× as quick and less exact)
+   */
   fastForward: (seconds: number, span: string, fast?: boolean) => void;
   stopFastForward: () => void;
   dismissChronicle: () => void;
-  /** Release `count` of a genome: at `at` (else where its kind can live), and — where `root`, the first
-   *  genome of the breeder's lineage it was bred in, was taken home from this valley — as a branch of the
-   *  species it was bred from. */
+  /**
+   * Release `count` of a genome: at `at` (else where its kind can live), and — where `root`, the first
+   * genome of the breeder's lineage it was bred in, was taken home from this valley — as a branch of the
+   * species it was bred from.
+   */
   releaseGenome: (g: Genome, count: number, at?: { x: number; z: number } | null, root?: Genome | null) => void;
   /** "take home": the valley notes where the creature came from (see takeHome) */
   takeHome: (id: number) => void;
@@ -438,8 +527,10 @@ interface WorldUi {
   /** the overlays shown (false: every panel and the bar hidden, the world alone — H, or the bar's ▢) */
   hud: boolean;
   setHud: (v: boolean) => void;
-  /** the moment being shown (its key: see sim/moments.ts), while the camera is turned to it — the
-   *  documentary's director holds its cut meanwhile; null: none */
+  /**
+   * the moment being shown (its key: see sim/moments.ts), while the camera is turned to it — the
+   * documentary's director holds its cut meanwhile; null: none
+   */
   moment: string | null;
   setMoment: (key: string | null) => void;
   /** on a planet: where each species lives, drawn on the globe */
@@ -448,18 +539,30 @@ interface WorldUi {
   /** …only this species' (null: every species') */
   rangeOf: number | null;
   setRangeOf: (id: number | null) => void;
-  /** …its spread replayed, from one moment to another (sim time: of one species, or of every species), or
-   *  null: the ranges as they are now */
+  /**
+   * …its spread replayed, from one moment to another (sim time: of one species, or of every species), or
+   * null: the ranges as they are now
+   */
   replay: { from: number; to: number; species: number | null } | null;
   setReplay: (r: { from: number; to: number; species: number | null } | null) => void;
 }
 
-/** What a click on the ground places: a release (what, how many at each click, and its breeder
- *  lineage's root), or a creature carried there in god mode. */
+/**
+ * What a click on the ground places: a release (what, how many at each click, and its breeder
+ * lineage's root), or a creature carried there in god mode.
+ */
 export type Placing = { kind: 'release'; genome: Genome; count: number; root: Genome | null } | { kind: 'carry'; id: number };
 
 export { starterCast } from '../sim/cast';
 
+/**
+ * Releases a new world's first creatures: its cast, its scenario's, and the creature being bred when it is
+ * let in.
+ *
+ * @param w - The world.
+ * @param founder - The creature being bred, or null.
+ * @param setup - The game's set-up.
+ */
 export function populate(w: World, founder?: Genome | null, setup: GameSetup = SETUP): void {
   // (a scenario's valley is its own cast: the creature being bred is not let into it unasked)
   const sc = scenarioById(setup.scenario);
@@ -485,6 +588,13 @@ function aboutOf(w: World, c: World['creatures'][number]): string | null {
   return null;
 }
 
+/**
+ * What the HUD shows of the world now.
+ *
+ * @param w - The world.
+ * @param selected - The selected creature's id, or null.
+ * @returns The snapshot.
+ */
 export function snapshotOf(w: World, selected: number | null): Snapshot {
   const species: SpeciesRow[] = w.species
     .filter((s) => s.alive > 0 || (s.extinctAt !== null && w.time - s.extinctAt < 240))
@@ -569,7 +679,13 @@ export function snapshotOf(w: World, selected: number | null): Snapshot {
   };
 }
 
-/** A planet's weather where the creature looked at is (else over the homeland), in a word. */
+/**
+ * A planet's weather where the creature looked at is (else over the homeland), in a word.
+ *
+ * @param w - The world.
+ * @param selected - The selected creature's id, or null.
+ * @returns The word.
+ */
 function planetWeather(w: World, selected: number | null): string {
   const S = w.surface as PlanetSurface;
   const now = S.seasonsNow?.(w);
@@ -582,6 +698,11 @@ function planetWeather(w: World, selected: number | null): string {
 // The World's sound only plays while its scene is on screen (the scene says when); the options that
 // outlive a visit — sound, the voice, the mood icons — are settings, kept between sessions.
 let SCENE_LIVE = false;
+/**
+ * Tells the store whether the world's scene is on screen; its sound plays only then.
+ *
+ * @param live - Whether it is.
+ */
 export function worldSceneLive(live: boolean): void {
   SCENE_LIVE = live;
   if (live && useWorldUi.getState().sound) SOUND.start();
@@ -669,7 +790,11 @@ export const useWorldUi = create<WorldUi>((set, get) => ({
     set({ ff: { f: 0, label: '', seconds, left: null, fast }, running: false, chronicle: null, placing: null });
     const worker = new Worker(new URL('./ffWorker.ts', import.meta.url), { type: 'module' });
     FF = { worker, wasRunning };
-    /** The run is over (done, failed or refused): stop the worker and hand the valley back. */
+    /**
+     * The run is over (done, failed or refused): stop the worker and hand the valley back.
+     *
+     * @param patch - What else to set.
+     */
     const end = (patch: Partial<WorldUi> = {}) => {
       worker.terminate();
       FF = null;
@@ -790,7 +915,12 @@ useSettings.subscribe((s) => {
   if (ui.emotes !== s.gameplay.moods) ui.setEmotes(s.gameplay.moods);
 });
 
-/** A random visitor for the "release a stranger" button. */
+/**
+ * A random visitor for the "release a stranger" button.
+ *
+ * @param seed - The seed.
+ * @returns The genome.
+ */
 export function strangerGenome(seed: number): Genome {
   return randomGenome(seed >>> 0);
 }

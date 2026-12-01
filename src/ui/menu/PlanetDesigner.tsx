@@ -5,7 +5,7 @@
  * what it is like in numbers. The map is baked in a worker (world/planet/planetBaker.ts) as a slider is let
  * go, so the menu never stalls; the same worker hands the game its ground when it starts.
  */
-import { useEffect, useRef, useState } from 'react';
+import { type ReactElement, useEffect, useRef, useState } from 'react';
 import { DESIGN_RANGES, PLANET_PRESETS, onStep, presetOf, specOf, type DesignKey, type PlanetDesign } from '../../sim/planetDesign';
 import type { PlanetFacts } from '../../world/planet/planetMap';
 import { INNER_RANGES, isOpen, lockedName, useProfile } from '../profile';
@@ -41,7 +41,11 @@ function Slider({ k, value, onCommit, inner }: { k: DesignKey; value: number; on
   return <input type="range" min={r.min} max={r.max} step={r.step} value={v} aria-label={k} onChange={(e) => setV(Number(e.target.value))} onPointerUp={commit} onKeyUp={commit} onBlur={commit} />;
 }
 
-export function PlanetDesigner({ design, seed, onChange }: { design: PlanetDesign; seed: number; onChange: (d: PlanetDesign) => void }) {
+/**
+ * The planet designer: the presets, a slider for each of the design's values, and the planet drawn as it will
+ * be made.
+ */
+export function PlanetDesigner({ design, seed, onChange }: { design: PlanetDesign; seed: number; onChange: (d: PlanetDesign) => void }): ReactElement {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [facts, setFacts] = useState<PlanetFacts | null>(null);
   const [making, setMaking] = useState(true);

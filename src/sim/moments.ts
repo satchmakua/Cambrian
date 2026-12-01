@@ -13,8 +13,12 @@
 import { speciesById, type FilmFrame, type Species, type World } from './model';
 import { discoveryById } from './discoveries';
 
+/** A kind of moment: a split, a new name, a discovery, or the end of a line. */
 export type MomentKind = 'split' | 'renamed' | 'discovery' | 'lost';
 
+/**
+ * A moment worth showing the player: what happened, to which species, when, and the bodies it is shown by.
+ */
 export interface Moment {
   /** the same moment's key whenever it is read: its kind, its species and when */
   key: string;
@@ -38,7 +42,13 @@ export interface Mark {
 /** the most frames a moment is shown by */
 export const MOMENT_FRAMES = 6;
 
-/** `n` of a list, evenly spaced, its first and last kept. */
+/**
+ * `n` of a list, evenly spaced, its first and last kept.
+ *
+ * @param list - The list.
+ * @param n - How many to keep.
+ * @returns The kept items.
+ */
 export function thinned<T>(list: readonly T[], n: number): T[] {
   if (list.length <= n) return [...list];
   if (n <= 1) return [list[list.length - 1]];
@@ -47,15 +57,31 @@ export function thinned<T>(list: readonly T[], n: number): T[] {
   return out;
 }
 
-/** a species' founding body, as a frame of its film */
+/**
+ * a species' founding body, as a frame of its film
+ *
+ * @param sp - The species.
+ * @returns The frame.
+ */
 function founding(sp: Species): FilmFrame {
   return { t: sp.firstSeen, gen: sp.film[0]?.gen ?? 0, genome: sp.founder };
 }
 
-/** a species' film, or its founding body where it has none yet */
+/**
+ * a species' film, or its founding body where it has none yet
+ *
+ * @param sp - The species.
+ * @returns The frames.
+ */
 const filmOf = (sp: Species): FilmFrame[] => (sp.film.length ? sp.film : [founding(sp)]);
 
-/** The line from its first founder down to `sp` (root first). */
+/**
+ * The line from its first founder down to `sp` (root first).
+ *
+ * @param w - The world.
+ * @param sp - The species.
+ * @returns The line, root first.
+ */
 function lineTo(w: World, sp: Species): Species[] {
   const chain: Species[] = [sp];
   for (let s = sp; s.parent !== null && chain.length < 64; ) {
@@ -67,8 +93,14 @@ function lineTo(w: World, sp: Species): Species[] {
   return chain;
 }
 
-/** The film of the line down to `sp`: each species' own frames, taken while it was itself (before the next
- *  in the line branched off it or took its name), and `sp`'s to its latest. */
+/**
+ * The film of the line down to `sp`: each species' own frames, taken while it was itself (before the next
+ * in the line branched off it or took its name), and `sp`'s to its latest.
+ *
+ * @param w - The world.
+ * @param sp - The species.
+ * @returns The frames.
+ */
 export function lineFilm(w: World, sp: Species): FilmFrame[] {
   const chain = lineTo(w, sp);
   const out: FilmFrame[] = [];
@@ -79,7 +111,14 @@ export function lineFilm(w: World, sp: Species): FilmFrame[] {
   return out;
 }
 
-/** The bodies a moment is shown by. */
+/**
+ * The bodies a moment is shown by.
+ *
+ * @param w - The world.
+ * @param kind - The moment's kind.
+ * @param sp - Its species.
+ * @returns The frames.
+ */
 function framesFor(w: World, kind: MomentKind, sp: Species): FilmFrame[] {
   if (kind === 'lost') return thinned(filmOf(sp), MOMENT_FRAMES - 2);
   if (kind === 'discovery') return thinned(lineFilm(w, sp), MOMENT_FRAMES);
@@ -89,7 +128,13 @@ function framesFor(w: World, kind: MomentKind, sp: Species): FilmFrame[] {
   return [...thinned(before, MOMENT_FRAMES - 1), founding(sp)];
 }
 
-/** Has `sp`, or any species descended from it, a living member? */
+/**
+ * Has `sp`, or any species descended from it, a living member?
+ *
+ * @param w - The world.
+ * @param sp - The species.
+ * @returns True when it has.
+ */
 function lineLives(w: World, sp: Species): boolean {
   const line = new Set<number>([sp.id]);
   for (let grew = true; grew; ) {
@@ -114,6 +159,10 @@ const ORDER: Record<MomentKind, number> = { renamed: 0, split: 1, discovery: 2, 
  *   - a discovery made since;
  *   - the last of a line: a species that has died out since (not taken a new name), none of whose
  *     descendants lives — one that arose here, or any in a world closed to the stocks that wander in.
+ *
+ * @param mark - The mark.
+ * @param w - The world.
+ * @returns The moments.
  */
 export function momentsSince(mark: Mark, w: World): Moment[] {
   const known = new Map(mark.species.map((s) => [s.id, s]));
@@ -147,8 +196,14 @@ export function momentsSince(mark: Mark, w: World): Moment[] {
 /** the most moments a chronicle replays */
 export const REPLAY_MOST = 8;
 
-/** The moments a pass's chronicle replays, in order: every discovery (up to the most), and the others spread
- *  evenly over the pass, its first and its last kept — so a replay ends where the pass ended. */
+/**
+ * The moments a pass's chronicle replays, in order: every discovery (up to the most), and the others spread
+ * evenly over the pass, its first and its last kept — so a replay ends where the pass ended.
+ *
+ * @param ms - The pass's moments.
+ * @param most - The most to replay.
+ * @returns The moments to replay.
+ */
 export function replayOf(ms: readonly Moment[], most = REPLAY_MOST): Moment[] {
   if (ms.length <= most) return [...ms];
   const found = ms.filter((m) => m.kind === 'discovery').slice(0, most);

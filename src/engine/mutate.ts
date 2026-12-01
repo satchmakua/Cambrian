@@ -21,13 +21,17 @@ const OP_SALT = 0x9e3779b9;
 const FORM_SALT = 0xf0e3;
 /** …and for a leg's web, a glider's patagium (see applyWebDrift) */
 const WEB_SALT = 0x3eb5;
-/** how far a leg's web moves in one point mutation, against the other genes' step (a share of WEB_MAX):
- *  a membrane worth gliding on is many steps from none (at 1.5, small mammals drifted into gliders in
- *  every valley within decades: gliding should be a rare turn, as in life) */
+/**
+ * how far a leg's web moves in one point mutation, against the other genes' step (a share of WEB_MAX):
+ * a membrane worth gliding on is many steps from none (at 1.5, small mammals drifted into gliders in
+ * every valley within decades: gliding should be a rare turn, as in life)
+ */
 const WEB_SIGMA = 0.6;
-/** the fin ↔ leg form takes steps the size of any other gene's: a crossing between water and land is
- *  still many generations of them, each of which must pay where the line lives (at 0.6 a line drifted
- *  too slowly to cross the flat stretch below a crawl in a century, however it paid) */
+/**
+ * the fin ↔ leg form takes steps the size of any other gene's: a crossing between water and land is
+ * still many generations of them, each of which must pay where the line lives (at 0.6 a line drifted
+ * too slowly to cross the flat stretch below a crawl in a century, however it paid)
+ */
 const FORM_SIGMA = 1;
 
 /** Per-offspring operator rates. Tunable — defaults from DESIGN §4.5. */
@@ -47,6 +51,17 @@ export const DEFAULT_RATES: MutationRates = {
   macro: 0.02,
 };
 
+/**
+ * The `n`th child of a parent in a mutation stream: a copy of its genome, mutated. The same parent, stream
+ * and `n` always make the same child.
+ *
+ * @param parent - The parent.
+ * @param streamSeed - The stream's seed.
+ * @param n - Which child in the stream.
+ * @param rates - How often and how far each kind of mutation strikes.
+ * @param lockSymmetry - Whether to keep the parent's symmetry.
+ * @returns The child.
+ */
 export function mutate(
   parent: Genome,
   streamSeed: number,
@@ -114,8 +129,14 @@ function applyPointMutations(g: Genome, rng: Rng, rates: MutationRates): void {
   }
 }
 
-/** Fin ↔ leg: each formable part's form jitters like a point mutation (from its kind's own form when
- *  the gene is absent; left absent when it does not move). */
+/**
+ * Fin ↔ leg: each formable part's form jitters like a point mutation (from its kind's own form when
+ * the gene is absent; left absent when it does not move).
+ *
+ * @param g - The genome, changed in place.
+ * @param rng - The random source.
+ * @param rates - The mutation rates.
+ */
 function applyFormDrift(g: Genome, rng: Rng, rates: MutationRates): void {
   for (const seg of segments(g)) {
     for (const a of seg.appendages) {
@@ -127,9 +148,15 @@ function applyFormDrift(g: Genome, rng: Rng, rates: MutationRates): void {
   }
 }
 
-/** A bilateral body's legs: each leg's web — the skin to the next leg behind it, a glider's patagium —
- *  jitters like a point mutation, from none when it is absent (and is absent again at none). A radial
- *  body's webs are its arms' own, and left as they are. */
+/**
+ * A bilateral body's legs: each leg's web — the skin to the next leg behind it, a glider's patagium —
+ * jitters like a point mutation, from none when it is absent (and is absent again at none). A radial
+ * body's webs are its arms' own, and left as they are.
+ *
+ * @param g - The genome, changed in place.
+ * @param rng - The random source.
+ * @param rates - The mutation rates.
+ */
 function applyWebDrift(g: Genome, rng: Rng, rates: MutationRates): void {
   if (g.symmetry === 'radial') return;
   for (const seg of segments(g)) {
@@ -162,8 +189,17 @@ function jitterScale(rng: Rng, v: number, bound: readonly [number, number], rate
   if (rng() >= rate) return v;
   return clamp(v * Math.exp(gaussian(rng) * sigma * SCALE_STEP), bound);
 }
-/** …and a COUNT of links by a share of itself, at least as if it were two (so a single link can grow),
- *  half as freely: the links are what a limb reads as — four a cat's leg, six an insect's */
+/**
+ * …and a COUNT of links by a share of itself, at least as if it were two (so a single link can grow),
+ * half as freely: the links are what a limb reads as — four a cat's leg, six an insect's
+ *
+ * @param rng - The random source.
+ * @param v - The count.
+ * @param bound - Its gene's bounds.
+ * @param rate - The chance it moves.
+ * @param sigma - How far it moves, as a share of itself.
+ * @returns The count.
+ */
 function jitterCount(rng: Rng, v: number, bound: readonly [number, number], rate: number, sigma: number): number {
   if (rng() >= rate) return v;
   return clamp(Math.round(v + gaussian(rng) * sigma * SCALE_STEP * 0.5 * Math.max(v, 2)), bound);
@@ -177,8 +213,13 @@ function applyStructural(g: Genome, rng: Rng, lockSymmetry = false): void {
   pick(rng, ops)(g, rng);
 }
 
-/** Is this part the face? — eyes/mouth are protected from removal/retyping so a lineage keeps its
- *  face (M24); even if one slips through, grow's bauplan pass re-guarantees it. */
+/**
+ * Is this part the face? — eyes/mouth are protected from removal/retyping so a lineage keeps its
+ * face (M24); even if one slips through, grow's bauplan pass re-guarantees it.
+ *
+ * @param a - The part's gene.
+ * @returns True for an eye or a mouth.
+ */
 function isFace(a: AppendageGene): boolean {
   return a.terminal === 'eye' || a.terminal === 'mouth';
 }
@@ -189,6 +230,9 @@ function isLeg(a: AppendageGene): boolean {
 /**
  * Basin-hop the limb count to an adjacent canonical value (M24) — add or drop a leg *pair*, never a
  * lone scattered leg. The bauplan pass then snaps the legs onto the new layout's slots.
+ *
+ * @param g - The genome, changed in place.
+ * @param rng - The random source.
  */
 function changeBauplan(g: Genome, rng: Rng): void {
   if (g.symmetry === 'radial') return; // radialCount is the radial bauplan; point-mutated already
@@ -425,10 +469,12 @@ const KINDS: readonly PartKind[] = [
   'leg', 'arm', 'wing', 'fin', 'tail', 'horn', 'spine', 'frill', 'antenna', 'tentacle', 'eyestalk', 'maw',
   'plate', 'ear', 'gill', 'crest', 'whisker',
 ];
-/** Kinds a free/changed appendage may become — everything but `leg` (legs are bauplan-managed, M24),
- *  and not a face: a maw's mouth and a stalk's eye count as the face, which is never removed, so one
- *  sprouted on a flank stayed there for good — a lineage gathered mouths and eyes down its body and
- *  could never lose them (grow guarantees the face itself) */
+/**
+ * Kinds a free/changed appendage may become — everything but `leg` (legs are bauplan-managed, M24),
+ * and not a face: a maw's mouth and a stalk's eye count as the face, which is never removed, so one
+ * sprouted on a flank stayed there for good — a lineage gathered mouths and eyes down its body and
+ * could never lose them (grow guarantees the face itself)
+ */
 const DECOR_KINDS: readonly PartKind[] = KINDS.filter((k) => k !== 'leg' && k !== 'maw' && k !== 'eyestalk');
 /**
  * The tips a part of each kind can end in, as the plan library grows them: a horn in a horn's point,
@@ -463,7 +509,12 @@ const PATTERN_TYPES: readonly PatternType[] = [
   'plain', 'stripes', 'bands', 'spots', 'ocelli', 'reticulate', 'mottle', 'gradient',
 ];
 
-/** The body's segment chain (each SegmentGene has at most one `child`). */
+/**
+ * The body's segment chain (each SegmentGene has at most one `child`).
+ *
+ * @param g - The genome.
+ * @returns The sections, trunk first.
+ */
 function segments(g: Genome): SegmentGene[] {
   const out: SegmentGene[] = [];
   let s: SegmentGene | undefined = g.body;
@@ -488,7 +539,12 @@ function randint(rng: Rng, min: number, max: number): number {
 function clampInt(v: number, bound: readonly [number, number]): number {
   return Math.round(clamp(v, bound));
 }
-/** Standard-normal sample via Box-Muller (deterministic given the Rng). */
+/**
+ * Standard-normal sample via Box-Muller (deterministic given the Rng).
+ *
+ * @param rng - The random source.
+ * @returns The sample.
+ */
 function gaussian(rng: Rng): number {
   let u = 0;
   let v = 0;

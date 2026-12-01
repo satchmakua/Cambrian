@@ -5,7 +5,7 @@
  * they turn gold as it cools and stand bare through its winter (planetSeasons.ts's warmth now); the
  * jungle's and the conifers stay green. No wind yet.
  */
-import { useEffect, useMemo, useRef } from 'react';
+import { type ReactElement, useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { coniferGeometry, crownGeometry } from '../../world/foliage';
@@ -24,8 +24,17 @@ const VX = new THREE.Vector3();
 const VY = new THREE.Vector3();
 const VZ = new THREE.Vector3();
 
-/** A tree's matrix: standing at t on the planet's ground, `rise` bu up its own up, turned t.r about its
- *  trunk, scaled (sx, sy, sz). */
+/**
+ * A tree's matrix: standing at t on the planet's ground, `rise` bu up its own up, turned t.r about its
+ * trunk, scaled (sx, sy, sz).
+ *
+ * @param R - The planet's radius.
+ * @param t - The tree.
+ * @param rise - How far up its own up.
+ * @param sx - Its scale across.
+ * @param sy - Its scale up.
+ * @param sz - Its scale along.
+ */
 function placeOn(R: number, t: Stand, rise: number, sx: number, sy: number, sz: number): THREE.Matrix4 {
   const p: Vec3 = [t.x / R, t.y / R, t.z / R];
   const f = turn(p, anyTangent(p), t.r);
@@ -44,7 +53,8 @@ const BARE = new THREE.Color(0x4d4036);
 const SUMMER = new THREE.Color();
 const NOW = new THREE.Color();
 
-export function Trees({ ground, world, tilt }: { ground: PlanetGround; world: World; tilt: number }) {
+/** A planet's trees, by what grows where. */
+export function Trees({ ground, world, tilt }: { ground: PlanetGround; world: World; tilt: number }): ReactElement {
   const shape = ground;
   const { trees, pines } = useMemo(() => planetStands(ground), [ground]);
   const geos = useMemo(

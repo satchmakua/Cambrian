@@ -6,6 +6,7 @@ import type { Phenotype } from '../engine/grow';
 import { buildMeshData } from './meshData';
 import { finBounds } from './wings';
 
+/** Where a creature sits and how big it is: its centre, its extents and its ground. */
 export interface Framing {
   center: [number, number, number];
   ext: [number, number, number]; // bounds extents (x width, y height, z length)
@@ -15,6 +16,12 @@ export interface Framing {
   radial: boolean; // arrayed about the vertical (a sea star, an urchin, an octopus): its face is its crown
 }
 
+/**
+ * A creature's framing: its bounds, out to its fins.
+ *
+ * @param p - The grown body.
+ * @returns The framing.
+ */
 export function framingOf(p: Phenotype): Framing {
   let { min, max } = p.bounds;
   // …and out to its fins, which are drawn from their nodes rather than grown as nodes (see finBounds).
@@ -57,9 +64,11 @@ export const FACE_VIEW: readonly [number, number, number] = (() => {
   return [v[0] / l, v[1] / l, v[2] / l] as const;
 })();
 
-/** …and onto a radial body: from above and to the side, over the arms, at its middle (see faceCamera).
- *  (Straight down onto its face — a sea star's mouth under its disc, an urchin's under its spines — the
- *  plate showed a meaningless close-up of the crown, a hole among spines.) */
+/**
+ * …and onto a radial body: from above and to the side, over the arms, at its middle (see faceCamera).
+ * (Straight down onto its face — a sea star's mouth under its disc, an urchin's under its spines — the
+ * plate showed a meaningless close-up of the crown, a hole among spines.)
+ */
 export const CROWN_VIEW: readonly [number, number, number] = (() => {
   const v = [0.42, 0.62, 0.66];
   const l = Math.hypot(v[0], v[1], v[2]);
@@ -74,6 +83,10 @@ const CROWN_REACH = 1.15;
  * mouth under its disc, an urchin's under its spines — so it is looked down on along CROWN_VIEW, from
  * far enough back to take in the whole of it. (From in front at a head's distance the camera stood
  * inside an arm, or among the spines.)
+ *
+ * @param framing - The creature's framing.
+ * @param want - How far away to stand.
+ * @returns Where to look, and where from.
  */
 export function faceCamera(framing: Framing, want: number): { at: [number, number, number]; from: [number, number, number] } {
   const f = framing.radial
@@ -96,6 +109,9 @@ export function faceCamera(framing: Framing, want: number): { at: [number, numbe
  * rest): by the largest of them. A view framed on whichever pose was showing moved its camera each
  * time the pose changed — a snake set slithering, or stopped, threw away the angle it was being
  * looked at from.
+ *
+ * @param poses - The body's poses.
+ * @returns The reach.
  */
 export function reachOf(...poses: Phenotype[]): number {
   return Math.max(...poses.map((p) => framingOf(p).size));

@@ -112,6 +112,7 @@ npm install      # once
 npm run dev      # dev server at http://localhost:5180
 npm test         # engine unit + determinism + fuzz tests
 npm run typecheck
+npm run lint     # every export has a TSDoc comment and a declared return type
 npm run build    # tsc + vite production build
 ```
 

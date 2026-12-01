@@ -3,7 +3,7 @@
  * number of generations, and Run — the engine fast-forwards toward the target and the
  * result (plus its path) lands in the lineage. 0 on a slider = "don't care".
  */
-import { useState } from 'react';
+import { type ReactElement, useState } from 'react';
 import type { Pressure } from '../engine/pressures';
 import type { CoveringType } from '../engine/genome';
 
@@ -22,6 +22,10 @@ const AXES: { key: NumAxis; label: string; lo: string; hi: string }[] = [
 
 const COVERINGS: CoveringType[] = ['skin', 'scales', 'fur', 'feathers', 'chitin', 'slime', 'plates', 'crystal'];
 
+/**
+ * The directed-evolution panel: a pressure to select by, how far to run it, and the current creature's
+ * coherence.
+ */
 export function PressurePanel({
   pressure,
   onChange,
@@ -34,7 +38,7 @@ export function PressurePanel({
   onRun: (generations: number) => void;
   coherence: number;
   onCoherence: (coherence: number) => void;
-}) {
+}): ReactElement {
   const [gens, setGens] = useState(30);
   const [running, setRunning] = useState(false);
 

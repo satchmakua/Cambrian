@@ -19,6 +19,9 @@ const window01 = (p: number, a: number, b: number, c: number, d: number) => {
  * broadleaves drop in late autumn and leaf out as winter ends — so the label and the land agree: a
  * spring morning is green, not half under snow. (Keyed at the season middles, as the ecology's
  * smooth climate curves are, the first day of spring was still half winter.)
+ *
+ * @param time - The time, in sim seconds.
+ * @returns The land's tint, its snow, how bare the broadleaves are, and how far their leaves have turned.
  */
 export function yearLook(time: number): { tint: [number, number, number]; snow: number; bare: number; turn: number } {
   const p = yearPhase(time);

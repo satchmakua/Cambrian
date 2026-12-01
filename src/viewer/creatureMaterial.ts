@@ -73,25 +73,33 @@ const PRESET: Record<CoveringType, Preset> = {
   crystal: { rough: 0.2, metal: 0.0, bump: 1.0, velvet: 0.0, velvetRough: 0.5, coat: 1.0, coatRough: 0.05, irid: 0.7, muscle: 0.5 },
 };
 
-/** Dev-only shading channel (`?dbg=N`): 1 pattern · 2 relief · 3 musculature · 4 AO · 5 pixel footprint.
- *  Renders that single term as greyscale so a texture artefact can be traced to its source. */
+/**
+ * Dev-only shading channel (`?dbg=N`): 1 pattern · 2 relief · 3 musculature · 4 AO · 5 pixel footprint.
+ * Renders that single term as greyscale so a texture artefact can be traced to its source.
+ *
+ * @returns The channel; 0 for none.
+ */
 function debugChannel(): number {
   if (!import.meta.env?.DEV || typeof location === 'undefined') return 0;
   return Number(new URLSearchParams(location.search).get('dbg') ?? 0) | 0;
 }
 
-/** Bare, scaly lower legs (a bird's scutellate tarsi and toes): below body height `y` (rest pose,
- *  body space; softened over ±`band`) the covering gives way to `color` keratin scales. */
+/**
+ * Bare, scaly lower legs (a bird's scutellate tarsi and toes): below body height `y` (rest pose,
+ * body space; softened over ±`band`) the covering gives way to `color` keratin scales.
+ */
 export interface BareLegs {
   y: number;
   band: number;
   color: number;
 }
 
-/** One layer of shell fur: the body redrawn `h` (0 root … 1 tip) of the way out along its normals
- *  over a pile `len` deep, keeping only fragments inside a strand (see the shader). With `pile`, the one
- *  layer at the pile's top (h 1), each of its pixels marching down through the pile in `pile` steps to the
- *  first strand on its line of sight: the whole pile in one pass (FUR_PILE in the shader). */
+/**
+ * One layer of shell fur: the body redrawn `h` (0 root … 1 tip) of the way out along its normals
+ * over a pile `len` deep, keeping only fragments inside a strand (see the shader). With `pile`, the one
+ * layer at the pile's top (h 1), each of its pixels marching down through the pile in `pile` steps to the
+ * first strand on its line of sight: the whole pile in one pass (FUR_PILE in the shader).
+ */
 export interface FurShell {
   h: number;
   len: number;
@@ -103,31 +111,49 @@ export interface FurShell {
   pile?: number;
 }
 
-/** Whether the relief's slope is measured at every pixel (two more evaluations of the relief each) or
- *  taken from the GPU's per-block derivative. Shared by every creature material: see `setFineRelief`. */
+/**
+ * Whether the relief's slope is measured at every pixel (two more evaluations of the relief each) or
+ * taken from the GPU's per-block derivative. Shared by every creature material: see `setFineRelief`.
+ */
 const FINE_RELIEF = { value: 1 };
 
 /** Always 0: every octave loop's count is offset by it, so no shader compiler can unroll one (see OCT). */
 const ROLL = { value: 0 };
 
-/** Which way is up for a body's countershading (the dark back, the pale belly). 0: the world's +Y, as on
- *  the valley and the bench. 1: out from the world's origin through the body, as on a planet centred there
- *  (where +Y is up only at the north pole: at the equator it runs along the ground, and a back lit as a
- *  belly). Shared by every creature material: see `setRadialUp`. */
+/**
+ * Which way is up for a body's countershading (the dark back, the pale belly). 0: the world's +Y, as on
+ * the valley and the bench. 1: out from the world's origin through the body, as on a planet centred there
+ * (where +Y is up only at the north pole: at the equator it runs along the ground, and a back lit as a
+ * belly). Shared by every creature material: see `setRadialUp`.
+ */
 const RADIAL_UP = { value: 0 };
 
-/** a cut crystal's clear coat, how rough it is, and the least roughness of its stone (see
- *  makeCreatureMaterial). Its faces are exact planes now (facets.ts gemGeometry), each mirroring its own
- *  part of the studio's softboxes — crisp light and dark faces with glints. (Cut in place, their ragged
- *  borders took a satin coat of 0.35 at roughness 0.3 to hide them.) */
-/** How solidly a marking is laid over the coat: its contrast gene for markings in the coat's own hue (a
- *  half-blend of a darker shade is a darker shade), rising to MARK_SOLID for a marking of another hue — a
- *  complement half-blended into a coat is grey: a frog's pink spots on green, a spider's teal on orange,
- *  were washed-out grey patches, mould. */
+/**
+ * a cut crystal's clear coat, how rough it is, and the least roughness of its stone (see
+ * makeCreatureMaterial). Its faces are exact planes now (facets.ts gemGeometry), each mirroring its own
+ * part of the studio's softboxes — crisp light and dark faces with glints. (Cut in place, their ragged
+ * borders took a satin coat of 0.35 at roughness 0.3 to hide them.)
+ */
+/**
+ * How solidly a marking is laid over the coat: its contrast gene for markings in the coat's own hue (a
+ * half-blend of a darker shade is a darker shade), rising to MARK_SOLID for a marking of another hue — a
+ * complement half-blended into a coat is grey: a frog's pink spots on green, a spider's teal on orange,
+ * were washed-out grey patches, mould.
+ */
 export const MARK_SOLID = 0.9;
-/** …and a fawn's dapples (face.ts dappled) are laid solid, whatever the contrast gene: half-blended, a pale
- *  spot on a brown coat is a smudge */
+/**
+ * …and a fawn's dapples (face.ts dappled) are laid solid, whatever the contrast gene: half-blended, a pale
+ * spot on a brown coat is a smudge
+ */
 export const DAPPLE_W = 0.92;
+/**
+ * How strongly a coat's markings are laid on: the contrast gene, raised toward `MARK_SOLID` as the markings'
+ * hue moves away from the coat's.
+ *
+ * @param pal - The palette's two hues.
+ * @param contrast - The contrast gene.
+ * @returns The weight.
+ */
 export function markWeight(pal: { hueA: number; hueB: number }, contrast: number): number {
   const d = Math.abs(pal.hueA - pal.hueB) % 1;
   const gap = Math.min(d, 1 - d);
@@ -141,7 +167,11 @@ export const CUT_COAT = 0.8;
 export const CUT_COAT_ROUGH = 0.08;
 export const CUT_ROUGH = 0.15;
 
-/** The graphics option behind the per-pixel relief (RenderQuality.fineRelief). */
+/**
+ * The graphics option behind the per-pixel relief (RenderQuality.fineRelief).
+ *
+ * @param on - Whether it is on.
+ */
 export function setFineRelief(on: boolean): void {
   FINE_RELIEF.value = on ? 1 : 0;
 }
@@ -149,12 +179,34 @@ export function setFineRelief(on: boolean): void {
 setFineRelief(getQuality().fineRelief);
 useSettings.subscribe(() => setFineRelief(getQuality().fineRelief));
 
-/** Countershade every creature against a planet's up, out from the world's origin (true), or against the
- *  world's +Y (false, the default). Every coat already drawn changes with it; no material is rebuilt. */
+/**
+ * Countershade every creature against a planet's up, out from the world's origin (true), or against the
+ * world's +Y (false, the default). Every coat already drawn changes with it; no material is rebuilt.
+ *
+ * @param on - Whether to countershade against a planet's up.
+ */
 export function setRadialUp(on: boolean): void {
   RADIAL_UP.value = on ? 1 : 0;
 }
 
+/**
+ * A creature's skin material: its palette and covering drawn by the covering shader, with whatever its body
+ * calls for (bare legs, a fur shell, a bare face, a head mask, scutes).
+ *
+ * @param pal - The palette.
+ * @param cov - The covering.
+ * @param seed - The creature's seed.
+ * @param bare - Where its legs or tail go bare, or null.
+ * @param shell - Its fur shell, or null.
+ * @param face - Its bare face, or null.
+ * @param seam - The half-width of a beetle's wing-case suture; 0 for none.
+ * @param head - Where bands and stripes stop, or null.
+ * @param cut - Whether the skin is already cut into flat faces.
+ * @param shag - Whether its plumage is a flightless bird's loose plumes.
+ * @param scutes - A tortoise shell's scute centres, or null.
+ * @param dapple - Whether its spots are a fawn's dapples.
+ * @returns The material.
+ */
 export function makeCreatureMaterial(
   pal: Palette,
   cov: Covering,

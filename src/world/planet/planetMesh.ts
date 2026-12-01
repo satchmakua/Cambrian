@@ -26,8 +26,13 @@ const C = {
 
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
 
-/** Cells across each face: about one to every bu of ground (the valley's own grid), within what a laptop
- *  draws. */
+/**
+ * Cells across each face: about one to every bu of ground (the valley's own grid), within what a laptop
+ * draws.
+ *
+ * @param radius - The planet's radius.
+ * @returns The cells.
+ */
 export function cellsFor(radius: number): number {
   return Math.max(64, Math.min(256, Math.round((Math.PI / 2) * radius)));
 }
@@ -42,11 +47,19 @@ const glsl = (c: THREE.Color) => `vec3(${c.r.toFixed(5)}, ${c.g.toFixed(5)}, ${c
  * / 14, the valley's highest ground), ice where it is cold enough — and the bed under any water darkening
  * with its depth.
  */
-/** the season the ground is drawn in: the year's phase (0: the north's first morning of spring) and how far
- *  the planet's axis leans; and where the sea stands (bu from its own level: the sea-level lever). Shared by
- *  every ground material: set each frame. */
+/**
+ * the season the ground is drawn in: the year's phase (0: the north's first morning of spring) and how far
+ * the planet's axis leans; and where the sea stands (bu from its own level: the sea-level lever). Shared by
+ * every ground material: set each frame.
+ */
 export const GROUND_SEASON = { yearPhase: { value: 0 }, tilt: { value: 0.5 }, sea: { value: 0 } };
 
+/**
+ * The planet's ground material: what grows where, its seasons and its snow, by height and climate.
+ *
+ * @param relief - The planet's relief.
+ * @returns The material.
+ */
 export function groundMaterial(relief: number): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ roughness: 0.95, metalness: 0 });
   const k = Math.max(0.2, relief / 14);
@@ -128,8 +141,14 @@ vec3 groundColour(float h, float L, float up, float m, float T, float P, float y
   return m;
 }
 
-/** The sea: the cube-sphere at the water line, its colour the valley's lake's, turning to pack ice where
- *  the sea is cold enough. */
+/**
+ * The sea: the cube-sphere at the water line, its colour the valley's lake's, turning to pack ice where
+ * the sea is cold enough.
+ *
+ * @param s - The planet's ground.
+ * @param n - The cells along a face.
+ * @returns The sea.
+ */
 export function seaGeometry(s: PlanetGround, n = 64): THREE.BufferGeometry {
   const radius = s.radius;
   const W = n + 1;
@@ -180,6 +199,10 @@ export function seaGeometry(s: PlanetGround, n = 64): THREE.BufferGeometry {
  * the sea's (each lake level at its brim, each river falling toward the sea), kept only where some water is
  * near. On dry ground beside a lake or river the surface still runs on at its level, under the ground,
  * which hides it: the shore is drawn where the two meet.
+ *
+ * @param s - The planet's ground.
+ * @param n - The cells along a face.
+ * @returns The water.
  */
 export function freshWaterGeometry(s: PlanetGround, n: number): THREE.BufferGeometry {
   const W = n + 1;
@@ -235,7 +258,11 @@ export function freshWaterGeometry(s: PlanetGround, n: number): THREE.BufferGeom
   return geo;
 }
 
-/** The lakes' and rivers' water: the sea's, a shade greener. */
+/**
+ * The lakes' and rivers' water: the sea's, a shade greener.
+ *
+ * @returns The material.
+ */
 export function freshWaterMaterial(): THREE.MeshStandardMaterial {
   return new THREE.MeshStandardMaterial({ color: C.fresh, roughness: 0.14, metalness: 0, transparent: true, opacity: 0.88, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
 }
@@ -247,6 +274,8 @@ export const MOST_FRONTS = 64;
  * The clouds: a shell some way above the highest ground, drawn from the simulation's own weather fronts
  * (planetSeasons.ts), so the overcast seen from orbit is the rain on the ground; broken up by noise, lit on
  * the day side, dark on the night side. Its fronts are set each frame (`setFronts`).
+ *
+ * @returns The material.
  */
 export function cloudMaterial(): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
@@ -298,7 +327,13 @@ void main() {
   });
 }
 
-/** Set the clouds' fronts (their middles, reaches and strengths) and the sun's way. */
+/**
+ * Set the clouds' fronts (their middles, reaches and strengths) and the sun's way.
+ *
+ * @param m - The clouds' material.
+ * @param fronts - The fronts.
+ * @param sun - The sun's way.
+ */
 export function setFronts(m: THREE.ShaderMaterial, fronts: { at: number[]; reach: number; strength: number }[], sun: THREE.Vector3): void {
   const u = m.uniforms;
   const n = Math.min(MOST_FRONTS, fronts.length);
@@ -313,12 +348,21 @@ export function setFronts(m: THREE.ShaderMaterial, fronts: { at: number[]; reach
 
 // --- the ground in chunks: drawn at the detail its distance asks for, and not at all past the horizon ------
 
-/** chunks along a face's edge, and the cells along a chunk's edge at each detail level (finest first: the
- *  finest is the single mesh's 256 a face) */
+/**
+ * chunks along a face's edge, and the cells along a chunk's edge at each detail level (finest first: the
+ * finest is the single mesh's 256 a face)
+ */
 export const CHUNKS = 8;
 export const CHUNK_CELLS = [32, 16, 8] as const;
 
-/** A chunk's middle (a unit vector) and how far round it reaches from there (radians). */
+/**
+ * A chunk's middle (a unit vector) and how far round it reaches from there (radians).
+ *
+ * @param face - The cube face.
+ * @param ci - The chunk's column.
+ * @param cj - Its row.
+ * @returns The middle and the reach.
+ */
 export function chunkBounds(face: number, ci: number, cj: number): { at: [number, number, number]; reach: number } {
   const s0 = -1 + (2 * ci) / CHUNKS, s1 = -1 + (2 * (ci + 1)) / CHUNKS;
   const t0 = -1 + (2 * cj) / CHUNKS, t1 = -1 + (2 * (cj + 1)) / CHUNKS;
@@ -337,6 +381,13 @@ export function chunkBounds(face: number, ci: number, cj: number): { at: [number
  * normals taken across one more row of samples all round (so
  * the light runs on unbroken into the next chunk), and a skirt: its edge's points again, let down some way,
  * walling off any crack where a chunk drawn finer meets one drawn coarser.
+ *
+ * @param s - The planet's ground.
+ * @param face - The cube face.
+ * @param ci - The chunk's column.
+ * @param cj - Its row.
+ * @param n - The cells a side.
+ * @returns The chunk.
  */
 export function chunkGeometry(s: PlanetGround, face: number, ci: number, cj: number, n: number): THREE.BufferGeometry {
   const span = 2 / CHUNKS;

@@ -30,7 +30,11 @@ function panel(
   scene.add(m);
 }
 
-/** The prefiltered studio environment texture for this renderer (built on first use, then cached). */
+/**
+ * The prefiltered studio environment texture for this renderer (built on first use, then cached).
+ *
+ * @param gl - The renderer.
+ */
 export function studioEnvTexture(gl: THREE.WebGLRenderer): THREE.Texture {
   const hit = CACHE.get(gl);
   if (hit) return hit;
@@ -56,7 +60,7 @@ export function studioEnvTexture(gl: THREE.WebGLRenderer): THREE.Texture {
 }
 
 /** Light the enclosing scene (or View portal) with the shared studio environment. */
-export function StudioEnvironment() {
+export function StudioEnvironment(): null {
   const gl = useThree((s) => s.gl);
   const scene = useThree((s) => s.scene);
   const invalidate = useThree((s) => s.invalidate);

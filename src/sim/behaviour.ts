@@ -20,7 +20,13 @@ const SCENT_BUF: Creature[] = [];
 
 // --- predator/prey relations -----------------------------------------------------------------------
 
-/** Would `a` hunt `b`? Carnivores take anything they can overpower; omnivores only small prey. */
+/**
+ * Would `a` hunt `b`? Carnivores take anything they can overpower; omnivores only small prey.
+ *
+ * @param a - The would-be hunter.
+ * @param b - The would-be prey.
+ * @returns True when it would.
+ */
 export function preysOn(a: Creature, b: Creature): boolean {
   if (a.species === b.species || !b.alive) return false;
   const ta = a.traits, tb = b.traits;
@@ -40,6 +46,13 @@ export function preysOn(a: Creature, b: Creature): boolean {
 
 // --- one creature's life, one step ---------------------------------------------------------------
 
+/**
+ * One creature's life for one step: it ages, grows, and chooses and does what it does next.
+ *
+ * @param w - The world.
+ * @param c - The creature.
+ * @param dt - The step, in seconds.
+ */
 export function live(w: World, c: Creature, dt: number): void {
   const t = c.traits;
   c.age += dt;
@@ -77,8 +90,14 @@ export function live(w: World, c: Creature, dt: number): void {
     else c.dry = Math.max(0, c.dry - dt * 4);
     if (c.dry > t.ashore) c.health -= t.maxHealth * 0.08 * dt;
   }
-  if (c.health <= 0) return die(w, c, c.energy <= 0 ? 'starvation' : 'predation');
-  if (c.age > t.lifespan * c.lifeFactor) return die(w, c, 'old age');
+  if (c.health <= 0) {
+    die(w, c, c.energy <= 0 ? 'starvation' : 'predation');
+    return;
+  }
+  if (c.age > t.lifespan * c.lifeFactor) {
+    die(w, c, 'old age');
+    return;
+  }
 
   c.decideIn -= dt;
   if (c.decideIn <= 0) {
@@ -359,19 +378,41 @@ function decide(w: World, c: Creature): void {
 /** Below this mass, prey can hide from hunters in the bushes. */
 export const COVER_MASS = 1.5;
 
-/** The nearest bush to a place within `within` (a tie to the one placed first). */
+/**
+ * The nearest bush to a place within `within` (a tie to the one placed first).
+ *
+ * @param w - The world.
+ * @param p - The place.
+ * @param within - How far to look.
+ * @returns The bush, or null.
+ */
 export function nearestBush(w: World, p: Place, within: number): Plant | null {
   return w.surface.nearestBush(w.plants, p, within);
 }
 
-/** A small animal crouched in a thicket while it flees — out of any hunter's reach. */
+/**
+ * A small animal crouched in a thicket while it flees — out of any hunter's reach.
+ *
+ * @param w - The world.
+ * @param c - The creature.
+ * @returns True when it is hidden.
+ */
 export function hidden(w: World, c: Creature): boolean {
   if (c.action !== 'flee' || c.traits.mass >= COVER_MASS || c.alt > AIRBORNE) return false;
   const b = nearestBush(w, c, 4);
   return !!b && w.surface.dist(c, b) < b.size * 0.8 + 0.45;
 }
 
-/** Pick the best food in sight for this diet; returns true if a food action was chosen. */
+/**
+ * Pick the best food in sight for this diet; returns true if a food action was chosen.
+ *
+ * @param w - The world.
+ * @param c - The creature.
+ * @param near - The creatures near it.
+ * @param sight - How far it sees.
+ * @param hunger - How hungry it is.
+ * @returns True when it chose food.
+ */
 function findFood(w: World, c: Creature, near: Creature[], sight: number, hunger: number): boolean {
   const S = w.surface;
   const t = c.traits;
@@ -497,8 +538,15 @@ function findFood(w: World, c: Creature, near: Creature[], sight: number, hunger
   return true;
 }
 
-/** Can `c` get to a place for a meal — and, a gilled body going ashore, back to the water before its breath
- *  runs out? (A lobe-finned fish takes the carcass at the waterline, not the fruit up the bank.) */
+/**
+ * Can `c` get to a place for a meal — and, a gilled body going ashore, back to the water before its breath
+ * runs out? (A lobe-finned fish takes the carcass at the waterline, not the fruit up the bank.)
+ *
+ * @param w - The world.
+ * @param c - The creature.
+ * @param at - The place.
+ * @returns True when it can.
+ */
 function reachable(w: World, c: Creature, at: Place): boolean {
   const t = c.traits;
   if (!canStand(w, t, at)) return false;
@@ -507,8 +555,15 @@ function reachable(w: World, c: Creature, at: Place): boolean {
   return w.surface.dist(c, at) <= Math.max(0, t.ashore - c.dry) * pace * 0.3;
 }
 
-/** How well a young one is guarded: a caring parent of its kind close beside it makes it a worse target
- *  (GUARD × its care; nothing for a grown one, or an uncaring parent's). */
+/**
+ * How well a young one is guarded: a caring parent of its kind close beside it makes it a worse target
+ * (GUARD × its care; nothing for a grown one, or an uncaring parent's).
+ *
+ * @param w - The world.
+ * @param o - The young one.
+ * @param near - The creatures near it.
+ * @returns How much worse a target it is.
+ */
 function guardOf(w: World, o: Creature, near: Creature[]): number {
   if (o.parent === null || o.age >= o.traits.maturity) return 0;
   for (const p of near) {
@@ -519,13 +574,21 @@ function guardOf(w: World, o: Creature, near: Creature[]): number {
   return 0;
 }
 
-/** how far, at the least, a body is seen against its ground (× sight): the best-matched coat is still seen
- *  at this share of the distance a glaring one is */
+/**
+ * how far, at the least, a body is seen against its ground (× sight): the best-matched coat is still seen
+ * at this share of the distance a glaring one is
+ */
 const SEEN_FLOOR = 0.45;
 /** how strongly a mate is drawn to a showy partner: its distance counts 1 / (1 + MATE_SHOW × showiness) */
 const MATE_SHOW = 1.5;
 
-/** How plainly a creature shows: its coat against its ground, and any display it carries (0 … 1). */
+/**
+ * How plainly a creature shows: its coat against its ground, and any display it carries (0 … 1).
+ *
+ * @param w - The world.
+ * @param c - The creature.
+ * @returns How plainly it shows, 0 to 1.
+ */
 function seenAs(w: World, c: Creature): number {
   return Math.min(1, conspicuity(w, c) + 0.35 * showiness(c.genome));
 }

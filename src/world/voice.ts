@@ -16,9 +16,11 @@
 import { mulberry32 } from '../engine/rng';
 import type { Traits } from '../sim/traits';
 
+/** A call a creature makes. */
 export type Call = 'alarm' | 'hunt' | 'court' | 'hurt' | 'young';
 export const CALLS: readonly Call[] = ['alarm', 'hunt', 'court', 'hurt', 'young'];
 
+/** A body's voice: its pitch and its tract. */
 export interface Voice {
   /** its pitch (Hz) */
   f0: number;
@@ -43,6 +45,10 @@ export const RATE = 44100;
 /**
  * A body's voice. Its size sets the tract's length (its first resonance F1 falls with the square of its size,
  * as a tube's with its length) and its pitch; its mouth sets the rest.
+ *
+ * @param t - The body's traits.
+ * @param fs - The sample rate.
+ * @returns The voice.
  */
 export function voiceOf(t: Traits, fs = RATE): Voice {
   const size = Math.cbrt(Math.max(0.05, t.mass));
@@ -103,7 +109,13 @@ interface Syllable {
   vib?: [number, number];
 }
 
-/** Each call as its syllables. */
+/**
+ * Each call as its syllables.
+ *
+ * @param call - The call.
+ * @param rnd - The random source.
+ * @returns The syllables.
+ */
 function syllablesOf(call: Call, rnd: () => number): Syllable[] {
   const j = (x: number) => x * (0.92 + 0.16 * rnd());
   switch (call) {
@@ -125,8 +137,15 @@ const smooth01 = (x: number) => {
   return t * t * (3 - 2 * t);
 };
 
-/** The tract's areas for a vowel, glottis first, then the snout's narrow tube: `os` sections to each of the
- *  voice's own (see OVERSAMPLE). */
+/**
+ * The tract's areas for a vowel, glottis first, then the snout's narrow tube: `os` sections to each of the
+ * voice's own (see OVERSAMPLE).
+ *
+ * @param v - The voice.
+ * @param vow - The vowel.
+ * @param out - Filled with the areas.
+ * @param os - The sections to each of the voice's own.
+ */
 function shape(v: Voice, vow: Vowel, out: Float64Array, os: number): void {
   const N = v.sections * os;
   for (let i = 0; i < N; i++) {
@@ -140,15 +159,23 @@ function shape(v: Voice, vow: Vowel, out: Float64Array, os: number): void {
   for (let i = 0; i < v.snout * os; i++) out[N + i] = v.snoutWidth * v.snoutWidth;
 }
 
-/** The tract is run at twice the rate a call is made at, each section half a sample's travel, and each pair
- *  of its outputs averaged into one sample. (A tube of whole-sample sections answers the same every half the
- *  rate: a bear's low resonances came back mirrored up near 22 kHz, as loud — its growl the brightest call of
- *  all. Run twice as fine, the mirror stands at the rate itself, where the averaging cancels it.) */
+/**
+ * The tract is run at twice the rate a call is made at, each section half a sample's travel, and each pair
+ * of its outputs averaged into one sample. (A tube of whole-sample sections answers the same every half the
+ * rate: a bear's low resonances came back mirrored up near 22 kHz, as loud — its growl the brightest call of
+ * all. Run twice as fine, the mirror stands at the rate itself, where the averaging cancels it.)
+ */
 const OVERSAMPLE = 2;
 
 /**
  * Render a call: mono samples at `fs`, peaking near 0.9. `seed` varies it a little (the same seed, the same
  * call).
+ *
+ * @param v - The voice.
+ * @param call - The call.
+ * @param fs - The sample rate.
+ * @param seed - The seed.
+ * @returns The samples.
  */
 export function renderCall(v: Voice, call: Call, fs = RATE, seed = 1): Float32Array {
   const rnd = mulberry32(seed >>> 0);
@@ -170,6 +197,12 @@ export function renderCall(v: Voice, call: Call, fs = RATE, seed = 1): Float32Ar
  * waves scatter at each junction of two sections as pressure waves do between tubes of areas A₁ and A₂: of a
  * wave arriving, r = (A₁ − A₂)/(A₁ + A₂) is turned back and 1 + r goes on. Closed at the glottis (most turned
  * back) and open at the mouth (turned back inverted, the rest radiated: its low end weakened).
+ *
+ * @param v - The voice.
+ * @param syl - The syllables.
+ * @param out - The samples to fill.
+ * @param fs - The sample rate.
+ * @param rnd - The random source.
  */
 function voiced(v: Voice, syl: Syllable[], out: Float32Array, fs: number, rnd: () => number): void {
   const os = OVERSAMPLE;
@@ -245,7 +278,15 @@ const CLICKS: Record<Call, { n: number; gap: number; amp: number }> = {
   young: { n: 4, gap: 0.06, amp: 0.4 },
 };
 
-/** Mandibles: clicks, each a crack of noise ringing briefly in the short tube of its mouthparts. */
+/**
+ * Mandibles: clicks, each a crack of noise ringing briefly in the short tube of its mouthparts.
+ *
+ * @param v - The voice.
+ * @param call - The call.
+ * @param out - The samples to fill.
+ * @param fs - The sample rate.
+ * @param rnd - The random source.
+ */
 function clicks(v: Voice, call: Call, out: Float32Array, fs: number, rnd: () => number): void {
   const p = CLICKS[call];
   // the click rings at the tube's own resonance

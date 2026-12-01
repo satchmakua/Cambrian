@@ -45,10 +45,23 @@ const PATTERN_TYPES: readonly PatternType[] = [
   'plain', 'stripes', 'bands', 'spots', 'ocelli', 'reticulate', 'mottle', 'gradient',
 ];
 
+/**
+ * Encodes a genome as a share string: `CAM2:` and the genome's canonical JSON, in base64url.
+ *
+ * @param g - The genome.
+ * @returns The string.
+ */
 export function encodeGenome(g: Genome): string {
   return SHARE_PREFIX + toBase64Url(JSON.stringify(canonicalize(g)));
 }
 
+/**
+ * Decodes a share string into a genome, checked gene by gene.
+ *
+ * @param input - The string.
+ * @returns The genome.
+ * @throws Error when the string lacks the `CAM2:` prefix, cannot be decoded, or holds no valid genome.
+ */
 export function decodeGenome(input: string): Genome {
   const s = input.trim();
   if (!s.startsWith(SHARE_PREFIX)) {
@@ -80,7 +93,12 @@ function canonicalize(value: unknown): unknown {
 
 // --- validation (reject corrupt input) --------------------------------------
 
-/** A genome from untrusted data (a parsed save file): checked field by field, or a readable error. */
+/**
+ * A genome from untrusted data (a parsed save file): checked field by field, or a readable error.
+ *
+ * @param o - The parsed data.
+ * @returns The genome.
+ */
 export function checkGenome(o: unknown): Genome {
   return validateGenome(o);
 }
@@ -95,8 +113,10 @@ const S = GENE_BOUNDS.segment;
 const A = GENE_BOUNDS.appendage;
 const C = GENE_BOUNDS.covering;
 const P = GENE_BOUNDS.palette;
-/** how deep a chain of `child` segments may be written (the grower stops at DEPTH_MAX; deeper ones
- *  are dead weight, and a file a hundred thousand deep would overflow the stack just being read) */
+/**
+ * how deep a chain of `child` segments may be written (the grower stops at DEPTH_MAX; deeper ones
+ * are dead weight, and a file a hundred thousand deep would overflow the stack just being read)
+ */
 const CHILD_DEPTH_MAX = DEPTH_MAX * 4;
 /** appendage genes per segment that are read (the grower stops at its node cap long before) */
 const APPENDAGES_READ_MAX = S.appendageCount[1] * 4;
@@ -207,7 +227,14 @@ function num(v: unknown, field: string): number {
   if (typeof v !== 'number' || !Number.isFinite(v)) fail(field);
   return v;
 }
-/** A finite number, brought inside its gene's bounds. */
+/**
+ * A finite number, brought inside its gene's bounds.
+ *
+ * @param v - The value.
+ * @param bounds - The gene's bounds.
+ * @param field - The field's name, for the error.
+ * @returns The number.
+ */
 function within(v: unknown, bounds: readonly [number, number], field: string): number {
   return clamp(num(v, field), bounds);
 }

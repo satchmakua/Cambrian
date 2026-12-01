@@ -22,8 +22,10 @@ import { DAY_LENGTH } from './model';
 
 export const NEUTRAL: Readonly<Temper> = Object.freeze({ bold: 0, herd: 0, hours: 0, roam: 0, care: 0, scav: 0 });
 
-/** Whether births give their young a temperament at all. Off, no genome gains one and the world runs as
- *  it did before temperaments, to the last bit (the control the tests and the fingerprint use). */
+/**
+ * Whether births give their young a temperament at all. Off, no genome gains one and the world runs as
+ * it did before temperaments, to the last bit (the control the tests and the fingerprint use).
+ */
 export const TEMPER = { on: true };
 
 /** how much a young one's tendencies stray from its parents' mean (a normal spread, each tendency) */
@@ -33,14 +35,18 @@ export const TEMPER_VARIETY = 0.1;
 
 // --- what each tendency does (0: nothing) -------------------------------------------------------
 
-/** a hunter that is hunting is fled at its distance × FLIGHT^−bold: a wary body (−1) runs at 2.5× the
- *  distance, a bold one at 0.4× (inside a cat's dash: it feeds on through the stalk, and is caught more
- *  often); a hunter about its own business at the square root of that */
+/**
+ * a hunter that is hunting is fled at its distance × FLIGHT^−bold: a wary body (−1) runs at 2.5× the
+ * distance, a bold one at 0.4× (inside a cat's dash: it feeds on through the stalk, and is caught more
+ * often); a hunter about its own business at the square root of that
+ */
 export const FLIGHT = 2.5;
 /** a stalker a wary body runs from while it is still this many times its dash away gives the stalk up */
 export const BLOWN = 1;
-/** …and it pays for its watch at its meals: it eats at (1 + HEED × bold) of its rate, its head up between
- *  mouthfuls (a bold one, head down, eats faster) */
+/**
+ * …and it pays for its watch at its meals: it eats at (1 + HEED × bold) of its rate, its head up between
+ * mouthfuls (a bold one, head down, eats faster)
+ */
 export const HEED = 0.05;
 /** a bold hunter takes on prey up to BOLD_PREY^bold times as heavy, and as dangerous, as it would */
 export const BOLD_PREY = 1.3;
@@ -60,20 +66,35 @@ export const GUARD = 14;
 /** a meat-eater's score for a carcass rises by SCAV × scav, for an unguarded clutch by 0.6×, for prey falls by 0.8× */
 export const SCAV = 10;
 
-/** How fast it eats for its watchfulness (1 for a temperament's 0, or none). */
+/**
+ * How fast it eats for its watchfulness (1 for a temperament's 0, or none).
+ *
+ * @returns The rate.
+ */
 export function heedOf(c: { genome: Genome }): number {
   const b = temperOf(c.genome).bold;
   return b === 0 ? 1 : 1 + HEED * b;
 }
 
-/** A genome's temperament (neutral when it has none). */
+/**
+ * A genome's temperament (neutral when it has none).
+ *
+ * @param g - The genome.
+ * @returns The temperament.
+ */
 export function temperOf(g: Genome): Readonly<Temper> {
   return g.temper ?? NEUTRAL;
 }
 
 const [LO, HI] = GENE_BOUNDS.temper;
 const clampT = (v: number) => Math.min(HI, Math.max(LO, v));
-/** a standard normal from two hashes of a seed */
+/**
+ * a standard normal from two hashes of a seed
+ *
+ * @param seed - The seed.
+ * @param k - Which draw.
+ * @returns The sample.
+ */
 function normal(seed: number, k: number): number {
   const u = Math.max(1e-12, unitHash(seed, k, 0x7e1));
   const v = unitHash(seed, k, 0x7e2);
@@ -82,14 +103,28 @@ function normal(seed: number, k: number): number {
 // (−0 kept as 0: a save writes it so)
 const r4 = (v: number) => Math.round(v * 1e4) / 1e4 || 0;
 
-/** A temperament strayed from `from` by a normal spread of `sigma` per tendency (rounded: it is saved). */
+/**
+ * A temperament strayed from `from` by a normal spread of `sigma` per tendency (rounded: it is saved).
+ *
+ * @param from - The temperament.
+ * @param sigma - The spread.
+ * @param seed - The seed.
+ * @returns The strayed temperament.
+ */
 export function strayed(from: Readonly<Temper>, sigma: number, seed: number): Temper {
   const out = {} as Temper;
   TEMPER_KEYS.forEach((k, i) => (out[k] = r4(clampT(from[k] + sigma * normal(seed, i)))));
   return out;
 }
 
-/** A young one's temperament: its parents' mean (a budder's own), strayed a little. */
+/**
+ * A young one's temperament: its parents' mean (a budder's own), strayed a little.
+ *
+ * @param a - One parent's genome.
+ * @param m - The other's, or null for a budder.
+ * @param seed - The seed.
+ * @returns The temperament.
+ */
 export function inherited(a: Genome, m: Genome | null, seed: number): Temper {
   const ta = temperOf(a), tm = m ? temperOf(m) : ta;
   const mid = {} as Temper;
@@ -97,7 +132,14 @@ export function inherited(a: Genome, m: Genome | null, seed: number): Temper {
   return strayed(mid, TEMPER_SIGMA, seed);
 }
 
-/** `g` with this temperament: in place when `g` is a new genome of its own, else a copy (never a parent's). */
+/**
+ * `g` with this temperament: in place when `g` is a new genome of its own, else a copy (never a parent's).
+ *
+ * @param g - The genome.
+ * @param temper - The temperament.
+ * @param shared - The genomes `g` must not be (its parents').
+ * @returns The genome with it.
+ */
 export function withTemper(g: Genome, temper: Temper, shared: (Genome | null)[]): Genome {
   if (shared.includes(g)) return { ...g, temper };
   g.temper = temper;
@@ -106,19 +148,36 @@ export function withTemper(g: Genome, temper: Temper, shared: (Genome | null)[])
 
 // --- the tendencies at work (each the identity at 0) --------------------------------------------
 
-/** how far, in days, its waking day is moved (later for a positive `hours`) */
+/**
+ * how far, in days, its waking day is moved (later for a positive `hours`)
+ *
+ * @param t - The temperament.
+ * @returns The shift, in days.
+ */
 export function hoursShift(t: Readonly<Temper>): number {
   return t.hours * HOURS_SHIFT * DAY_LENGTH;
 }
 
-/** How many young a litter of `n` comes to at this care: n × BROOD^−care on average, rounded by `roll`. */
+/**
+ * How many young a litter of `n` comes to at this care: n × BROOD^−care on average, rounded by `roll`.
+ *
+ * @param n - The litter's size.
+ * @param care - The parents' care.
+ * @param roll - The draw, 0 to 1.
+ * @returns The count.
+ */
 export function broodOf(n: number, care: number, roll: number): number {
   if (care === 0) return n;
   const x = n * BROOD ** -care;
   return Math.max(1, Math.floor(x) + (roll < x - Math.floor(x) ? 1 : 0));
 }
 
-/** The members' mean temperament and its spread (null: no member has one, so nothing to tell). */
+/**
+ * The members' mean temperament and its spread (null: no member has one, so nothing to tell).
+ *
+ * @param gs - The members' genomes.
+ * @returns The mean, the spread and the count, or null.
+ */
 export function meanTemper(gs: Iterable<Genome>): { mean: Temper; sd: Temper; n: number } | null {
   let n = 0, any = false;
   const s = { ...NEUTRAL }, s2 = { ...NEUTRAL };
@@ -161,32 +220,64 @@ const MOVES: Record<keyof Temper, [string, string]> = {
   scav: ['hunts more', 'scavenges more'],
 };
 
-/** Whether a tendency means anything for a body of this diet (only a meat-eater hunts or scavenges). */
+/**
+ * Whether a tendency means anything for a body of this diet (only a meat-eater hunts or scavenges).
+ *
+ * @param k - The tendency.
+ * @param meatEater - Whether the body eats meat.
+ * @returns True when it does.
+ */
 export function tells(k: keyof Temper, meatEater: boolean): boolean {
   return k !== 'scav' || meatEater;
 }
 
-/** Its plainest tendencies (at least `least` from 0), strongest first, in words: "bold, ranges far". */
+/**
+ * Its plainest tendencies (at least `least` from 0), strongest first, in words: "bold, ranges far".
+ *
+ * @param t - The temperament.
+ * @param meatEater - Whether the body eats meat.
+ * @param least - The least strength to tell.
+ * @returns The words.
+ */
 export function temperWords(t: Readonly<Temper>, meatEater: boolean, least = 0.2): string[] {
   return TEMPER_KEYS.filter((k) => tells(k, meatEater) && Math.abs(t[k]) >= least)
     .sort((a, b) => Math.abs(t[b]) - Math.abs(t[a]))
     .map((k) => ENDS[k][t[k] > 0 ? 1 : 0]);
 }
 
-/** How a temperament has moved from `at` to `now` (by at least `least`), largest first, in words. */
+/**
+ * How a temperament has moved from `at` to `now` (by at least `least`), largest first, in words.
+ *
+ * @param at - The earlier temperament.
+ * @param now - The later.
+ * @param meatEater - Whether the body eats meat.
+ * @param least - The least move to tell.
+ * @returns The words.
+ */
 export function temperMoves(at: Readonly<Temper>, now: Readonly<Temper>, meatEater: boolean, least = 0.08): string[] {
   return TEMPER_KEYS.filter((k) => tells(k, meatEater) && Math.abs(now[k] - at[k]) >= least)
     .sort((a, b) => Math.abs(now[b] - at[b]) - Math.abs(now[a] - at[a]))
     .map((k) => MOVES[k][now[k] > at[k] ? 1 : 0]);
 }
 
-/** When its waking day falls, in words: from its eyes' day (or night) and its hours. */
+/**
+ * When its waking day falls, in words: from its eyes' day (or night) and its hours.
+ *
+ * @param nocturnal - Whether its eyes are a night animal's.
+ * @param hours - Its hours tendency.
+ * @returns The words.
+ */
 export function wakingDay(nocturnal: boolean, hours: number): string {
   const mid = (((nocturnal ? 0.75 : 0.25) + hours * HOURS_SHIFT) % 1 + 1) % 1;
   return mid < 0.1 || mid >= 0.9 ? 'around dawn' : mid < 0.4 ? 'by day' : mid < 0.6 ? 'into the evening' : 'by night';
 }
 
-/** A temperament from a trend sample's means (TEMPER_KEYS' order). */
+/**
+ * A temperament from a trend sample's means (TEMPER_KEYS' order).
+ *
+ * @param v - The means.
+ * @returns The temperament.
+ */
 export function temperFrom(v: readonly number[]): Temper {
   const out = {} as Temper;
   TEMPER_KEYS.forEach((k, i) => (out[k] = v[i] ?? 0));

@@ -7,15 +7,27 @@ const GREEK: Record<string, string> = {
   α: 'alpha', β: 'beta', γ: 'gamma', δ: 'delta', ε: 'epsilon', ζ: 'zeta', η: 'eta', θ: 'theta', ι: 'iota', κ: 'kappa', λ: 'lambda', μ: 'mu',
 };
 
-/** Spell out the Greek letters of species names so the voice can say them. */
+/**
+ * Spell out the Greek letters of species names so the voice can say them.
+ *
+ * @param text - The text.
+ * @returns The text, spelled out.
+ */
 export function speakable(text: string): string {
   return text.replace(/[α-μ]/g, (g) => GREEK[g] ?? g).replace(/(\d)/g, ' $1');
 }
 
 const OPENERS = ['Here,', 'Watch now:', 'Out in the valley,', 'And here,', 'Look closely:', 'Meanwhile,', ''];
 
-/** A spoken sentence for a caption, its opening varied but fixed per `key` (so a scene that holds
- *  doesn't change its words). */
+/**
+ * A spoken sentence for a caption, its opening varied but fixed per `key` (so a scene that holds
+ * doesn't change its words).
+ *
+ * @param subject - Who.
+ * @param doing - What they are doing.
+ * @param key - What fixes the opening.
+ * @returns The sentence.
+ */
 export function sentence(subject: string, doing: string, key: number): string {
   const o = OPENERS[Math.abs(key) % OPENERS.length];
   const s = `${o} ${o ? subject.charAt(0).toLowerCase() + subject.slice(1) : subject} ${doing}.`.trim();
@@ -29,7 +41,11 @@ class Narrator {
   private voice: SpeechSynthesisVoice | null = null;
   private volume = 1;
 
-  /** master volume, 0 … 1 (a setting) */
+  /**
+   * master volume, 0 … 1 (a setting)
+   *
+   * @param v - The volume.
+   */
   setVolume(v: number): void {
     this.volume = Math.min(1, Math.max(0, v));
   }
@@ -53,7 +69,11 @@ class Narrator {
     return this.voice;
   }
 
-  /** Say this line if it is new and the voice is free (or has been talking a while). */
+  /**
+   * Say this line if it is new and the voice is free (or has been talking a while).
+   *
+   * @param text - The line.
+   */
   say(text: string): void {
     if (!this.on || !this.available || !text || text === this.last) return;
     const now = performance.now();
