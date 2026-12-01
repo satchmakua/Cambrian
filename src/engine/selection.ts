@@ -13,6 +13,16 @@ import { randomGenome } from './random';
 import { land, lineagePlan } from './landing';
 import type { Genome } from './genome';
 
+/**
+ * A plain litter: `count` children of the parent, mutated from one stream.
+ *
+ * @param parent - The parent.
+ * @param streamSeed - The stream's seed.
+ * @param count - How many children.
+ * @param rates - The mutation rates.
+ * @param lockSymmetry - Whether to keep the parent's symmetry.
+ * @returns The children.
+ */
 export function breederOffspring(
   parent: Genome,
   streamSeed: number,
@@ -29,7 +39,15 @@ const CONSERVATIVE: MutationRates = { point: 0.22, pointSigma: 0.06, structural:
 const EXPLORATORY: MutationRates = { point: 0.45, pointSigma: 0.12, structural: 0.3, duplication: 0.15, macro: 0.05 };
 export const SALTATION: MutationRates = { point: 0.4, pointSigma: 0.1, structural: 0.6, duplication: 0.25, macro: 0.45 };
 
-/** A divergent breeder litter: conservative · exploratory · saltation · one confluence hybrid. */
+/**
+ * A divergent breeder litter: conservative · exploratory · saltation · one confluence hybrid.
+ *
+ * @param parent - The parent.
+ * @param streamSeed - The stream's seed.
+ * @param count - How many children.
+ * @param lockSymmetry - Whether to keep the parent's symmetry.
+ * @returns The children.
+ */
 export function breederLitter(parent: Genome, streamSeed: number, count = 9, lockSymmetry = false): Genome[] {
   const lo = Math.max(1, Math.round(count * 0.34));
   const mid = Math.max(lo + 1, Math.round(count * 0.67));
@@ -50,6 +68,11 @@ export function breederLitter(parent: Genome, streamSeed: number, count = 9, loc
  * Confluence: graft a couple of another creature's **decorative** parts (wings, fins, horns, a tail)
  * onto the parent, keeping the parent's own body and **face** — a coherent hybrid (griffin), not a
  * faceless splice (M24). The bauplan pass keeps the result symmetric and faced.
+ *
+ * @param parent - The parent.
+ * @param seed - The seed that picks the donor and its parts.
+ * @param lockSymmetry - Whether to keep the parent's symmetry.
+ * @returns The hybrid.
  */
 function confluence(parent: Genome, seed: number, lockSymmetry: boolean): Genome {
   const child = structuredClone(parent);

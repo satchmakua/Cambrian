@@ -14,6 +14,7 @@ import type { Terminal, PartKind } from '../engine/genome';
 // proud on the surface (grow seats it) and renders its own geometry on top, so it can't be occluded.
 const SURFACE_ORGANS = new Set<Terminal>(['eye', 'mouth', 'ear']);
 
+/** A node as the kit draws it: its position, radius and shape. */
 export interface MeshNode {
   pos: [number, number, number];
   radius: number;
@@ -21,12 +22,14 @@ export interface MeshNode {
   quat?: [number, number, number, number]; // node orientation — only carried when `scale` is set
 }
 
+/** An edge as the kit draws it: a capsule between two nodes. */
 export interface MeshEdge {
   a: number; // node index
   b: number; // node index
   radius: number;
 }
 
+/** A feature at a part's tip (an eye, a mouth, a claw...): its node, size, orientation and style. */
 export interface MeshFeature {
   type: Exclude<Terminal, 'none'>;
   idx: number; // node index
@@ -36,6 +39,7 @@ export interface MeshFeature {
   style: number; // 0..1 — selects the render variant
 }
 
+/** What the kit draws of a body: its nodes, edges, body spheres and features. */
 export interface MeshData {
   nodes: MeshNode[];
   edges: MeshEdge[];
@@ -45,6 +49,12 @@ export interface MeshData {
   size: [number, number, number]; // bounds dimensions
 }
 
+/**
+ * What the kit draws of a grown body.
+ *
+ * @param p - The grown body.
+ * @returns The mesh data.
+ */
 export function buildMeshData(p: Phenotype): MeshData {
   // (a shaped LIMB link — the blade of a sculling tail — is the smooth skin's to draw: in the kit, round
   // capsules between flattened links strung the tail into beads, so there it stays the round taper)

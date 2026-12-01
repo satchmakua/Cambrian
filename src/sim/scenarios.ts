@@ -14,6 +14,7 @@ import type { PlanetSurface } from './planetSurface';
 const YEAR = DAY_LENGTH * YEAR_DAYS;
 const yearOf = (w: World) => Math.floor(w.time / YEAR) + 1;
 
+/** A scenario: a valley with a goal, its starting cast, and the tests that judge it won or lost. */
 export interface Scenario {
   id: string;
   title: string;
@@ -27,13 +28,21 @@ export interface Scenario {
   judge: (w: World) => 'won' | 'lost' | null;
   /** where it stands, in a line */
   progress: (w: World) => string;
-  /** played only on a planet (absent: anywhere), and the planet it is best played on (the designer starts
-   *  from it, and may move on) */
+  /**
+   * played only on a planet (absent: anywhere), and the planet it is best played on (the designer starts
+   * from it, and may move on)
+   */
   planetOnly?: boolean;
   planet?: PlanetDesign;
 }
 
-/** the living, by what they eat: plant-eaters (grazers, browsers, filter-feeders, nectar-drinkers), omnivores, hunters */
+/**
+ * the living, by what they eat: plant-eaters (grazers, browsers, filter-feeders, nectar-drinkers), omnivores,
+ * hunters
+ *
+ * @param w - The world.
+ * @returns The counts.
+ */
 function levels(w: World): { plants: number; omni: number; hunters: number } {
   const n = { plants: 0, omni: 0, hunters: 0 };
   for (const c of w.creatures) {
@@ -46,7 +55,13 @@ function levels(w: World): { plants: number; omni: number; hunters: number } {
   return n;
 }
 const speciesAlive = (w: World) => w.species.filter((s) => s.alive > 0).length;
-/** Is a species of a line the valley started with (not one released into it since)? */
+/**
+ * Is a species of a line the valley started with (not one released into it since)?
+ *
+ * @param w - The world.
+ * @param id - The species' id.
+ * @returns True when it is.
+ */
 function ownLine(w: World, id: number): boolean {
   let sp = w.species.find((s) => s.id === id);
   for (let i = 0; sp && sp.parent !== null && i < 256; i++) sp = w.species.find((s) => s.id === sp!.parent);
@@ -55,14 +70,29 @@ function ownLine(w: World, id: number): boolean {
 
 const ICE_FROM = 3, ICE_YEARS = 4, ICE_SPECIES = 5;
 
-/** A world's planet, or null in a valley. */
+/**
+ * A world's planet, or null in a valley.
+ *
+ * @param w - The world.
+ * @returns The planet's surface, or null.
+ */
 const planetOf = (w: World): PlanetSurface | null => (w.surface.kind === 'planet' ? (w.surface as PlanetSurface) : null);
-/** a walker: a land animal that neither flies nor glides (an amphibious one counts: it swims, it walks) */
+/**
+ * a walker: a land animal that neither flies nor glides (an amphibious one counts: it swims, it walks)
+ *
+ * @param c - The creature.
+ * @returns True for a living walker.
+ */
 const walker = (c: Creature) => c.alive && c.traits.habitat !== 'water' && !c.traits.flies && !c.traits.glides;
 
 const ACROSS_YEARS = 40, ACROSS_NEEDED = 6;
-/** an own line's walkers living on a land none of the founders stood on (a homeland can take in several
- *  islands of a sea of them) */
+/**
+ * an own line's walkers living on a land none of the founders stood on (a homeland can take in several
+ * islands of a sea of them)
+ *
+ * @param w - The world.
+ * @returns The count.
+ */
 function across(w: World): number {
   const S = planetOf(w);
   if (!S) return 0;
@@ -77,7 +107,12 @@ function across(w: World): number {
 }
 
 const ICECAP_YEARS = 40, ICECAP_NEEDED = 6, ICECAP_BELOW = -6;
-/** an own line's land animals living where the year's mean is below the ice cap's line */
+/**
+ * an own line's land animals living where the year's mean is below the ice cap's line
+ *
+ * @param w - The world.
+ * @returns The count.
+ */
 function onTheIce(w: World): number {
   const S = planetOf(w);
   if (!S) return 0;
@@ -163,11 +198,22 @@ export const SCENARIOS: readonly Scenario[] = [
   },
 ];
 
+/**
+ * The scenario with an id.
+ *
+ * @param id - The id.
+ * @returns The scenario, or null.
+ */
 export function scenarioById(id: string | null | undefined): Scenario | null {
   return SCENARIOS.find((s) => s.id === id) ?? null;
 }
 
-/** Begin a valley as a scenario (its cast already released). */
+/**
+ * Begin a valley as a scenario (its cast already released).
+ *
+ * @param w - The world.
+ * @param id - The scenario's id.
+ */
 export function startScenario(w: World, id: string): void {
   const sc = scenarioById(id);
   if (!sc) return;
@@ -176,7 +222,11 @@ export function startScenario(w: World, id: string): void {
   log(w, 'goal', `the goal: ${sc.goal}`);
 }
 
-/** At each dawn: has the scenario been won or lost? (Told once, in the journal.) */
+/**
+ * At each dawn: has the scenario been won or lost? (Told once, in the journal.)
+ *
+ * @param w - The world.
+ */
 export function judgeScenario(w: World): void {
   const s = w.scenario;
   if (!s || s.status !== 'going') return;

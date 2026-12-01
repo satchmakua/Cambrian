@@ -12,6 +12,7 @@ import { howItDiffers } from './lineage';
 import { bodyOf, speciesById, type DeathTally, type Species, type TrendSample, type World, type FilmFrame } from './world';
 import type { Diet, Habitat } from './traits';
 
+/** A related species, as the species card lists it: its id, name, hue and count alive. */
 export interface Relation {
   id: number;
   name: string;
@@ -19,6 +20,7 @@ export interface Relation {
   count: number;
 }
 
+/** Everything the species card shows about a species. */
 export interface SpeciesProfile {
   id: number;
   name: string;
@@ -29,8 +31,10 @@ export interface SpeciesProfile {
   deaths: number;
   founded: number;
   extinctAt: number | null;
-  /** the species it came from, if any — and how: its whole line became this one ('evolved'), this one
-   *  branched off it ('branched'), or the player bred this one from it in the breeder ('bred') */
+  /**
+   * the species it came from, if any — and how: its whole line became this one ('evolved'), this one
+   * branched off it ('branched'), or the player bred this one from it in the breeder ('bred')
+   */
   parent: { id: number; name: string; how: 'evolved' | 'branched' | 'bred' } | null;
   /** what its whole line became, if that is how its name ended (not by dying out) */
   became: { id: number; name: string } | null;
@@ -55,12 +59,20 @@ export interface SpeciesProfile {
   film: FilmFrame[];
   /** the player has adopted its line (it, or a species it descends from) */
   adopted: boolean;
-  /** its temperament (temper.ts): its living members' mean and spread (its last trend sample's once it is
-   *  gone), and its members' mean when its trends began; null when none of it has ever had one */
+  /**
+   * its temperament (temper.ts): its living members' mean and spread (its last trend sample's once it is
+   * gone), and its members' mean when its trends began; null when none of it has ever had one
+   */
   temper: { now: Temper; sd: Temper | null; at: Temper; nocturnal: boolean } | null;
 }
 
-/** Is `id` in a line the player has adopted — that species, or one it descends from? */
+/**
+ * Is `id` in a line the player has adopted — that species, or one it descends from?
+ *
+ * @param w - The world.
+ * @param id - The species' id.
+ * @returns True when it is.
+ */
 export function inAdoptedLine(w: World, id: number): boolean {
   if (w.adopted.length === 0) return false;
   for (let sp = speciesById(w, id), i = 0; sp && i < 256; sp = sp.parent !== null ? speciesById(w, sp.parent) : undefined, i++) if (w.adopted.includes(sp.id)) return true;
@@ -78,7 +90,13 @@ function relations(w: World, counts: Record<number, number>, max: number): Relat
     .map(({ sp, count }) => ({ id: sp.id, name: sp.name, hue: sp.hue, count }));
 }
 
-/** Everything the species card shows, or null for an id the world has never known. */
+/**
+ * Everything the species card shows, or null for an id the world has never known.
+ *
+ * @param w - The world.
+ * @param id - The species' id.
+ * @returns The profile, or null.
+ */
 export function speciesProfile(w: World, id: number): SpeciesProfile | null {
   const sp = speciesById(w, id);
   if (!sp) return null;

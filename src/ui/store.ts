@@ -22,8 +22,10 @@ const VIEW_KEY = 'cambrian.lastView'; // the screen a game was left on (Continue
 /** capsules (the kit) · smooth (organic SDF, body only) · hybrid (organic SDF over every part). */
 export type SkinMode = 'capsules' | 'smooth' | 'hybrid';
 
-/** What the breeder's creature is doing on its stage: standing, or walking or running in place on its
- *  own gait (the rig the valley moves it with). */
+/**
+ * What the breeder's creature is doing on its stage: standing, or walking or running in place on its
+ * own gait (the rig the valley moves it with).
+ */
 export type StageMotion = 'stand' | 'walk' | 'run';
 
 /** A screen of the game itself: breed (the Biomorphs loop) · studio (inspect one specimen) · world (ecosystem). */
@@ -40,8 +42,12 @@ export interface GameInfo {
 
 const NEW_GAME: GameInfo = { id: null, name: 'Game 1', setup: DEFAULT_SETUP };
 
-/** The page opens on the main menu — except a dev page asked for a screen by URL (the screenshot
- *  harness: ?studio=1, ?world=1, ?seed=…), which opens straight onto it as it always did. */
+/**
+ * The page opens on the main menu — except a dev page asked for a screen by URL (the screenshot
+ * harness: ?studio=1, ?world=1, ?seed=…), which opens straight onto it as it always did.
+ *
+ * @returns The view.
+ */
 function initialView(): AppView {
   try {
     if (typeof location !== 'undefined') {
@@ -58,7 +64,11 @@ function initialView(): AppView {
   return 'menu';
 }
 
-/** The screen the last game was left on. */
+/**
+ * The screen the last game was left on.
+ *
+ * @returns The view.
+ */
 export function lastGameView(): GameView {
   try {
     const v = typeof localStorage !== 'undefined' ? localStorage.getItem(VIEW_KEY) : null;
@@ -110,8 +120,10 @@ interface AppState extends Session {
    * comes back puts the lineage in place, and cannot fail.
    */
   readyRestore: (save: BreederSave) => (game: GameInfo) => void;
-  /** the browser could not keep the game at its last attempt (its store is full or blocked): until a
-   *  write succeeds, only a save to a slot — or a file — holds what has been bred since */
+  /**
+   * the browser could not keep the game at its last attempt (its store is full or blocked): until a
+   * write succeeds, only a save to a slot — or a file — holds what has been bred since
+   */
   unkept: boolean;
   /** The lineage as a save holds it. */
   snapshot: () => BreederSave;
@@ -139,14 +151,26 @@ interface AppState extends Session {
   runDirected: (generations: number) => void;
   /** Pull a Menagerie cell back as a fresh parent (M14). */
   loadCell: (key: string) => void;
-  /** Dev/headless only: root the lineage at a deterministic seed (+ optional morphotype) so a
-   *  screenshot harness can request an exact creature via URL params. */
+  /**
+   * Dev/headless only: root the lineage at a deterministic seed (+ optional morphotype) so a
+   * screenshot harness can request an exact creature via URL params.
+   */
   devLoad: (seed: number, morph: string | null, sym: SymmetryMode) => void;
 }
 
 const seed32 = () => (Math.random() * 0xffffffff) >>> 0; // UI-layer only; engine RNG is seeded
 
-/** Build the litter for whichever node is current; offspring stay in-symmetry when locked. */
+/**
+ * Build the litter for whichever node is current; offspring stay in-symmetry when locked.
+ *
+ * @param nodes - The lineage.
+ * @param currentId - The current node's id.
+ * @param counter - The lineage's id counter.
+ * @param mode - The symmetry to keep.
+ * @param menagerie - The menagerie, for the novelty steer.
+ * @param streamSeed - The litter's stream seed.
+ * @returns The session.
+ */
 function batch(
   nodes: LineageNodes,
   currentId: string,
@@ -181,10 +205,16 @@ function rootedAt(genome: Genome, mode: SymmetryMode, menagerie: Menagerie): Ses
 // (the game's name, slot and set-up ride along with the session: module state, written with it)
 let GAME: GameInfo = NEW_GAME;
 
-/** Write the session to the browser. `replacing`: the game was just swapped for another (a new game,
- *  a load) — the last game's copy goes first, so that if this one cannot be written (the store is
- *  full) Continue never finds the old game's lineage under the new game's name, and so the old copy's
- *  bulk is not what leaves no room for the new. Returns whether the browser now holds the session. */
+/**
+ * Write the session to the browser. `replacing`: the game was just swapped for another (a new game,
+ * a load) — the last game's copy goes first, so that if this one cannot be written (the store is
+ * full) Continue never finds the old game's lineage under the new game's name, and so the old copy's
+ * bulk is not what leaves no room for the new. Returns whether the browser now holds the session.
+ *
+ * @param s - The session.
+ * @param replacing - Whether the game was just swapped for another.
+ * @returns True when the browser holds it.
+ */
 function persist(s: Session, replacing = false): boolean {
   try {
     if (typeof localStorage === 'undefined') return true; // (nowhere to keep it: nothing has failed)

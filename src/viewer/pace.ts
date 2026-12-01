@@ -18,6 +18,7 @@
  * setting changed for that would stay changed for good.
  */
 
+/** How a screen's 3D runs: still being measured, looping, or a still picture. */
 export type Pace = 'probing' | 'live' | 'still';
 
 /**
@@ -33,11 +34,18 @@ export interface StageStatus {
   slow?: boolean;
 }
 
-/** The valley plays smoothly with its frames this far apart or less (ms, the median: 24 frames a
- *  second). Slower, its loading screen lowers the graphics, if the game may, and measures again. */
+/**
+ * The valley plays smoothly with its frames this far apart or less (ms, the median: 24 frames a
+ * second). Slower, its loading screen lowers the graphics, if the game may, and measures again.
+ */
 export const WORLD_SMOOTH_MS = 42;
 
-/** The median of these frame intervals (ms); 0 for none. */
+/**
+ * The median of these frame intervals (ms); 0 for none.
+ *
+ * @param dts - The intervals, in ms.
+ * @returns The median.
+ */
 export function medianFrameMs(dts: readonly number[]): number {
   if (dts.length === 0) return 0;
   const s = [...dts].sort((a, b) => a - b);
@@ -48,8 +56,10 @@ export function medianFrameMs(dts: readonly number[]): number {
 export const PACE = {
   /** a timed frame at or under this (ms) is cheap enough to loop: ten frames a second */
   slowMs: 100,
-  /** …and at or under this (ms) the loop turns smoothly: thirty frames a second. Between the two the
-   *  stage loops, and the game's own stage lowers the graphics, if it may (CreatureViewer) */
+  /**
+   * …and at or under this (ms) the loop turns smoothly: thirty frames a second. Between the two the
+   * stage loops, and the game's own stage lowers the graphics, if it may (CreatureViewer)
+   */
   smoothMs: 33,
   /** timed frames, at most: the stage goes still only if every one of them was slow */
   probes: 2,
@@ -62,9 +72,11 @@ export const PACE = {
   /** the page is quiet when this many frames running came less than `calmMs` apart */
   calmRun: 5,
   calmMs: 50,
-  /** …and a frame is timed after this long (ms) whether or not it ever is: a page busy for good (the
-   *  graphics process building another canvas's shaders) would otherwise leave the stage unmeasured,
-   *  and the loading screen up, for as long as that lasts */
+  /**
+   * …and a frame is timed after this long (ms) whether or not it ever is: a page busy for good (the
+   * graphics process building another canvas's shaders) would otherwise leave the stage unmeasured,
+   * and the loading screen up, for as long as that lasts
+   */
   calmWaitMs: 3000,
   /** live: frames this far apart (ms), this many running, send the stage back to be measured */
   gapMs: 250,
@@ -76,10 +88,15 @@ export const PACE = {
   retryMaxMs: 300000,
 };
 
-/** What the timed frames so far say: smooth once is 'live'; cheap but not smooth is 'live' once it has
- *  been timed `probes` times (one dear frame may be something else in the way, and the verdict may
- *  lower the graphics); slow `probes` times, or once beyond doubt, is 'still'; else time another
- *  ('probing'). */
+/**
+ * What the timed frames so far say: smooth once is 'live'; cheap but not smooth is 'live' once it has
+ * been timed `probes` times (one dear frame may be something else in the way, and the verdict may
+ * lower the graphics); slow `probes` times, or once beyond doubt, is 'still'; else time another
+ * ('probing').
+ *
+ * @param costs - The timed frames' costs, in ms.
+ * @returns The verdict.
+ */
 export function judgePace(costs: readonly number[]): Pace {
   if (costs.length === 0) return 'probing';
   const best = Math.min(...costs);
@@ -88,14 +105,17 @@ export function judgePace(costs: readonly number[]): Pace {
   return best <= PACE.slowMs ? 'live' : 'still';
 }
 
+/** A stage's pace and how it was judged: its frames' costs, the first verdict, and when to measure again. */
 export interface PaceState {
   pace: Pace;
   /** what is being drawn, as far as its cost goes (the graphics options) */
   stage: string;
   /** this stage's first frame — the one that compiles — has been drawn, and was not judged */
   primed: boolean;
-  /** the timed frames of the measurement under way (kept while the stage is paused: a visit to a
-   *  menu's panel does not start it over) */
+  /**
+   * the timed frames of the measurement under way (kept while the stage is paused: a visit to a
+   * menu's panel does not start it over)
+   */
   costs: readonly number[];
   /** no verdict yet since the stage was mounted: the only one that may lower the graphics */
   first: boolean;
@@ -109,6 +129,9 @@ export interface PaceState {
   retryMs: number;
 }
 
+/**
+ * What happened to a stage's frames: a first frame drawn, a frame timed, a frame drawn, or the stage changed.
+ */
 export type PaceEvent =
   /** the unjudged first frame has been drawn */
   | { type: 'primed' }
@@ -121,10 +144,23 @@ export type PaceEvent =
   /** a still stage's timer came round */
   | { type: 'retry'; now: number };
 
+/**
+ * A new stage's pace, before any frame.
+ *
+ * @param stage - What is being drawn.
+ * @returns The state.
+ */
 export function paceStart(stage: string): PaceState {
   return { pace: 'probing', stage, primed: false, costs: [], first: true, cost: 0, slowRun: 0, restUntil: 0, retryAt: 0, retryMs: PACE.retryMs };
 }
 
+/**
+ * The pace after an event.
+ *
+ * @param s - The state.
+ * @param e - The event.
+ * @returns The new state.
+ */
 export function paceStep(s: PaceState, e: PaceEvent): PaceState {
   switch (e.type) {
     case 'primed':

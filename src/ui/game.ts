@@ -17,6 +17,10 @@ import {
 import { lastGameView, saveSessionNow, useStore, type GameView } from './store';
 import { useGuide } from './guide';
 
+/**
+ * The new-game panel's options: the game's name, its founder, the world's seed and kind, and the screen to
+ * start on.
+ */
 export interface NewGameOptions {
   name: string;
   founder: Genome;
@@ -38,30 +42,55 @@ export interface NewGameOptions {
   guided?: boolean;
 }
 
-/** The creature a new game would start from: a kind's, or anything at all. */
+/**
+ * The creature a new game would start from: a kind's, or anything at all.
+ *
+ * @param seed - The seed.
+ * @param kind - The kind, or null for anything.
+ * @param symmetry - The symmetry to draw.
+ * @returns The founder.
+ */
 export function founderFor(seed: number, kind: string | null, symmetry: SymmetryMode): Genome {
   return kind ? genomeOfMorphotype(seed >>> 0, kind) : randomGenome(seed >>> 0, symmetry);
 }
 
-/** A new game's set-up, from the new-game panel's options. */
+/**
+ * A new game's set-up, from the new-game panel's options.
+ *
+ * @param o - The options.
+ * @returns The set-up.
+ */
 function setupOf(o: NewGameOptions): GameSetup {
   return { worldSeed: o.worldSeed >>> 0, ecosystem: o.ecosystem, ...(o.cast ? { cast: o.cast.map((e) => ({ ...e })) } : {}), ...(o.capacity ? { capacity: o.capacity } : {}), ...(o.scenario ? { scenario: o.scenario } : {}), ...(o.planet ? { planet: { ...o.planet } } : {}), ...(o.challenge && o.scenario ? { challenge: o.challenge } : {}) };
 }
 
-/** Before startNewGame: a planet's ground baked off the page (nothing to do for a valley). */
+/**
+ * Before startNewGame: a planet's ground baked off the page (nothing to do for a valley).
+ *
+ * @param o - The options.
+ * @returns A promise that resolves when the ground is ready.
+ */
 export function prepareNewGame(o: NewGameOptions): Promise<void> {
   return readyWorld(setupOf(o), null);
 }
 
-/** A new game from the new-game panel: its planet's ground made ready off the page first, if it has one, and
- *  then the game begun. */
+/**
+ * A new game from the new-game panel: its planet's ground made ready off the page first, if it has one, and
+ * then the game begun.
+ *
+ * @param o - The options.
+ */
 export async function beginNewGame(o: NewGameOptions): Promise<void> {
   await prepareNewGame(o);
   startNewGame(o);
 }
 
-/** Begin a fresh game: a new lineage at the founder, a new (as yet unvisited) valley or planet, on the chosen
- *  screen. (A planet's ground is best made ready first: prepareNewGame.) */
+/**
+ * Begin a fresh game: a new lineage at the founder, a new (as yet unvisited) valley or planet, on the chosen
+ * screen. (A planet's ground is best made ready first: prepareNewGame.)
+ *
+ * @param o - The options.
+ */
 export function startNewGame(o: NewGameOptions): void {
   const setup = setupOf(o);
   grow(o.founder); // (a founder that will not grow stops here, with nothing replaced)
@@ -78,7 +107,11 @@ export function continueGame(): void {
   useStore.getState().setView(lastGameView());
 }
 
-/** What a list will say about the game as it stands. */
+/**
+ * What a list will say about the game as it stands.
+ *
+ * @returns The summary.
+ */
 export function currentSummary(): SaveSummary {
   const s = useStore.getState();
   const cur = s.nodes[s.currentId];
@@ -94,7 +127,14 @@ export function currentSummary(): SaveSummary {
   };
 }
 
-/** The game as it stands, as a save (under `id`, or a new slot). */
+/**
+ * The game as it stands, as a save (under `id`, or a new slot).
+ *
+ * @param name - The save's name.
+ * @param id - The slot to overwrite, or null for a new one.
+ * @param now - The time, in epoch milliseconds.
+ * @returns The save.
+ */
 export function captureGame(name: string, id: string | null, now: number): SavedGame {
   const s = useStore.getState();
   return packGame({
@@ -108,8 +148,16 @@ export function captureGame(name: string, id: string | null, now: number): Saved
   });
 }
 
-/** Save the game to a slot (`id` to overwrite one; none for a new slot). The game then knows that slot
- *  as its own, so the next save offers to overwrite it. */
+/**
+ * Save the game to a slot (`id` to overwrite one; none for a new slot). The game then knows that slot
+ * as its own, so the next save offers to overwrite it.
+ *
+ * @param store - The save store.
+ * @param name - The save's name.
+ * @param id - The slot to overwrite, or null for a new one.
+ * @param now - The time, in epoch milliseconds.
+ * @returns The slot's header.
+ */
 export async function saveGame(store: SaveStore, name: string, id: string | null, now = Date.now()): Promise<SaveHeader> {
   await valleyReady(); // (a save made as the page opens still holds the valley kept from last time)
   const g = captureGame(name, id, now);
@@ -118,7 +166,12 @@ export async function saveGame(store: SaveStore, name: string, id: string | null
   return g;
 }
 
-/** Make a saved game the one being played. Throws (a readable error), changing nothing, if it will not load. */
+/**
+ * Make a saved game the one being played. Throws (a readable error), changing nothing, if it will not load.
+ *
+ * @param g - The save.
+ * @param view - The screen to open on.
+ */
 export function playSave(g: SavedGame, view?: GameView): void {
   // Both halves are made ready before either is put in place: the lineage first (its creature is grown
   // and its litter bred — nothing is replaced yet), then the valley (a damaged World throws here, and
@@ -132,7 +185,13 @@ export function playSave(g: SavedGame, view?: GameView): void {
   useStore.getState().setView(view ?? 'breed');
 }
 
-/** Load a slot and play it. */
+/**
+ * Load a slot and play it.
+ *
+ * @param store - The save store.
+ * @param id - The slot.
+ * @param view - The screen to open on.
+ */
 export async function loadGame(store: SaveStore, id: string, view?: GameView): Promise<void> {
   const g = await store.get(id);
   if (!g) throw new Error('That save is no longer there.');
@@ -140,7 +199,14 @@ export async function loadGame(store: SaveStore, id: string, view?: GameView): P
   playSave(g, view);
 }
 
-/** Read a save from a file's text into a slot of its own (never over an existing one) and return it. */
+/**
+ * Read a save from a file's text into a slot of its own (never over an existing one) and return it.
+ *
+ * @param store - The save store.
+ * @param text - The file's text.
+ * @param now - The time, in epoch milliseconds.
+ * @returns The new slot's header.
+ */
 export async function importSave(store: SaveStore, text: string, now = Date.now()): Promise<SaveHeader> {
   const g = parseSave(text);
   const taken = new Set((await store.list()).map((h) => h.id));
@@ -149,7 +215,12 @@ export async function importSave(store: SaveStore, text: string, now = Date.now(
   return fresh;
 }
 
-/** Write a slot out as a file the browser downloads. */
+/**
+ * Write a slot out as a file the browser downloads.
+ *
+ * @param store - The save store.
+ * @param id - The slot.
+ */
 export async function exportSave(store: SaveStore, id: string): Promise<void> {
   const g = await store.get(id);
   if (!g) throw new Error('That save is no longer there.');
@@ -177,6 +248,8 @@ export function exitToMenu(): void {
  * Quit: keep the game, then close the window where the browser allows a page to (an installed app, a
  * window a script opened). A plain tab can't close itself — the caller shows a "safe to close" screen
  * when this returns false.
+ *
+ * @returns True when the window closes.
  */
 export function quitGame(): boolean {
   keepGame();

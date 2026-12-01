@@ -20,13 +20,20 @@ import { heightOn, levelOn, type PlanetGround } from '../../sim/planetGround';
 import type { Creature, World } from '../../sim/world';
 import type { PlanetSurface } from '../../sim/planetSurface';
 
-/** where a world's sea stands now (bu from its own level: the sea-level lever) */
+/**
+ * where a world's sea stands now (bu from its own level: the sea-level lever)
+ *
+ * @param w - The world.
+ */
 const seaOf = (w: World) => (w.surface as Partial<PlanetSurface>).seaLevel?.() ?? 0;
 
+/** One of the globe camera's views: the whole planet, a region, the ground, or low over a creature. */
 export type ViewName = 'orbit' | 'region' | 'ground' | 'low';
 
-/** How the camera opens: on which of its views, over which place (else the homeland), and — given a way to
- *  follow one — following the animal nearest that place. */
+/**
+ * How the camera opens: on which of its views, over which place (else the homeland), and — given a way to
+ * follow one — following the animal nearest that place.
+ */
 export interface CameraStart {
   view?: ViewName;
   at?: Vec3 | null;
@@ -55,39 +62,70 @@ interface Flight {
   dur: number;
 }
 
-/** What the camera is doing, for the HUD and a headless harness: its range and tilt, its height above the
- *  ground and above the sea, how far off its horizon is, and how far below level (degrees). */
+/**
+ * What the camera is doing, for the HUD and a headless harness: its range and tilt, its height above the
+ * ground and above the sea, how far off its horizon is, and how far below level (degrees).
+ */
 export const CAMERA = { range: 0, tilt: 0, alt: 0, height: 0, horizon: 0, dip: 0 };
 
-/** Where the camera looks (T, a unit vector; `at`, the point itself), and how far it has drawn back into
- *  orbit (0 on the ground … 1 out in space): the scene's light is turned and dimmed by them, and the trees
- *  between the camera and that point are left out. */
+/**
+ * Where the camera looks (T, a unit vector; `at`, the point itself), and how far it has drawn back into
+ * orbit (0 on the ground … 1 out in space): the scene's light is turned and dimmed by them, and the trees
+ * between the camera and that point are left out.
+ */
 export const LOOK: { T: Vec3; at: Vec3; orbit: number } = { T: [0, 1, 0], at: [0, 0, 0], orbit: 1 };
 
 const MAX_TILT = Math.PI * 0.47;
 const MIN_RANGE = 1.2;
 
-/** the tilt a range allows: the valley's near the ground, none from orbit (so zooming out levels the view) */
+/**
+ * the tilt a range allows: the valley's near the ground, none from orbit (so zooming out levels the view)
+ *
+ * @param range - The camera's range.
+ * @param R - The planet's radius.
+ */
 function tiltCap(range: number, R: number): number {
   return MAX_TILT * (1 - THREE.MathUtils.smoothstep(range, 0.22 * R, 1.1 * R));
 }
 
-/** how much a drag spins the globe (1) rather than turning the view about the place looked at (0) */
+/**
+ * how much a drag spins the globe (1) rather than turning the view about the place looked at (0)
+ *
+ * @param range - The camera's range.
+ * @param R - The planet's radius.
+ */
 function spinShare(range: number, R: number): number {
   return THREE.MathUtils.smoothstep(range, 0.3 * R, 1.25 * R);
 }
 
-/** The four views (the number keys 1–4, and ?view=): the whole planet, a region, the ground, a creature's
- *  height. */
-/** A view asked for from outside the camera (the HUD: a species' range, seen from orbit), taken up on its next
- *  frame: one of the four views, over a place (a unit vector; null: where the camera is). */
+/**
+ * The four views (the number keys 1–4, and ?view=): the whole planet, a region, the ground, a creature's
+ * height.
+ */
+/**
+ * A view asked for from outside the camera (the HUD: a species' range, seen from orbit), taken up on its next
+ * frame: one of the four views, over a place (a unit vector; null: where the camera is).
+ */
 const ASKED: { view: ViewName | null; at: Vec3 | null } = { view: null, at: null };
 
-/** Where the camera's latest flight is going: the place under its end (a unit vector) and the range it ends
- *  at, counted by `seq` so the cast can tell a new flight (it makes ready the bodies about where one lands:
- *  PlanetCast.tsx). */
+/**
+ * Where the camera's latest flight is going: the place under its end (a unit vector) and the range it ends
+ * at, counted by `seq` so the cast can tell a new flight (it makes ready the bodies about where one lands:
+ * PlanetCast.tsx).
+ */
 const FLIGHT_TO: { at: Vec3 | null; range: number; seq: number } = { at: null, range: 0, seq: 0 };
+/**
+ * Where the camera's latest flight is going (see `FLIGHT_TO`).
+ *
+ * @returns The flight.
+ */
 export const flightTo = (): Readonly<typeof FLIGHT_TO> => FLIGHT_TO;
+/**
+ * Asks the globe camera to fly to a view, over a place.
+ *
+ * @param view - The view.
+ * @param at - The place, or null for where it is.
+ */
 export function askView(view: ViewName, at: Vec3 | null = null): void {
   ASKED.view = view;
   ASKED.at = at;
@@ -101,23 +139,47 @@ export const VIEWS: Record<ViewName, (R: number) => { range: number; tilt: numbe
 };
 const KEYS: Record<string, ViewName> = { '1': 'orbit', '2': 'region', '3': 'ground', '4': 'low' };
 
-/** Where it opens: over the homeland, where life starts, with the top of the screen facing north. */
+/**
+ * Where it opens: over the homeland, where life starts, with the top of the screen facing north.
+ *
+ * @param R - The planet's radius.
+ * @param home - The homeland's middle.
+ * @param name - The view.
+ */
 function startView(R: number, home: Vec3, name: ViewName): View {
   const north = tangent(home, [0, 1, 0]);
   const v = VIEWS[name](R);
   return { T: home, H: north[0] || north[1] || north[2] ? north : anyTangent(home), tilt: Math.min(v.tilt, tiltCap(v.range, R)), range: v.range };
 }
 
-/** A living creature of the world, by id (undefined: none). */
+/**
+ * A living creature of the world, by id (undefined: none).
+ *
+ * @param w - The world.
+ * @param id - The creature's id, or null.
+ */
 const creatureOf = (w: World, id: number | null): Creature | undefined => (id === null ? undefined : w.creatures.find((c) => c.id === id && c.alive));
-/** A creature's place, as a unit vector. */
+/**
+ * A creature's place, as a unit vector.
+ *
+ * @param c - The creature.
+ * @param R - The planet's radius.
+ */
 const placeOf = (c: Creature, R: number): Vec3 => [c.x / R, c.y / R, c.z / R];
 
 const RAYCASTER = new THREE.Raycaster();
 const NDC = new THREE.Vector2();
 const HIT = new THREE.Vector3();
 
-/** The place under the pointer, on the ball at the sea's height (null: the pointer is off the planet). */
+/**
+ * The place under the pointer, on the ball at the sea's height (null: the pointer is off the planet).
+ *
+ * @param camera - The camera.
+ * @param el - The canvas.
+ * @param x - The pointer's x, in client pixels.
+ * @param y - Its y.
+ * @param R - The planet's radius.
+ */
 export function pick(camera: THREE.Camera, el: HTMLElement, x: number, y: number, R: number): Vec3 | null {
   const r = el.getBoundingClientRect();
   NDC.set(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1);
@@ -131,8 +193,16 @@ export function pick(camera: THREE.Camera, el: HTMLElement, x: number, y: number
   return [HIT.x, HIT.y, HIT.z];
 }
 
-/** Drag the ground under the pointer `dx`, `dy` pixels (`span` bu of ground to a pixel): the place looked
- *  at slides the other way, its heading carried with it. */
+/**
+ * Drag the ground under the pointer `dx`, `dy` pixels (`span` bu of ground to a pixel): the place looked
+ * at slides the other way, its heading carried with it.
+ *
+ * @param v - The view, changed in place.
+ * @param dx - The drag across, in pixels.
+ * @param dy - The drag down, in pixels.
+ * @param span - The bu of ground to a pixel.
+ * @param R - The planet's radius.
+ */
 function panBy(v: View, dx: number, dy: number, span: number, R: number): void {
   const E = cross(v.H, v.T); // the screen's right, laid on the ground
   const m: Vec3 = [-E[0] * dx + v.H[0] * dy, -E[1] * dx + v.H[1] * dy, -E[2] * dx + v.H[2] * dy];
@@ -151,7 +221,7 @@ const CV = new THREE.Vector3();
  * `follow`: the creature kept under it (null: none), flown down to as it is chosen; `onLetGo`: Esc, where the
  * page does not keep Esc for itself; `keysOn`: whether its keys are its own now (not while a menu is up).
  */
-export function GlobeCamera({ ground, world, home, follow, onLetGo, keysOn, start }: { ground: PlanetGround; world: World; home: Vec3; follow: number | null; onLetGo?: () => void; keysOn?: () => boolean; start?: CameraStart }) {
+export function GlobeCamera({ ground, world, home, follow, onLetGo, keysOn, start }: { ground: PlanetGround; world: World; home: Vec3; follow: number | null; onLetGo?: () => void; keysOn?: () => boolean; start?: CameraStart }): null {
   const camera = useThree((st) => st.camera) as THREE.PerspectiveCamera;
   const gl = useThree((st) => st.gl);
   const R = ground.radius;

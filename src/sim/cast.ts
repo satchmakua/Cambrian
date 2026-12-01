@@ -31,9 +31,11 @@ export interface CastEntry {
 export const CAST_KINDS = 24;
 export const CAST_COUNT = 30;
 
-/** A starter ecosystem: grazers, browsers, a scavenger-omnivore or two, predators — and a lake with life
- *  of its own: two kinds in the water, and two that live on both sides of the shore. (With one kind of
- *  fish alone the lake was a backwater: a handful of fish, held down by its algae, barely evolving.) */
+/**
+ * A starter ecosystem: grazers, browsers, a scavenger-omnivore or two, predators — and a lake with life
+ * of its own: two kinds in the water, and two that live on both sides of the shore. (With one kind of
+ * fish alone the lake was a backwater: a handful of fish, held down by its algae, barely evolving.)
+ */
 const STARTER: [string, number][] = [
   ['rodent', 8],
   ['ungulate', 6],
@@ -47,28 +49,49 @@ const STARTER: [string, number][] = [
   ['felid', 2],
 ];
 
-/** The cast a valley starts with, by the game's set-up: the full starter ecosystem, half of each kind
- *  (never fewer than a pair), or nobody. Each kind keeps its place in the list, so a sparse valley
- *  holds the same species as a standard one of its seed. */
+/**
+ * The cast a valley starts with, by the game's set-up: the full starter ecosystem, half of each kind
+ * (never fewer than a pair), or nobody. Each kind keeps its place in the list, so a sparse valley
+ * holds the same species as a standard one of its seed.
+ *
+ * @param ecosystem - The game's set-up.
+ * @returns Each kind, with how many to release.
+ */
 export function starterCast(ecosystem: Ecosystem): [string, number][] {
   if (ecosystem === 'empty') return [];
   if (ecosystem === 'sparse') return STARTER.map(([kind, n]) => [kind, Math.max(2, Math.round(n / 2))]);
   return STARTER;
 }
 
-/** An ecosystem's cast as entries the player can edit: each kind's look is its place in the starter
- *  list, so an edited cast that keeps a kind keeps its founder. */
+/**
+ * An ecosystem's cast as entries the player can edit: each kind's look is its place in the starter
+ * list, so an edited cast that keeps a kind keeps its founder.
+ *
+ * @param ecosystem - The game's set-up.
+ * @returns The entries.
+ */
 export function castOf(ecosystem: Ecosystem): CastEntry[] {
   return starterCast(ecosystem).map(([kind, count], look) => ({ kind, count, look }));
 }
 
-/** A kind's first look in a cast it was added to: its starter look if it has one, else one of its own. */
+/**
+ * A kind's first look in a cast it was added to: its starter look if it has one, else one of its own.
+ *
+ * @param kind - The kind.
+ * @returns The look.
+ */
 export function lookFor(kind: string): number {
   const i = STARTER.findIndex(([k]) => k === kind);
   return i >= 0 ? i : STARTER.length + Math.max(0, MORPHOTYPE_IDS.indexOf(kind));
 }
 
-/** The founder a cast entry releases in a valley of this seed. */
+/**
+ * The founder a cast entry releases in a valley of this seed.
+ *
+ * @param worldSeed - The valley's seed.
+ * @param e - The entry.
+ * @returns The founder's genome.
+ */
 export function founderOf(worldSeed: number, e: CastEntry): Genome {
   if (e.genome) {
     try {
@@ -80,13 +103,23 @@ export function founderOf(worldSeed: number, e: CastEntry): Genome {
   return genomeOfMorphotype((worldSeed * 97 + e.look * 13) >>> 0, MORPHOTYPE_IDS.includes(e.kind) ? e.kind : 'rodent');
 }
 
-/** Release a new valley's cast (an ecosystem's, or one the player chose). */
+/**
+ * Release a new valley's cast (an ecosystem's, or one the player chose).
+ *
+ * @param w - The world.
+ * @param cast - The ecosystem, or the entries the player chose.
+ */
 export function populateCast(w: World, cast: Ecosystem | readonly CastEntry[]): void {
   for (const e of typeof cast === 'string' ? castOf(cast) : cast) release(w, founderOf(w.seed, e), e.count, undefined, e.kind);
 }
 
-/** A cast read from a save or the browser, checked entry by entry: an entry that is not one is dropped.
- *  Undefined where there is no list at all (the set-up's ecosystem then stands). */
+/**
+ * A cast read from a save or the browser, checked entry by entry: an entry that is not one is dropped.
+ * Undefined where there is no list at all (the set-up's ecosystem then stands).
+ *
+ * @param v - The value read.
+ * @returns The entries, or undefined.
+ */
 export function checkCast(v: unknown): CastEntry[] | undefined {
   if (!Array.isArray(v)) return undefined;
   const out: CastEntry[] = [];

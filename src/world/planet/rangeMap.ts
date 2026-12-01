@@ -12,7 +12,12 @@ export interface RangeLayer {
   cells: Map<number, number>;
 }
 
-/** the census's colour of a hue (its hsl(h, 62%, 58%)), as bytes */
+/**
+ * the census's colour of a hue (its hsl(h, 62%, 58%)), as bytes
+ *
+ * @param h - The hue.
+ * @returns The color, as bytes.
+ */
 export function hueRgb(h: number): [number, number, number] {
   const s = 0.62, l = 0.58;
   const k = (n: number) => (n + h * 12) % 12;
@@ -21,10 +26,21 @@ export function hueRgb(h: number): [number, number, number] {
   return [Math.round(f(0) * 255), Math.round(f(8) * 255), Math.round(f(4) * 255)];
 }
 
-/** how much a cell holding `n` of a species shows it */
+/**
+ * how much a cell holding `n` of a species shows it
+ *
+ * @param n - How many there.
+ * @returns The weight.
+ */
 const weightOf = (n: number) => Math.min(1, 0.55 + 0.15 * n);
 
-/** Each living species' layer now, from where its members stand (only `only`'s, if given). */
+/**
+ * Each living species' layer now, from where its members stand (only `only`'s, if given).
+ *
+ * @param w - The world.
+ * @param only - The one species, or null for all.
+ * @returns The layers.
+ */
 export function liveLayers(w: World, only: number | null = null): RangeLayer[] {
   const out: RangeLayer[] = [];
   for (const [id, cells] of rangesOf(w, MAP_W, MAP_H)) {
@@ -38,8 +54,15 @@ export function liveLayers(w: World, only: number | null = null): RangeLayer[] {
   return out;
 }
 
-/** Each species' layer as its spread stood at a moment `t` (only `only`'s, if given): its kept samples, on
- *  the coarser map, each cell laid over the four of the picture's under it. */
+/**
+ * Each species' layer as its spread stood at a moment `t` (only `only`'s, if given): its kept samples, on
+ * the coarser map, each cell laid over the four of the picture's under it.
+ *
+ * @param w - The world.
+ * @param t - The moment, in sim seconds.
+ * @param only - The one species, or null for all.
+ * @returns The layers.
+ */
 export function spreadLayers(w: World, t: number, only: number | null = null): RangeLayer[] {
   const out: RangeLayer[] = [];
   const fx = MAP_W / SPREAD_W, fy = MAP_H / SPREAD_H;
@@ -57,12 +80,21 @@ export function spreadLayers(w: World, t: number, only: number | null = null): R
   return out;
 }
 
-/** the softening of a range's edge: a cell into its neighbours (wider, from orbit a herd of a few cells read
- *  as a glow, not a range) */
+/**
+ * the softening of a range's edge: a cell into its neighbours (wider, from orbit a herd of a few cells read
+ * as a glow, not a range)
+ */
 const BLUR = [1, 2, 1].map((x) => x / 4);
 const REACH = (BLUR.length - 1) / 2;
 
-/** Blur four channels of a W × H map, across (wrapping round: longitude) and up (stopping at the poles). */
+/**
+ * Blur four channels of a W × H map, across (wrapping round: longitude) and up (stopping at the poles).
+ *
+ * @param src - The map.
+ * @param W - Its width.
+ * @param H - Its height.
+ * @returns The blurred map.
+ */
 function blur(src: Float32Array, W: number, H: number): Float32Array {
   const tmp = new Float32Array(src.length), out = new Float32Array(src.length);
   for (let j = 0; j < H; j++)
@@ -85,8 +117,16 @@ function blur(src: Float32Array, W: number, H: number): Float32Array {
 /** the most a range covers the ground under it */
 export const RANGE_ALPHA = 0.8;
 
-/** Paint the layers into `out` (RGBA bytes, W × H, row by row from the south pole), softened `passes`
- *  times (a spread's coarser cells want two, or they read as squares). */
+/**
+ * Paint the layers into `out` (RGBA bytes, W × H, row by row from the south pole), softened `passes`
+ * times (a spread's coarser cells want two, or they read as squares).
+ *
+ * @param out - The bytes to paint into.
+ * @param layers - The layers.
+ * @param W - The width.
+ * @param H - The height.
+ * @param passes - How many times to soften.
+ */
 export function paintRanges(out: Uint8Array, layers: readonly RangeLayer[], W = MAP_W, H = MAP_H, passes = 1): void {
   // each cell's colours summed by weight, and the weights summed (then softened, and divided out)
   const acc = new Float32Array(W * H * 4);

@@ -25,8 +25,10 @@ import type { Stand } from './stands';
 export interface SeasonsNow {
   /** the sim time they were worked out for */
   at: number;
-  /** how fast the grass and the fruit come back (the valley's year's own numbers, its mean about 0.93),
-   *  how cold it is (the valley's 0 mild … 1 a hard frost) and how hot (its summer's 1, more in the tropics) */
+  /**
+   * how fast the grass and the fruit come back (the valley's year's own numbers, its mean about 0.93),
+   * how cold it is (the valley's 0 mild … 1 a hard frost) and how hot (its summer's 1, more in the tropics)
+   */
   grass: Float32Array;
   fruit: Float32Array;
   cold: Float32Array;
@@ -41,10 +43,12 @@ export interface SeasonsNow {
   plantFruit: Float32Array;
 }
 
-/** What a world is made on: its terrain (a valley's; a planet carries its seed's, unused, for the valley's
- *  viewer), its surface, how many cells its fields run across (the valley's viewer draws its grass by them),
- *  where its bushes may grow (up to `most`, in `tries` throws), and — where it is the climate's, not the
- *  ground's alone — how much grass and algae a place can hold (the valley's is by its ground: world.ts). */
+/**
+ * What a world is made on: its terrain (a valley's; a planet carries its seed's, unused, for the valley's
+ * viewer), its surface, how many cells its fields run across (the valley's viewer draws its grass by them),
+ * where its bushes may grow (up to `most`, in `tries` throws), and — where it is the climate's, not the
+ * ground's alone — how much grass and algae a place can hold (the valley's is by its ground: world.ts).
+ */
 export interface Ground {
   terrain: Terrain;
   surface: Surface;
@@ -53,15 +57,21 @@ export interface Ground {
   food?: (p: Place) => { grass: number; algae: number };
 }
 
-/** A point on the ground. A planet's carries its third coordinate as `y` (a point on the sphere of its sea);
- *  the valley's has none, and reads only x and z (its creatures' and eggs' own `y` is their ground's height,
- *  kept for the viewer, which no surface reads as a place). */
+/**
+ * A point on the ground. A planet's carries its third coordinate as `y` (a point on the sphere of its sea);
+ * the valley's has none, and reads only x and z (its creatures' and eggs' own `y` is their ground's height,
+ * kept for the viewer, which no surface reads as a place).
+ */
 export interface Place {
   x: number;
   z: number;
   y?: number;
 }
 
+/**
+ * The ground a world lives on, a valley or a planet: where places are and how far apart, who may stand where,
+ * how bodies move, and what grows. The sim reads no coordinates but through it.
+ */
 export interface Surface {
   readonly kind: 'valley' | 'planet';
 
@@ -71,14 +81,20 @@ export interface Surface {
   dist(a: Place, b: Place): number;
   /** How far a creature is from the place it is making for. */
   toGoal(c: Creature): number;
-  /** Are two places within `r` of each other along both of the ground's axes (a square's reach: cheaper
-   *  than a distance, for a rough reckoning)? */
+  /**
+   * Are two places within `r` of each other along both of the ground's axes (a square's reach: cheaper
+   * than a distance, for a rough reckoning)?
+   */
   inReach(a: Place, b: Place, r: number): boolean;
-  /** The place `d × k` ahead of a creature, its heading turned by `turn` first (a stride, a glance aside;
-   *  `k` scales the distance, kept apart so the valley multiplies as it always has). */
+  /**
+   * The place `d × k` ahead of a creature, its heading turned by `turn` first (a stride, a glance aside;
+   * `k` scales the distance, kept apart so the valley multiplies as it always has).
+   */
   ahead(c: Creature, turn: number, d: number, k?: number): Place;
-  /** The place `d` from `p` the way `bearing` points: an angle round the place (on the valley 0 along +Z, a
-   *  quarter turn along +X; angles round one place are comparable only with others round it). */
+  /**
+   * The place `d` from `p` the way `bearing` points: an angle round the place (on the valley 0 along +Z, a
+   * quarter turn along +X; angles round one place are comparable only with others round it).
+   */
   around(p: Place, bearing: number, d: number): Place;
   /** The bearing round `from` that points at `to` (see `around`). */
   bearing(from: Place, to: Place): number;
@@ -102,13 +118,17 @@ export interface Surface {
   anywhere(rng: () => number, share: number): Place;
   /** Where an immigrant comes in, `bearing` round the world's edge. */
   edge(bearing: number): Place;
-  /** The place `d` on from `p` toward the shore, out of the water (the valley: straight out from its
-   *  lake's middle). */
+  /**
+   * The place `d` on from `p` toward the shore, out of the water (the valley: straight out from its
+   * lake's middle).
+   */
   offWater(p: Place, d: number): Place;
   /** Somewhere to be when nowhere else will do. */
   fallback(): Place;
-  /** The nearest place — in rings outward, at fixed bearings, so the same every time — of deep water
-   *  (`deep`) or of dry land, within `max` bu (40 unless told); null if there is none. */
+  /**
+   * The nearest place — in rings outward, at fixed bearings, so the same every time — of deep water
+   * (`deep`) or of dry land, within `max` bu (40 unless told); null if there is none.
+   */
   nearestWhere(p: Place, deep: boolean, max?: number): Place | null;
   /** A place's coordinates, in whole thousandths of a bu, for a fingerprint of the world. */
   key(p: Place): number[];
@@ -117,9 +137,11 @@ export interface Surface {
 
   /** The ground's height at a place (bu above the sea; under it, negative). */
   height(p: Place): number;
-  /** The water's surface at a place (bu): where the ground is below it, the place is wet. The valley's
-   *  lake and river lie at its one level; a planet's lakes stand at their brims and its rivers fall to the
-   *  sea, each at its own. */
+  /**
+   * The water's surface at a place (bu): where the ground is below it, the place is wet. The valley's
+   * lake and river lie at its one level; a planet's lakes stand at their brims and its rivers fall to the
+   * sea, each at its own.
+   */
   level(p: Place): number;
   /** What grows at a place. */
   biome(p: Place): Biome;
@@ -129,9 +151,11 @@ export interface Surface {
   settle(c: Creature): void;
   /** Is it night at a place (on the valley, everywhere at once; on a planet, where its sun is down)? */
   night(p: Place, time: number): boolean;
-  /** A planet's seasons and weather now, field cell by field cell (planetSeasons.ts): a year of its own in
-   *  each hemisphere, none at the equator, and fronts that come and go on the winds. The valley has none:
-   *  one season and one sky over it all (model.ts's climateOf and skyNow). */
+  /**
+   * A planet's seasons and weather now, field cell by field cell (planetSeasons.ts): a year of its own in
+   * each hemisphere, none at the equator, and fronts that come and go on the winds. The valley has none:
+   * one season and one sky over it all (model.ts's climateOf and skyNow).
+   */
   seasonsNow?(w: World): SeasonsNow;
   /** (a planet's) move its sea to stand at `level` (bu from its own): the sea-level lever (levers.ts) */
   setSea?(level: number): void;
@@ -179,9 +203,11 @@ export interface Surface {
   cellOf(p: Place): number;
   /** The middle of a field cell. */
   cellCenter(k: number): Place;
-  /** Where a place falls on a map of the whole world, each 0 … 1: a valley's across and along it, a planet's
-   *  longitude (from 0° east) and latitude (from the south pole). Where each species lives is drawn on it
-   *  (ranges.ts). */
+  /**
+   * Where a place falls on a map of the whole world, each 0 … 1: a valley's across and along it, a planet's
+   * longitude (from 0° east) and latitude (from the south pole). Where each species lives is drawn on it
+   * (ranges.ts).
+   */
   mapAt(p: Place): [number, number];
   /** A field summed over its cells within `r` of `p` along both axes (in the field's own order). */
   fieldNear(field: Float32Array, p: Place, r: number): number;
@@ -190,8 +216,10 @@ export interface Surface {
 
   /** The nearest bush to `p` within `within` (a tie to the one placed first). */
   nearestBush(plants: Plant[], p: Place, within: number): Plant | null;
-  /** The plants that may lie within `r` of `p`, in their own order (more besides, where it is cheaper to
-   *  look at them than to sort them out: the valley hands over all of its 170). */
+  /**
+   * The plants that may lie within `r` of `p`, in their own order (more besides, where it is cheaper to
+   * look at them than to sort them out: the valley hands over all of its 170).
+   */
   plantsWithin(plants: Plant[], p: Place, r: number): readonly Plant[];
   /** The broadleaves, where a flier roosts. */
   trees(): readonly Stand[];

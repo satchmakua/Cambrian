@@ -30,7 +30,13 @@ const saveCheck = process.argv.includes('--save-check');
 
 const YEAR = DAY_LENGTH * YEAR_DAYS;
 
-/** The founder species a species descends from (its line's first name). */
+/**
+ * The founder species a species descends from (its line's first name).
+ *
+ * @param w - The world.
+ * @param sp - The species.
+ * @returns The founder species.
+ */
 function rootOf(w: World, sp: Species): Species {
   let s = sp;
   for (let i = 0; i < 64 && s.parent !== null; i++) s = w.species.find((x) => x.id === s.parent) ?? s;

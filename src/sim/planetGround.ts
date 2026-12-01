@@ -24,6 +24,7 @@ import type { Stand } from './stands';
 
 export type { PlanetSpec } from './planetBake';
 
+/** A planet's ground as the world reads it: its spec, its bake, and what grows and lives where. */
 export interface PlanetGround extends PlanetSpec {
   continents: number;
   rugged: number;
@@ -31,8 +32,10 @@ export interface PlanetGround extends PlanetSpec {
   wetness: number;
   shelf: number;
   bake: Bake;
-  /** the ground's height, the water's surface, the damp, the warmth (°C), the rain (mm) and the slope,
-   *  laid out to be read between cells */
+  /**
+   * the ground's height, the water's surface, the damp, the warmth (°C), the rain (mm) and the slope,
+   * laid out to be read between cells
+   */
   aH: Apron;
   aL: Apron;
   aM: Apron;
@@ -44,25 +47,45 @@ export interface PlanetGround extends PlanetSpec {
 // (the last two grounds made: a world made again on the same planet, at another size, keeps its ground)
 const MADE = new Map<string, PlanetGround>();
 
-/** what makes one ground another: everything in its spec but the tilt (its seasons, not its ground) */
+/**
+ * what makes one ground another: everything in its spec but the tilt (its seasons, not its ground)
+ *
+ * @param spec - The spec.
+ * @returns The key.
+ */
 function groundKey(spec: PlanetSpec): string {
   const s = { ...SPEC_DEFAULTS, ...spec };
   return [s.seed, s.radius, s.relief, s.land, s.continents, s.rugged, s.temperature, s.wetness, s.shelf].join(':');
 }
 
-/** A planet's ground, from its spec: baked (a second or two at 300 bu), or the one already baked for it. */
+/**
+ * A planet's ground, from its spec: baked (a second or two at 300 bu), or the one already baked for it.
+ *
+ * @param spec - The spec.
+ * @returns The ground.
+ */
 export function makePlanetGround(spec: PlanetSpec): PlanetGround {
   const s = { ...SPEC_DEFAULTS, ...spec };
   return MADE.get(groundKey(s)) ?? kept(groundOf(bakePlanet(s)));
 }
 
-/** Is the ground for this spec already baked here (made, or adopted from a worker)? */
+/**
+ * Is the ground for this spec already baked here (made, or adopted from a worker)?
+ *
+ * @param spec - The spec.
+ * @returns True when it is.
+ */
 export function groundMade(spec: PlanetSpec): boolean {
   return MADE.has(groundKey(spec));
 }
 
-/** A ground from a bake made elsewhere — a worker's, sent across — kept as if it had been baked here: the
- *  same code on the same numbers, so the same planet, and the next world made on its spec bakes nothing. */
+/**
+ * A ground from a bake made elsewhere — a worker's, sent across — kept as if it had been baked here: the
+ * same code on the same numbers, so the same planet, and the next world made on its spec bakes nothing.
+ *
+ * @param bake - The bake.
+ * @returns The ground.
+ */
 export function adoptBake(bake: Bake): PlanetGround {
   return MADE.get(groundKey(bake.spec)) ?? kept(groundOf(bake));
 }
@@ -87,45 +110,88 @@ function kept(g: PlanetGround): PlanetGround {
   return g;
 }
 
-/** The ground's height at p (a unit vector), bu above the sea (under it, negative): what bodies stand on,
- *  and what lies under the water. */
+/**
+ * The ground's height at p (a unit vector), bu above the sea (under it, negative): what bodies stand on,
+ * and what lies under the water.
+ *
+ * @param g - The ground.
+ * @param p - The unit vector.
+ * @returns The height, in bu.
+ */
 export function heightOn(g: PlanetGround, p: Vec3): number {
   return sampleAt(g.aH, p);
 }
 
-/** The water's surface at p (bu): the sea's 0, a lake's brim, a river's water. Where it is above the
- *  ground, p is wet; on dry ground away from any lake or river, the sea's. With the sea moved to `sea` (the
- *  sea-level lever: levers.ts), the sea's surface stands there: risen, over every lake and river lower
- *  than it (they all drain to the sea, down ground lower still, so all of it floods together); fallen,
- *  under the lakes and rivers, which keep their own. */
+/**
+ * The water's surface at p (bu): the sea's 0, a lake's brim, a river's water. Where it is above the
+ * ground, p is wet; on dry ground away from any lake or river, the sea's. With the sea moved to `sea` (the
+ * sea-level lever: levers.ts), the sea's surface stands there: risen, over every lake and river lower
+ * than it (they all drain to the sea, down ground lower still, so all of it floods together); fallen,
+ * under the lakes and rivers, which keep their own.
+ *
+ * @param g - The ground.
+ * @param p - The unit vector.
+ * @param sea - The sea's level, in bu.
+ * @returns The water's surface, in bu.
+ */
 export function levelOn(g: PlanetGround, p: Vec3, sea = 0): number {
   const L = sampleAt(g.aL, p);
   if (sea === 0) return L;
   return L > 0 ? Math.max(L, sea) : sea;
 }
 
-/** How lush the ground looks at p (∈ [0, 1]): its rain, and the water near it. */
+/**
+ * How lush the ground looks at p (∈ [0, 1]): its rain, and the water near it.
+ *
+ * @param g - The ground.
+ * @param p - The unit vector.
+ * @returns The lushness.
+ */
 export function moistOn(g: PlanetGround, p: Vec3): number {
   return sampleAt(g.aM, p);
 }
 
-/** The year's mean warmth at p (°C): by latitude, and colder the higher. */
+/**
+ * The year's mean warmth at p (°C): by latitude, and colder the higher.
+ *
+ * @param g - The ground.
+ * @param p - The unit vector.
+ * @returns The warmth, in degrees C.
+ */
 export function tempOn(g: PlanetGround, p: Vec3): number {
   return sampleAt(g.aT, p);
 }
 
-/** The year's rain at p (mm): carried in off the sea on the winds, wrung out by the ranges. */
+/**
+ * The year's rain at p (mm): carried in off the sea on the winds, wrung out by the ranges.
+ *
+ * @param g - The ground.
+ * @param p - The unit vector.
+ * @returns The rain, in mm.
+ */
 export function rainOn(g: PlanetGround, p: Vec3): number {
   return sampleAt(g.aP, p);
 }
 
-/** How steep the ground is at p (rise over run). */
+/**
+ * How steep the ground is at p (rise over run).
+ *
+ * @param g - The ground.
+ * @param p - The unit vector.
+ * @returns The slope.
+ */
 export function slopeOn(g: PlanetGround, p: Vec3): number {
   return sampleAt(g.aS, p);
 }
 
-/** The water at p: which body it is (or runs into: a river's), and whether a swimmer can reach it from
- *  others of its `reach` (−1 for both: dry ground, or a stream too shallow to swim). */
+/**
+ * The water at p: which body it is (or runs into: a river's), and whether a swimmer can reach it from
+ * others of its `reach` (−1 for both: dry ground, or a stream too shallow to swim).
+ *
+ * @param g - The ground.
+ * @param p - The unit vector.
+ * @returns The water body and its reach.
+ */
 export function waterOn(g: PlanetGround, p: Vec3): { body: number; reach: number } {
   const b = g.bake;
   const k = cellIndex(b.grid.N, p);
@@ -134,15 +200,23 @@ export function waterOn(g: PlanetGround, p: Vec3): { body: number; reach: number
   return { body, reach: b.bodies[body].reach };
 }
 
-/** a cell's kind, for tests and reports (LAND, SEA, LAKE, RIVER) */
+/**
+ * a cell's kind, for tests and reports (LAND, SEA, LAKE, RIVER)
+ *
+ * @param g - The ground.
+ * @param p - The unit vector.
+ * @returns The kind.
+ */
 export function kindOn(g: PlanetGround, p: Vec3): number {
   const b = g.bake;
   return b.kind[cellIndex(b.grid.N, p)] ?? LAND;
 }
 
-/** the Whittaker diagram's lines (°C a year, and mm): ice below the first, tundra below the second, the
- *  boreal forest below the third, the tropics above the fourth; and the rain that makes a desert a
- *  grassland, a grassland a forest */
+/**
+ * the Whittaker diagram's lines (°C a year, and mm): ice below the first, tundra below the second, the
+ * boreal forest below the third, the tropics above the fourth; and the rain that makes a desert a
+ * grassland, a grassland a forest
+ */
 export const ICE_BELOW = -10;
 export const TUNDRA_BELOW = -1;
 export const BOREAL_BELOW = 5;
@@ -150,8 +224,15 @@ export const TROPIC_ABOVE = 18;
 /** a slope past this is a cliff: bare rock */
 const CLIFF = 1;
 
-/** What grows at p: the water's depth from its own surface; then ice, the shore, the heights and cliffs,
- *  the wet flats, and the Whittaker diagram's lands. */
+/**
+ * What grows at p: the water's depth from its own surface; then ice, the shore, the heights and cliffs,
+ * the wet flats, and the Whittaker diagram's lands.
+ *
+ * @param g - The ground.
+ * @param p - The unit vector.
+ * @param sea - The sea's level, in bu.
+ * @returns The biome.
+ */
 export function biomeOn(g: PlanetGround, p: Vec3, sea = 0): Biome {
   const h = heightOn(g, p), L = levelOn(g, p, sea);
   if (h < L - 1.2) return 'deep';
@@ -171,13 +252,22 @@ export function biomeOn(g: PlanetGround, p: Vec3, sea = 0): Biome {
   return P < 300 ? 'desert' : P < 1200 ? 'savanna' : 'jungle';
 }
 
-/** the grass each ground grows at the valley's meadow's climate (world.ts's own numbers for its six: the
- *  open grounds a meadow's, under trees about half of it, sand a twelfth) */
+/**
+ * the grass each ground grows at the valley's meadow's climate (world.ts's own numbers for its six: the
+ * open grounds a meadow's, under trees about half of it, sand a twelfth)
+ */
 const GRASS: Partial<Record<Biome, number>> = { meadow: 0.6, savanna: 0.6, tundra: 0.6, marsh: 0.6, desert: 0.6, wood: 0.32, jungle: 0.32, taiga: 0.32, sand: 0.05 };
 
-/** What grows for the grazers and the filter feeders at p: its ground's grass at the climate's
- *  productivity, and algae in the shallows and the lakes (the valley's 1.25 and 0.8 at its warmth) — none
- *  in the open sea beyond the shelf, as real oceans are mostly barren, so deep water parts coastal fish. */
+/**
+ * What grows for the grazers and the filter feeders at p: its ground's grass at the climate's
+ * productivity, and algae in the shallows and the lakes (the valley's 1.25 and 0.8 at its warmth) — none
+ * in the open sea beyond the shelf, as real oceans are mostly barren, so deep water parts coastal fish.
+ *
+ * @param g - The ground.
+ * @param p - The unit vector.
+ * @param sea - The sea's level, in bu.
+ * @returns The grass and the algae.
+ */
 export function foodOn(g: PlanetGround, p: Vec3, sea = 0): { grass: number; algae: number } {
   const b = biomeOn(g, p, sea);
   const T = tempOn(g, p);
@@ -193,8 +283,13 @@ export function foodOn(g: PlanetGround, p: Vec3, sea = 0): { grass: number; alga
 
 const LANDS = new WeakMap<PlanetGround, { label: Int32Array; cells: number[] }>();
 
-/** A planet's lands at its sea's own level: each cell's land (a number shared by every cell of one land — its
- *  lakes and rivers with it — the largest numbered 0; −1 for the sea) and how many cells each land holds. */
+/**
+ * A planet's lands at its sea's own level: each cell's land (a number shared by every cell of one land — its
+ * lakes and rivers with it — the largest numbered 0; −1 for the sea) and how many cells each land holds.
+ *
+ * @param g - The ground.
+ * @returns Each cell's land, and each land's size.
+ */
 export function landsOf(g: PlanetGround): { label: Int32Array; cells: number[] } {
   let out = LANDS.get(g);
   if (out) return out;
@@ -231,7 +326,13 @@ export function landsOf(g: PlanetGround): { label: Int32Array; cells: number[] }
   return out;
 }
 
-/** Which land p is on (landsOf's number; −1: the sea's own, at its own level). */
+/**
+ * Which land p is on (landsOf's number; −1: the sea's own, at its own level).
+ *
+ * @param g - The ground.
+ * @param p - The unit vector.
+ * @returns The land.
+ */
 export function landOn(g: PlanetGround, p: Vec3): number {
   return landsOf(g).label[cellIndex(g.bake.grid.N, p)];
 }
@@ -243,10 +344,15 @@ export interface PlanetStand extends Stand {
 
 const STANDS = new WeakMap<PlanetGround, { trees: PlanetStand[]; pines: PlanetStand[] }>();
 
-/** Every tree of a planet, by what grows where: thick in the woods (broadleaves low, conifers high) and the
- *  jungles, conifers through the boreal forest and up to the rock, a few over the meadows, the savanna and
- *  the marshes, hardly any on the tundra, none on the sand, the deserts and the ice; at about the valley's
- *  spacing, the same for the same planet every time. Broadleaves are where fliers roost. */
+/**
+ * Every tree of a planet, by what grows where: thick in the woods (broadleaves low, conifers high) and the
+ * jungles, conifers through the boreal forest and up to the rock, a few over the meadows, the savanna and
+ * the marshes, hardly any on the tundra, none on the sand, the deserts and the ice; at about the valley's
+ * spacing, the same for the same planet every time. Broadleaves are where fliers roost.
+ *
+ * @param g - The ground.
+ * @returns The broadleaves and the conifers.
+ */
 export function planetStands(g: PlanetGround): { trees: PlanetStand[]; pines: PlanetStand[] } {
   let out = STANDS.get(g);
   if (out) return out;

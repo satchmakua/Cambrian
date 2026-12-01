@@ -25,6 +25,9 @@ const LEG_TIPS = new Set(['foot', 'claw', 'pincer', 'paw', 'hoof']);
  * forward half: a heron or ratite pinches hard (→ 1), a slime or urchin never pinches at all
  * (→ 0), a tapered fish sits in between. Computed from the grown spine, so a lineage reports its
  * true current shape. Radial/chainless bodies have no forward axis and score 0 by construction.
+ *
+ * @param p - The grown body.
+ * @returns The headedness, 0 to 1.
  */
 function headedness(p: Phenotype): number {
   const spine = p.nodes.filter((n) => n.kind === 'spine');
@@ -41,9 +44,14 @@ function headedness(p: Phenotype): number {
   return v < 0 ? 0 : v > 1 ? 1 : v;
 }
 
-/** [elongation, limbCount, finniness, bulk, eyeCount, winged, tailed, radial, headedness, sheen]
- *  — each ~[0,1]. The last two complete the §11.1 dimension set: without them look-alike basins
- *  that differ only by surface or by whether they own a head collapse onto each other. */
+/**
+ * [elongation, limbCount, finniness, bulk, eyeCount, winged, tailed, radial, headedness, sheen]
+ * — each ~[0,1]. The last two complete the §11.1 dimension set: without them look-alike basins
+ * that differ only by surface or by whether they own a head collapse onto each other.
+ *
+ * @param p - The grown body.
+ * @returns The descriptor.
+ */
 export function describe(p: Phenotype): number[] {
   const { min, max } = p.bounds;
   const dx = max[0] - min[0];
@@ -86,6 +94,13 @@ export function describe(p: Phenotype): number[] {
   ];
 }
 
+/**
+ * The Euclidean distance between two descriptors.
+ *
+ * @param a - One descriptor.
+ * @param b - The other.
+ * @returns The distance.
+ */
 export function distance(a: number[], b: number[]): number {
   let s = 0;
   for (let i = 0; i < DIMS; i++) {
@@ -106,18 +121,23 @@ export function distance(a: number[], b: number[]): number {
 const W_COVER = 0.6;
 const W_PART = 0.5;
 
-/** …and how much a tail counts, of the descriptor's whole unit: most plans grow one only most of the time
- *  (a deer 7 in 10), and at a whole unit a tailless deer, turtle or ostrich lay further from its own
- *  plan than from a spider, a lizard or an ape */
+/**
+ * …and how much a tail counts, of the descriptor's whole unit: most plans grow one only most of the time
+ * (a deer 7 in 10), and at a whole unit a tailless deer, turtle or ostrich lay further from its own
+ * plan than from a spider, a lizard or an ape
+ */
 const W_TAIL = 0.4;
 const TAILED = 6; // the descriptor's tailed dimension
 
-/** a telltale part tells only where its plan's founders always grow it (this share of them or more) or
- *  never do (this share or fewer): a mixed plan's optional parts (a chimera's pincers, a deer's horns) say
- *  nothing either way */
+/**
+ * a telltale part tells only where its plan's founders always grow it (this share of them or more) or
+ * never do (this share or fewer): a mixed plan's optional parts (a chimera's pincers, a deer's horns) say
+ * nothing either way
+ */
 const TELL_ALWAYS = 0.8;
 const TELL_NEVER = 0.2;
 
+/** A body's identity: its descriptor, its telltale parts and its hide. */
 export interface Identity {
   /** the descriptor itself */
   d: number[];
@@ -128,7 +148,12 @@ export interface Identity {
   cover: CoveringType;
 }
 
-/** The descriptor, the telltale parts and the hide. */
+/**
+ * The descriptor, the telltale parts and the hide.
+ *
+ * @param p - The grown body.
+ * @returns The identity.
+ */
 export function identity(p: Phenotype): Identity {
   const d = describe(p);
   let hoof = 0, paw = 0, pincer = 0, shell = 0, horn = 0, legs = 0, fin = 0;
@@ -169,10 +194,16 @@ export function identity(p: Phenotype): Identity {
   };
 }
 
-/** How far a body's identity lies from a plan's: its build by the plan's mean; a telltale part where the
- *  plan always grows it and the body lacks it, or never and the body has it; its hide where the plan's
- *  founders never wear it (by a mean, a scaled dragon was pulled toward the wyvern, which wears only
- *  scales). */
+/**
+ * How far a body's identity lies from a plan's: its build by the plan's mean; a telltale part where the
+ * plan always grows it and the body lacks it, or never and the body has it; its hide where the plan's
+ * founders never wear it (by a mean, a scaled dragon was pulled toward the wyvern, which wears only
+ * scales).
+ *
+ * @param a - The body's identity.
+ * @param c - The plan's centroid.
+ * @returns The distance.
+ */
 function identityDistance(a: Identity, c: Centroid): number {
   let s = 0;
   for (let i = 0; i < a.v.length; i++) {
@@ -192,8 +223,10 @@ function identityDistance(a: Identity, c: Centroid): number {
 interface Centroid {
   id: string;
   v: number[];
-  /** the mean identity (see identity), the share of its founders with each telltale part, and every hide
-   *  they wear */
+  /**
+   * the mean identity (see identity), the share of its founders with each telltale part, and every hide
+   * they wear
+   */
   iv: number[];
   fl: number[];
   covers: Set<CoveringType>;
@@ -222,12 +255,18 @@ function centroids(): Centroid[] {
   return CENTROIDS;
 }
 
+/** The morphotype a creature reads as, and how clearly. */
 export interface Coherence {
   nearest: string; // the closest morphotype
   score: number; // 0..1 — high = a clear species, low = an uncanny valley
 }
 
-/** How clearly a creature reads as a known morphotype (and which one). */
+/**
+ * How clearly a creature reads as a known morphotype (and which one).
+ *
+ * @param p - The grown body.
+ * @returns The nearest morphotype and the score.
+ */
 export function coherence(p: Phenotype): Coherence {
   const iv = identity(p);
   const d = iv.d;
@@ -261,8 +300,14 @@ export const DESCRIPTOR_LABELS: readonly string[] = [
   'sheen',
 ];
 
-/** The `k` plans a body is likeliest to be, by its identity (the descriptor, its hide and its telltale
- *  parts), likeliest first. */
+/**
+ * The `k` plans a body is likeliest to be, by its identity (the descriptor, its hide and its telltale
+ * parts), likeliest first.
+ *
+ * @param p - The grown body.
+ * @param k - How many plans.
+ * @returns The plans, with their distances and scores.
+ */
 export function nearestKinds(p: Phenotype, k = 3): { id: string; dist: number; score: number }[] {
   const iv = identity(p);
   const sigma = 0.32;

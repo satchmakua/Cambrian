@@ -9,7 +9,7 @@
  *   - Fruit bushes: instanced leafy clumps with instanced fruit, shown as many as the bush holds.
  *   - Trees and rocks: deterministic decor scattered by biome (they don't feed anyone).
  */
-import { useEffect, useMemo, useRef } from 'react';
+import { type ReactElement, useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { mulberry32 } from '../engine/rng';
@@ -35,7 +35,8 @@ const C = {
   snow: new THREE.Color(0xd8d8d2),
 };
 
-export function TerrainMesh({ world }: { world: World }) {
+/** The valley's ground, its meadows tinted by the live grass field. */
+export function TerrainMesh({ world }: { world: World }): ReactElement {
   const t = world.terrain;
   const { geo, meadowW, cellX, cellZ, baseCol } = useMemo(() => buildTerrain(world), [world]);
   useEffect(() => () => geo.dispose(), [geo]);
@@ -93,6 +94,14 @@ export const SEASON_LOOK = {
   wet: { value: 0 }, // 0 … 1 rain-soaked ground (darker, glossier)
 };
 
+/**
+ * Moves the shared season look (`SEASON_LOOK`) to a moment: the season's tint, snow and bare boughs, a dry
+ * year's straw and an ice age's snow.
+ *
+ * @param time - The time, in sim seconds.
+ * @param dry - How dry the year is.
+ * @param snow - The levers' extra snow.
+ */
 export function updateSeasonLook(time: number, dry = 0, snow = 0): void {
   const look = yearLook(time);
   // a dry year bleaches the living green toward straw
@@ -229,7 +238,8 @@ function heightTexture(terrain: Terrain): THREE.DataTexture {
   return tex;
 }
 
-export function Water({ terrain }: { terrain: Terrain }) {
+/** The valley's lake and river. */
+export function Water({ terrain }: { terrain: Terrain }): ReactElement {
   const tex = useMemo(() => heightTexture(terrain), [terrain]);
   const time = useMemo(() => ({ value: 0 }), []);
   const mat = useMemo(() => {
@@ -311,7 +321,8 @@ const FRUIT_SLOTS: [number, number, number][] = Array.from({ length: MAX_FRUIT_P
   return [Math.sin(a) * r, 0.55 + 0.25 * Math.cos(i * 1.7), Math.cos(a) * r];
 });
 
-export function Bushes({ world }: { world: World }) {
+/** The valley's bushes and their fruit. */
+export function Bushes({ world }: { world: World }): ReactElement {
   const fruitRef = useRef<THREE.InstancedMesh>(null);
   const plants = world.plants;
   const leaf = useMemo(() => crownGeometry([[0, 0, 0, 1], [0.55, -0.15, 0.25, 0.7], [-0.5, -0.2, -0.2, 0.65], [0.1, 0.35, -0.35, 0.6]], 0.2, 2), []);
@@ -409,7 +420,8 @@ const AUTUMN = [0xd9822b, 0xc4422b, 0xe0b23a, 0xb8562a, 0xd59a2f].map((c) => new
 const BARE = new THREE.Color(0x8c7b68);
 const SNOWY = new THREE.Color(0xdfe4ea);
 
-export function Decor({ terrain, world }: { terrain: Terrain; world?: World }) {
+/** The valley's trees, pines and rocks. */
+export function Decor({ terrain, world }: { terrain: Terrain; world?: World }): ReactElement {
   // (where they stand is the simulation's too: a flier roosts in a broadleaf's crown — see sim/stands.ts)
   const { trees, pines, rocks } = useMemo(() => standsOf(terrain), [terrain]);
   const trunkRef = useRef<THREE.InstancedMesh>(null);

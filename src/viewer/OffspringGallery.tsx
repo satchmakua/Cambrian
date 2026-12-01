@@ -2,7 +2,7 @@
  * The breeder gallery (DESIGN §7): a 3×3 grid of mutant offspring of the current
  * parent. Click one → it becomes the next parent. This is the feel-good core loop.
  */
-import { useCallback, useEffect, useRef, type RefObject } from 'react';
+import { type ReactElement, useCallback, useEffect, useRef, type RefObject } from 'react';
 import { Canvas, useThree } from '@react-three/fiber';
 import { OffspringThumb } from './OffspringThumb';
 import { KeepPrograms } from './programs';
@@ -14,12 +14,15 @@ interface Props {
   generation: number;
   onPick: (child: Genome) => void;
   onReroll: () => void;
-  /** how many of the litter are on screen in their skins, of how many (the loading screen waits for
-   *  them all) */
+  /**
+   * how many of the litter are on screen in their skins, of how many (the loading screen waits for
+   * them all)
+   */
   onProgress?: (drawn: number, total: number) => void;
 }
 
-export function OffspringGallery({ offspring, generation, onPick, onReroll, onProgress }: Props) {
+/** The breeder's litter: nine thumbnails on one canvas, each a click to pick as the next parent. */
+export function OffspringGallery({ offspring, generation, onPick, onReroll, onProgress }: Props): ReactElement {
   const body = useRef<HTMLDivElement>(null);
   const quality = useQuality();
   // the nine buttons; each thumbnail's scene draws itself into its button's rectangle of the canvas
@@ -84,8 +87,10 @@ export function OffspringGallery({ offspring, generation, onPick, onReroll, onPr
   );
 }
 
-/** Redraw when the gallery's layout changes (a resize, a wrapping hint line): the thumbnails' rectangles
- *  move inside the canvas, and an on-demand canvas would otherwise keep the old frame. */
+/**
+ * Redraw when the gallery's layout changes (a resize, a wrapping hint line): the thumbnails' rectangles
+ * move inside the canvas, and an on-demand canvas would otherwise keep the old frame.
+ */
 function Relayout({ target }: { target: RefObject<HTMLElement> }) {
   const invalidate = useThree((s) => s.invalidate);
   useEffect(() => {

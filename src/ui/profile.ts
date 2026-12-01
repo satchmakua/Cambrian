@@ -33,6 +33,10 @@ export interface CodexEntry {
   times: number;
 }
 
+/**
+ * The player's profile: insight earned and spent, the codex, what is unlocked, the weekly results, and the
+ * guided game's mark.
+ */
 export interface Profile {
   /** insight earned in all, and spent on unlocks */
   earned: number;
@@ -49,19 +53,33 @@ export interface Profile {
   guide: GuideMark;
 }
 
+/** Whether the guided first game is still to be offered. */
 export type GuideMark = 'fresh' | 'done';
 
+/**
+ * A new player's profile.
+ *
+ * @returns The profile.
+ */
 export const emptyProfile = (): Profile => ({ earned: 0, spent: 0, codex: {}, counted: [], unlocked: [], sandbox: false, results: {}, guide: 'fresh' });
 
 /** the most counted keys kept (the oldest let go: a game that old is not played back to the moment) */
 const COUNTED_MAX = 2000;
 
+/**
+ * The insight a profile has to spend.
+ *
+ * @param p - The profile.
+ * @returns The insight.
+ */
 export const insightOf = (p: Profile): number => p.earned - p.spent;
 
 // --- unlocks -------------------------------------------------------------------------------------------
 
+/** What an unlock opens: a kind, a planet, a scenario, or the sliders' far ends. */
 export type UnlockKind = 'kind' | 'planet' | 'scenario' | 'extremes';
 
+/** Something insight can buy: what it opens, and its price. */
 export interface Unlock {
   id: string;
   kind: UnlockKind;
@@ -98,26 +116,50 @@ export const UNLOCKS: readonly Unlock[] = [
   { id: 'scenario:ice-cap', kind: 'scenario', ref: 'ice-cap', cost: 3 },
 ];
 
+/**
+ * The unlock for a kind, planet or scenario.
+ *
+ * @param kind - What sort it is.
+ * @param ref - Which one.
+ * @returns The unlock, or undefined when nothing locks it.
+ */
 export function unlockOf(kind: UnlockKind, ref: string): Unlock | undefined {
   return UNLOCKS.find((u) => u.kind === kind && u.ref === ref);
 }
 
-/** Is this kind / planet / scenario open to the player? (Anything not in the catalogue is: a kind a later
- *  version adds is not locked away by an older profile.) */
+/**
+ * Is this kind / planet / scenario open to the player? (Anything not in the catalogue is: a kind a later
+ * version adds is not locked away by an older profile.)
+ *
+ * @param p - The profile.
+ * @param kind - What sort it is.
+ * @param ref - Which one.
+ * @returns True when it is open.
+ */
 export function isOpen(p: Profile, kind: UnlockKind, ref: string): boolean {
   if (p.sandbox || FREE[kind].includes(ref)) return true;
   const u = unlockOf(kind, ref);
   return !u || p.unlocked.includes(u.id);
 }
 
-/** What a locked choice says of itself in a list: "dragon · 3 insight" (its name alone if open). */
+/**
+ * What a locked choice says of itself in a list: "dragon · 3 insight" (its name alone if open).
+ *
+ * @param p - The profile.
+ * @param kind - What sort it is.
+ * @param ref - Which one.
+ * @param name - Its name.
+ * @returns The name, with its price when locked.
+ */
 export function lockedName(p: Profile, kind: UnlockKind, ref: string, name = ref): string {
   if (isOpen(p, kind, ref)) return name;
   return `${name} · ${unlockOf(kind, ref)?.cost ?? 0} insight`;
 }
 
-/** Until the far ends are bought, the planet designer's sliders reach only these (a preset already past
- *  one keeps its own value: an ice world bought is an ice world). */
+/**
+ * Until the far ends are bought, the planet designer's sliders reach only these (a preset already past
+ * one keeps its own value: an ice world bought is an ice world).
+ */
 export const INNER_RANGES: Partial<Record<'land' | 'relief' | 'rugged' | 'temperature' | 'wetness' | 'tilt', { min: number; max: number }>> = {
   land: { min: 0.3, max: 0.7 },
   relief: { min: 10, max: 30 },
@@ -127,7 +169,13 @@ export const INNER_RANGES: Partial<Record<'land' | 'relief' | 'rugged' | 'temper
   tilt: { min: 0, max: 0.7 },
 };
 
-/** Spend insight on an unlock (null: not enough, already open, or no such unlock). */
+/**
+ * Spend insight on an unlock (null: not enough, already open, or no such unlock).
+ *
+ * @param p - The profile.
+ * @param id - The unlock's id.
+ * @returns The changed profile, or null.
+ */
 export function buy(p: Profile, id: string): Profile | null {
   const u = UNLOCKS.find((x) => x.id === id);
   if (!u || p.unlocked.includes(id) || insightOf(p) < u.cost) return null;
@@ -136,9 +184,19 @@ export function buy(p: Profile, id: string): Profile | null {
 
 // --- earning -------------------------------------------------------------------------------------------
 
-/** How a discovery is known again: its world's seed, its id, the moment it was made. */
-export const countKey = (seed: number, f: Pick<Found, 'id' | 't'>) => `${seed >>> 0}:${f.id}:${Math.round(f.t)}`;
+/**
+ * How a discovery is known again: its world's seed, its id, the moment it was made.
+ *
+ * @param seed - The world's seed.
+ * @param f - The discovery.
+ * @returns The key.
+ */
+export const countKey = (seed: number, f: Pick<Found, 'id' | 't'>): string => `${seed >>> 0}:${f.id}:${Math.round(f.t)}`;
 
+/**
+ * What counting a discovery did: the profile after it, the insight gained, and whether it is new to the
+ * codex.
+ */
 export interface Earning {
   profile: Profile;
   /** insight gained (0 in god mode) */
@@ -147,7 +205,14 @@ export interface Earning {
   first: boolean;
 }
 
-/** Count a discovery a world has made into the profile (null: counted already, or not a discovery). */
+/**
+ * Count a discovery a world has made into the profile (null: counted already, or not a discovery).
+ *
+ * @param p - The profile.
+ * @param f - The discovery.
+ * @param at - The world's seed, whether insight is doubled, whether god mode is on, and the time.
+ * @returns The earning, or null.
+ */
 export function earn(p: Profile, f: Found, at: { seed: number; doubled: boolean; god: boolean; now: number }): Earning | null {
   const d = discoveryById(f.id);
   const key = countKey(at.seed, f);
@@ -172,8 +237,13 @@ export function earn(p: Profile, f: Found, at: { seed: number; doubled: boolean;
 
 const num = (v: unknown, lo = 0, hi = 1e9): number => (typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, Math.round(v))) : lo);
 
-/** A profile from anything read back: each field checked, what will not read left at its default. (One
- *  written before the guide was, kept or exported, is a player's who has played already: theirs is done.) */
+/**
+ * A profile from anything read back: each field checked, what will not read left at its default. (One
+ * written before the guide was, kept or exported, is a player's who has played already: theirs is done.)
+ *
+ * @param v - The value read.
+ * @returns The profile.
+ */
 export function checkProfile(v: unknown): Profile {
   const out = emptyProfile();
   if (!v || typeof v !== 'object') return out;
@@ -200,7 +270,13 @@ export function checkProfile(v: unknown): Profile {
   return out;
 }
 
-/** Keep a challenge's result, if it is the week's best yet. */
+/**
+ * Keep a challenge's result, if it is the week's best yet.
+ *
+ * @param p - The profile.
+ * @param code - The result's code.
+ * @returns The profile, with the result if it is the best.
+ */
 export function recordResult(p: Profile, code: string): Profile {
   const r = readResult(code);
   if (!r) return p;
@@ -209,12 +285,22 @@ export function recordResult(p: Profile, code: string): Profile {
   return { ...p, results: { ...p.results, [r.week]: code } };
 }
 
-/** The profile as a file of its own (the codex's export). */
+/**
+ * The profile as a file of its own (the codex's export).
+ *
+ * @param p - The profile.
+ * @returns The file's text.
+ */
 export function serializeProfile(p: Profile): string {
   return JSON.stringify({ format: PROFILE_FORMAT, v: 1, ...p });
 }
 
-/** A profile file read back (a readable error on anything that is not one). */
+/**
+ * A profile file read back (a readable error on anything that is not one).
+ *
+ * @param text - The file's text.
+ * @returns The profile.
+ */
 export function parseProfile(text: string): Profile {
   let o: unknown;
   try {
@@ -226,14 +312,25 @@ export function parseProfile(text: string): Profile {
   return checkProfile(o);
 }
 
-/** The codex's share made: discoveries in it, of all there are. */
+/**
+ * The codex's share made: discoveries in it, of all there are.
+ *
+ * @param p - The profile.
+ * @returns How many are made, of how many.
+ */
 export function codexCount(p: Profile): { made: number; of: number } {
   return { made: DISCOVERIES.filter((d) => p.codex[d.id]).length, of: DISCOVERIES.length };
 }
 
-/** The profile this browser keeps: `stored` (null: none kept), and whether it holds a game in progress. A
- *  browser with no profile that has played already (a profile is kept only once something is earned, bought
- *  or set) is a returning player's: the guided game is not for them. */
+/**
+ * The profile this browser keeps: `stored` (null: none kept), and whether it holds a game in progress. A
+ * browser with no profile that has played already (a profile is kept only once something is earned, bought
+ * or set) is a returning player's: the guided game is not for them.
+ *
+ * @param stored - The stored profile, or null.
+ * @param played - Whether the browser holds a game in progress.
+ * @returns The profile.
+ */
 export function profileFrom(stored: string | null, played: boolean): Profile {
   try {
     if (stored) return checkProfile(JSON.parse(stored));
@@ -310,5 +407,11 @@ export const useProfile = create<ProfileStore>((set, get) => {
   };
 });
 
-/** Is it open, by the profile as it stands now (outside React)? */
+/**
+ * Is it open, by the profile as it stands now (outside React)?
+ *
+ * @param kind - What sort it is.
+ * @param ref - Which one.
+ * @returns True when it is open.
+ */
 export const openNow = (kind: UnlockKind, ref: string): boolean => isOpen(useProfile.getState(), kind, ref);

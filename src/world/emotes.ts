@@ -7,10 +7,17 @@
 import * as THREE from 'three';
 import type { Action } from '../sim/world';
 
+/** An icon over a creature: asleep, in love, alarmed, or hunting. */
 export type Emote = 'sleep' | 'love' | 'alarm' | 'hunt';
 
 const EMOTE_OF: Partial<Record<Action, Emote>> = { sleep: 'sleep', mate: 'love', flee: 'alarm', hunt: 'hunt' };
 
+/**
+ * The icon for what a creature is doing.
+ *
+ * @param action - The action.
+ * @returns The icon, or null for none.
+ */
 export function emoteFor(action: Action): Emote | null {
   return EMOTE_OF[action] ?? null;
 }
@@ -83,7 +90,12 @@ function draw(e: Emote): HTMLCanvasElement {
 
 let MATS: Record<Emote, THREE.SpriteMaterial> | null = null;
 
-/** The shared sprite material for an icon (built on first use — needs a DOM canvas). */
+/**
+ * The shared sprite material for an icon (built on first use — needs a DOM canvas).
+ *
+ * @param e - The icon.
+ * @returns The material.
+ */
 export function emoteMaterial(e: Emote): THREE.SpriteMaterial {
   if (!MATS) {
     const make = (k: Emote) => {

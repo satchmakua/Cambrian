@@ -22,6 +22,12 @@ export type MouthVariant =
   | 'proboscis'
   | 'trunk';
 
+/**
+ * The mouth a mouth part's style gene gives it.
+ *
+ * @param style - The style gene.
+ * @returns The variant.
+ */
 export function mouthVariant(style: number): MouthVariant {
   const s = style < 0 ? 0 : style > 1 ? 1 : style;
   if (s < 0.06) return 'herbivore'; // soft grazing mouth, blunt incisors, no fangs
@@ -40,6 +46,12 @@ export function mouthVariant(style: number): MouthVariant {
 export type EyeVariant = 'round' | 'beady' | 'slit' | 'compound' | 'glowing';
 const EYES: readonly EyeVariant[] = ['round', 'beady', 'slit', 'compound', 'glowing'];
 
+/**
+ * The eye an eye part's style gene gives it.
+ *
+ * @param style - The style gene.
+ * @returns The variant.
+ */
 export function eyeVariant(style: number): EyeVariant {
   return EYES[bandIndex(style, EYES.length)];
 }
@@ -48,11 +60,23 @@ export function eyeVariant(style: number): EyeVariant {
 export type EarVariant = 'pointed' | 'leaf' | 'round';
 const EARS: readonly EarVariant[] = ['pointed', 'leaf', 'round'];
 
+/**
+ * The ear an ear part's style gene gives it.
+ *
+ * @param style - The style gene.
+ * @returns The variant.
+ */
 export function earVariant(style: number): EarVariant {
   return EARS[bandIndex(style, EARS.length)];
 }
 
-/** Clamp style to [0,1) and split into `n` equal bands. */
+/**
+ * Clamp style to [0,1) and split into `n` equal bands.
+ *
+ * @param style - The style gene.
+ * @param n - How many bands.
+ * @returns The band.
+ */
 function bandIndex(style: number, n: number): number {
   const s = style < 0 ? 0 : style > 0.999999 ? 0.999999 : style;
   return Math.min(n - 1, Math.floor(s * n));

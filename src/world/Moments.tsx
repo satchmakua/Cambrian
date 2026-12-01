@@ -6,7 +6,7 @@
  * descendant's — the line's film, frame dissolving into frame. A pass of time's moments are its chronicle's
  * (ChronicleMoments), replayed in a few seconds as it ends.
  */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { type ReactElement, useEffect, useMemo, useRef, useState } from 'react';
 import { DAY_LENGTH, YEAR_DAYS, dayNumber, yearNumber, type FilmFrame, type World } from '../sim/world';
 import { momentsSince, replayOf, type Mark, type Moment } from '../sim/moments';
 import { usePortrait } from '../viewer/portrait';
@@ -19,13 +19,22 @@ const QUEUE_MOST = 4;
 
 const markOf = (w: World): Mark => ({ time: w.time, species: w.species.map((s) => ({ id: s.id, extinctAt: s.extinctAt })) });
 
-/** "year 3, day 7" */
+/**
+ * "year 3, day 7"
+ *
+ * @param t - The time, in sim seconds.
+ */
 export function whenWords(t: number): string {
   return `year ${yearNumber(t)}, day ${((dayNumber(t) - 1) % YEAR_DAYS) + 1}`;
 }
 
-/** The moments as they come, one at a time: the one showing (null: none), how to wave it on, and whether a
- *  moment (by its key) is showing or waiting to be. */
+/**
+ * The moments as they come, one at a time: the one showing (null: none), how to wave it on, and whether a
+ * moment (by its key) is showing or waiting to be.
+ *
+ * @param time - The world's time, in sim seconds.
+ * @param epoch - The world's epoch, changed when the world is replaced.
+ */
 export function useLiveMoments(time: number | undefined, epoch: number): { moment: Moment | null; next: () => void; holds: (key: string) => boolean } {
   const on = useSettings((s) => s.gameplay.moments);
   const marks = useRef<Mark | null>(null);
@@ -63,7 +72,6 @@ export function useLiveMoments(time: number | undefined, epoch: number): { momen
     marks.current = null;
     queue.current = [];
     if (showing.current) show(null);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [epoch]);
   useEffect(() => {
     if (time === undefined) return;
@@ -97,7 +105,6 @@ export function useLiveMoments(time: number | undefined, epoch: number): { momen
     if (on) return;
     queue.current = [];
     if (showing.current) show(null);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [on]);
   // (leaving the World: time's pace as it was)
   useEffect(
@@ -116,7 +123,7 @@ export function useLiveMoments(time: number | undefined, epoch: number): { momen
  * A body turning into another: the frames of a film, each dissolving into the next (`step` ms apart), once
  * through, resting on the last. A frame whose portrait is not drawn yet is waited for.
  */
-export function Morph({ frames, step = 950, lost = false }: { frames: FilmFrame[]; step?: number; lost?: boolean }) {
+export function Morph({ frames, step = 950, lost = false }: { frames: FilmFrame[]; step?: number; lost?: boolean }): ReactElement {
   const [at, setAt] = useState(0);
   const [ready, setReady] = useState<Set<number>>(() => new Set());
   useEffect(() => {
@@ -158,7 +165,7 @@ function MorphFrame({ f, on, onReady }: { f: FilmFrame; on: boolean; onReady: ()
 const KIND_WORD: Record<Moment['kind'], string> = { split: 'A split', renamed: 'A new name', discovery: 'Discovery', lost: 'Died out' };
 
 /** The moment shown: what it was, when, and its bodies. `extra`: a line under it (a discovery's insight). */
-export function MomentCard({ m, extra, onSee, onClose }: { m: Moment; extra?: string; onSee?: () => void; onClose: () => void }) {
+export function MomentCard({ m, extra, onSee, onClose }: { m: Moment; extra?: string; onSee?: () => void; onClose: () => void }): ReactElement {
   return (
     <div className={`moment moment-${m.kind}`} key={m.key}>
       {m.frames.length > 0 && <Morph frames={m.frames} lost={m.kind === 'lost'} />}
@@ -179,9 +186,11 @@ export function MomentCard({ m, extra, onSee, onClose }: { m: Moment; extra?: st
 /** how long each is shown in the replay (ms) */
 const REPLAY_EACH = 2600;
 
-/** The end of a pass's chronicle: its moments replayed, one after another, in a few seconds, then a row of
- *  them to look at again. */
-export function ChronicleMoments({ moments, onSee }: { moments: readonly Moment[]; onSee: (species: number) => void }) {
+/**
+ * The end of a pass's chronicle: its moments replayed, one after another, in a few seconds, then a row of
+ * them to look at again.
+ */
+export function ChronicleMoments({ moments, onSee }: { moments: readonly Moment[]; onSee: (species: number) => void }): ReactElement | null {
   const shown = useMemo(() => replayOf(moments), [moments]);
   const [at, setAt] = useState(0);
   const [playing, setPlaying] = useState(true);

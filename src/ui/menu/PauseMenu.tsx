@@ -5,7 +5,7 @@
  *
  * In the valley, time stops while the menu is open and picks up as it was when it closes.
  */
-import { useEffect, useRef, useState } from 'react';
+import { type ReactElement, useEffect, useRef, useState } from 'react';
 import { useWorldUi } from '../../world/worldStore';
 import { exitToMenu } from '../game';
 import { useStore } from '../store';
@@ -15,7 +15,7 @@ type Screen = 'home' | 'save' | 'load' | 'settings' | 'controls';
 const TITLES: Record<Exclude<Screen, 'home'>, string> = { save: 'Save game', load: 'Load game', settings: 'Settings', controls: 'Controls' };
 
 /** `start`: the screen it opens on (the notice that the graphics were lowered leads to Settings). */
-export function PauseMenu({ onClose, start = 'home' }: { onClose: () => void; start?: 'home' | 'settings' }) {
+export function PauseMenu({ onClose, start = 'home' }: { onClose: () => void; start?: 'home' | 'settings' }): ReactElement {
   const [screen, setScreen] = useState<Screen>(() => {
     const q = import.meta.env.DEV && typeof location !== 'undefined' ? new URLSearchParams(location.search).get('screen') : null;
     return q === 'save' || q === 'load' || q === 'settings' || q === 'controls' ? q : start;

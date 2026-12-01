@@ -21,24 +21,34 @@ import { legWeights } from './feet';
 import { eyeSeat } from './eyeSeat';
 import { buildMouthLine, mouthSpec, runSeamBack } from './mouthLine';
 
-/** how many faces a crystal trunk is cut with (mirrored pairs), how much the cuts favour its flanks over
- *  its ends, how far a face stands off the skin it touches */
+/**
+ * how many faces a crystal trunk is cut with (mirrored pairs), how much the cuts favour its flanks over
+ * its ends, how far a face stands off the skin it touches
+ */
 export const GEM_CUTS = 36;
 const GEM_LONG = 1.8;
 const GEM_PAD = 0.015;
-/** a trunk longer than GEM_SPAN of its girths, or bent off its chord by more than GEM_BEND of its radius
- *  (a snake's), is no single stone: it gets none */
+/**
+ * a trunk longer than GEM_SPAN of its girths, or bent off its chord by more than GEM_BEND of its radius
+ * (a snake's), is no single stone: it gets none
+ */
 const GEM_SPAN = 3;
 const GEM_BEND = 0.6;
-/** a crystal head's stone: how many cuts (mirrored pairs) besides a face for each eye, and how much they
- *  favour its sides over its ends */
+/**
+ * a crystal head's stone: how many cuts (mirrored pairs) besides a face for each eye, and how much they
+ * favour its sides over its ends
+ */
 export const HEAD_CUTS = 22;
 const HEAD_LONG = 1.2;
-/** how far an eye's own face stands over the plane the eye is pressed about (× the eye's radius): its
- *  pressed dome stands EYE_PROUD over that plane, so the gem of an eye stands a little proud of its face */
+/**
+ * how far an eye's own face stands over the plane the eye is pressed about (× the eye's radius): its
+ * pressed dome stands EYE_PROUD over that plane, so the gem of an eye stands a little proud of its face
+ */
 export const EYE_FACE = 0.04;
-/** the mouth's cut: how wide it opens at the seam's front (× the head's height), and how far its upper face
- *  keeps under an eye's centre at the eye's place (× the eye's radius) */
+/**
+ * the mouth's cut: how wide it opens at the seam's front (× the head's height), and how far its upper face
+ * keeps under an eye's centre at the eye's place (× the eye's radius)
+ */
 export const MOUTH_CUT = 0.09;
 const MOUTH_CLEAR = 1.0;
 /** the shade of the mouth cut's two faces (their aAO: a cut in shadow) */
@@ -49,12 +59,20 @@ const FACE_PARTS: ReadonlySet<string> = new Set(['eyestalk', 'maw', 'ear', 'gill
 export const LINK_SIDES = 6;
 const LINK_BEVEL = 0.75;
 
+/** A plane, `n·x ≤ d`. */
 export interface Plane {
   n: THREE.Vector3;
   d: number;
 }
 
-/** Which node each of the first `count` vertices belongs to: the one whose ball's surface is nearest. */
+/**
+ * Which node each of the first `count` vertices belongs to: the one whose ball's surface is nearest.
+ *
+ * @param p - The grown body.
+ * @param pos - The vertices' positions.
+ * @param count - How many vertices.
+ * @returns Each vertex's node.
+ */
 export function skinOwners(p: Phenotype, pos: ArrayLike<number>, count: number): Int32Array {
   const out = new Int32Array(count);
   for (let v = 0; v < count; v++) {
@@ -78,6 +96,14 @@ export function skinOwners(p: Phenotype, pos: ArrayLike<number>, count: number):
  * by the faces whose poles it holds — every face exactly one plane, every edge exactly the meet of two. Its
  * triangles (front faces, each with its own plane's normal) are appended to P and N, and each triangle's
  * plane index to F. Returns its planes (n·x ≤ d), or null when c is not inside.
+ *
+ * @param ds - The planes' directions.
+ * @param h - Their distances from `c`.
+ * @param c - A point inside.
+ * @param P - The positions to append to.
+ * @param N - The normals to append to.
+ * @param F - The plane indices to append to.
+ * @returns The planes, or null.
  */
 function cutStone(ds: readonly THREE.Vector3[], h: readonly number[], c: THREE.Vector3, P: number[], N: number[], F: number[]): Plane[] | null {
   if (h.some((x) => !(x > 1e-4))) return null;
@@ -118,14 +144,32 @@ function cutStone(ds: readonly THREE.Vector3[], h: readonly number[], c: THREE.V
   return [...around.keys()].map((i) => ({ n: ds[i].clone(), d: ds[i].dot(c) + h[i] }));
 }
 
-/** the farthest of the listed vertices along d from c, + pad */
+/**
+ * the farthest of the listed vertices along d from c, + pad
+ *
+ * @param pos - The vertices' positions.
+ * @param vs - The vertices to look at.
+ * @param d - The direction.
+ * @param c - The point measured from.
+ * @param pad - The padding.
+ * @returns The reach.
+ */
 function reach(pos: ArrayLike<number>, vs: readonly number[], d: THREE.Vector3, c: THREE.Vector3, pad: number): number {
   let m = -Infinity;
   for (const v of vs) m = Math.max(m, d.x * (pos[v * 3] - c.x) + d.y * (pos[v * 3 + 1] - c.y) + d.z * (pos[v * 3 + 2] - c.z));
   return m + pad;
 }
 
-/** a seeded half Fibonacci sphere (x ≥ 0), squeezed along the body by `long`, and its mirror across the midline */
+/**
+ * a seeded half Fibonacci sphere (x ≥ 0), squeezed along the body by `long`, and its mirror across the
+ * midline
+ *
+ * @param seed - The seed.
+ * @param half - How many cuts on one side.
+ * @param long - How far to squeeze them along the body.
+ * @param salt - The salt.
+ * @returns The cuts' directions.
+ */
 function mirroredCuts(seed: number, half: number, long: number, salt: number): THREE.Vector3[] {
   const ds: THREE.Vector3[] = [];
   const ga = Math.PI * (3 - Math.sqrt(5));
@@ -141,7 +185,18 @@ function mirroredCuts(seed: number, half: number, long: number, salt: number): T
   return ds;
 }
 
-/** The trunk's stone (see gemGeometry), appended to P/N/F; its planes, or null. */
+/**
+ * The trunk's stone (see gemGeometry), appended to P/N/F; its planes, or null.
+ *
+ * @param p - The grown body.
+ * @param pos - The skin's positions.
+ * @param nV - How many vertices.
+ * @param own - Each vertex's node.
+ * @param P - The positions to append to.
+ * @param N - The normals to append to.
+ * @param F - The plane indices to append to.
+ * @returns The planes, or null.
+ */
 function trunkStone(p: Phenotype, pos: Float32Array, nV: number, own: Int32Array, P: number[], N: number[], F: number[]): Plane[] | null {
   const trunkIdx = p.nodes.map((n, i) => (n.kind === 'spine' && (n.segment ?? 0) === 0 ? i : -1)).filter((i) => i >= 0);
   if (trunkIdx.length === 0) return null;
@@ -174,10 +229,14 @@ function trunkStone(p: Phenotype, pos: Float32Array, nV: number, own: Int32Array
   return cutStone(ds, h, c, P, N, F);
 }
 
-/** the geometry the creature material reads off a set of stones: rest-pose body place, no mouth flesh, a
- *  shade per triangle (aAO), cut (lit face by face: see the material's flat branch) */
-/** a stone that bends with a chain of bones (the head's): its vertices ride `rear`'s bone at A blended
- *  into the stone's own bone at B, by where they lie along A→B */
+/**
+ * the geometry the creature material reads off a set of stones: rest-pose body place, no mouth flesh, a
+ * shade per triangle (aAO), cut (lit face by face: see the material's flat branch)
+ */
+/**
+ * a stone that bends with a chain of bones (the head's): its vertices ride `rear`'s bone at A blended
+ * into the stone's own bone at B, by where they lie along A→B
+ */
 interface StoneBlend {
   rear: number;
   A: readonly number[];
@@ -233,6 +292,11 @@ function stoneGeometry(P: number[], N: number[], ao: number[], bone: number[], b
  * faces turning 40° or so between them. Built as the polar dual of the convex hull of the planes' poles.
  * It encloses the trunk's skin; the neck, head and legs come out of it, and the back's shards stand
  * rooted in it. Pure; null for a trunk no stone fits.
+ *
+ * @param p - The grown body.
+ * @param skin - The trunk's smooth skin.
+ * @param own - Each vertex's node.
+ * @returns The stone, or null.
  */
 export function gemGeometry(p: Phenotype, skin: THREE.BufferGeometry, own?: Int32Array): THREE.BufferGeometry | null {
   const pos = skin.getAttribute('position').array as Float32Array;
@@ -256,6 +320,10 @@ export function gemGeometry(p: Phenotype, skin: THREE.BufferGeometry, own?: Int3
  * solids (the head's before its cut) are userData.solids: the skin inside them is never seen (cullCovered).
  * What no stone holds (a tail, an arm, a fin; a snake's trunk) keeps its uncut skin. Pure; null when no
  * stone fits.
+ *
+ * @param p - The grown body.
+ * @param skin - The smooth skin.
+ * @returns The stones, or null.
  */
 export function crystalStones(p: Phenotype, skin: THREE.BufferGeometry): THREE.BufferGeometry | null {
   const pos = skin.getAttribute('position').array as Float32Array;
@@ -469,8 +537,13 @@ export function crystalStones(p: Phenotype, skin: THREE.BufferGeometry): THREE.B
   return g;
 }
 
-/** Drop the skin's triangles that its stones wholly enclose (every corner inside one stone): never seen —
- *  and inside the head's they would fill its mouth's cut. (In place: the skin's index.) */
+/**
+ * Drop the skin's triangles that its stones wholly enclose (every corner inside one stone): never seen —
+ * and inside the head's they would fill its mouth's cut. (In place: the skin's index.)
+ *
+ * @param skin - The skin.
+ * @param solids - The stones' planes.
+ */
 export function cullCovered(skin: THREE.BufferGeometry, solids: readonly Plane[][]): void {
   const pos = skin.getAttribute('position');
   const idx = skin.getIndex();

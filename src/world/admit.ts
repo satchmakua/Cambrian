@@ -10,8 +10,11 @@
 import type { Phenotype } from '../engine/grow';
 import { bodyReady, prepareBodies } from './skinQueue';
 
-/** the most let in a frame (each first render still costs a little, about 15 ms on the laptop: its features, its
- *  rig; at six a frame a camera coming back down to sixteen ready bodies drew a 103 ms frame) */
+/**
+ * the most let in a frame (each first render still costs a little, about 15 ms on the laptop: its features,
+ * its
+ * rig; at six a frame a camera coming back down to sixteen ready bodies drew a 103 ms frame)
+ */
 export const ADMIT_MOST = 3;
 
 /** a body near enough to be drawn whole, and the body it wears */
@@ -24,6 +27,11 @@ export interface Near {
  * The bodies drawn whole now, from those near enough (`near`, nearest first): each drawn whole already stays,
  * the one `selected` comes in at once, and the others as they are ready, at most ADMIT_MOST a call. Those not
  * yet ready are queued to be made ready. Returns `shown` itself when nothing changed.
+ *
+ * @param near - Those near enough, nearest first.
+ * @param shown - Those drawn whole now.
+ * @param selected - The selected creature's id, or null.
+ * @returns The bodies to draw whole.
  */
 export function admit(near: readonly Near[], shown: ReadonlySet<number>, selected: number | null): ReadonlySet<number> {
   const next = new Set<number>();

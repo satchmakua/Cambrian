@@ -7,7 +7,7 @@
  * and every feature rides its node's bone, so the body moves with its gait; the capsule kit stays in
  * the rest pose. Pure viewer concern either way: grow() stays static and deterministic.
  */
-import { useContext, useEffect, useMemo, useRef } from 'react';
+import { type ReactElement, useContext, useEffect, useMemo, useRef } from 'react';
 import { useFrame, createPortal } from '@react-three/fiber';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -83,6 +83,14 @@ const NATURAL_IRIS: [number, number, number, number][] = [
   // screen, every dark-eyed dog, deer, bear and ostrich wearing a grey ball bearing)
   [1.5, 0.07, 0.45, 0.035], // near-black: the darkest brown
 ];
+/**
+ * An iris color for a creature, by a hash of its seed: a natural eye's swatches (browns, ambers, hazels) or a
+ * wider palette.
+ *
+ * @param seed - The creature's seed.
+ * @param natural - Whether to keep to natural colors.
+ * @returns The color, as a hex number.
+ */
 export function irisFor(seed: number, natural = false): number {
   const palette = natural ? NATURAL_IRIS : IRIS_PALETTE;
   const total = palette.reduce((t, e) => t + e[0], 0);
@@ -107,9 +115,14 @@ const DEV_HIDE: ReadonlySet<string> =
     ? new Set((new URLSearchParams(location.search).get('hide') ?? '').split(',').filter(Boolean))
     : new Set();
 
-/** Bake an `aBodyPos` attribute = `matrix · localVertex` (the vertex's rest-pose body position).
- *  Also zero-fills `aFlesh` — only the carved smooth skin has real mouth-cavity weights, but the
- *  extended material reads the attribute on every body geometry, so it must always exist. */
+/**
+ * Bake an `aBodyPos` attribute = `matrix · localVertex` (the vertex's rest-pose body position).
+ * Also zero-fills `aFlesh` — only the carved smooth skin has real mouth-cavity weights, but the
+ * extended material reads the attribute on every body geometry, so it must always exist.
+ *
+ * @param geo - The geometry, given the attributes.
+ * @param matrix - The rest pose's transform.
+ */
 function bakeBodyPos(geo: THREE.BufferGeometry, matrix: THREE.Matrix4): void {
   const pos = geo.getAttribute('position') as THREE.BufferAttribute;
   const arr = new Float32Array(pos.count * 3);
@@ -125,10 +138,18 @@ function bakeBodyPos(geo: THREE.BufferGeometry, matrix: THREE.Matrix4): void {
   geo.setAttribute('aAO', new THREE.BufferAttribute(new Float32Array(pos.count).fill(1), 1));
 }
 
+/** How much of a creature is drawn: everything, a lighter cut of its features, or its silhouette alone. */
 export type Detail = 'full' | 'lite' | 'none';
 
-/** The geometry cache's key for a skin (the World's skin scheduler builds ahead under the same key). */
-export const skinKey = (full: boolean, quality: SkinQuality, carved = true) => `${full ? 'hybrid' : 'smooth'}:${quality}${carved ? '' : ':intact'}`;
+/**
+ * The geometry cache's key for a skin (the World's skin scheduler builds ahead under the same key).
+ *
+ * @param full - Whether the skin is the hybrid one, which meshes the parts too.
+ * @param quality - Its fineness.
+ * @param carved - Whether its mouth is carved.
+ * @returns The key.
+ */
+export const skinKey = (full: boolean, quality: SkinQuality, carved = true): string => `${full ? 'hybrid' : 'smooth'}:${quality}${carved ? '' : ':intact'}`;
 
 function buildSkin(phenotype: Phenotype, full: boolean, carves: readonly Carve[], quality: SkinQuality): THREE.BufferGeometry {
   const g = buildSmoothGeometry(phenotype, full, carves, quality);
@@ -146,10 +167,15 @@ function buildSkin(phenotype: Phenotype, full: boolean, carves: readonly Carve[]
   return g;
 }
 
-/** The leg gate (aLeg) for a body geometry with baked aBodyPos (skinPartWeights); a geometry without
- *  it reads 0 in the shader. (Baked only for bodies with bare parts, a cat's legs wore their spots full
- *  strength down to the paw, which — leg through and through — wore them faded: a dark spot cut off
- *  square at the wrist on every leg, the top of a sock.) */
+/**
+ * The leg gate (aLeg) for a body geometry with baked aBodyPos (skinPartWeights); a geometry without
+ * it reads 0 in the shader. (Baked only for bodies with bare parts, a cat's legs wore their spots full
+ * strength down to the paw, which — leg through and through — wore them faded: a dark spot cut off
+ * square at the wrist on every leg, the top of a sock.)
+ *
+ * @param g - The body geometry.
+ * @param phenotype - The grown body.
+ */
 function bakeLegs(g: THREE.BufferGeometry, phenotype: Phenotype): void {
   const bp = g.getAttribute('aBodyPos') as THREE.BufferAttribute | undefined;
   if (!bp) return;
@@ -157,13 +183,24 @@ function bakeLegs(g: THREE.BufferGeometry, phenotype: Phenotype): void {
   if (w) g.setAttribute('aLeg', new THREE.BufferAttribute(w, 1));
 }
 
-/** The geometry cache's key for a carapace shell (turtle, crab, beetle) at a fineness. */
-export const shellKey = (quality: SkinQuality) => `shell:${quality}`;
+/**
+ * The geometry cache's key for a carapace shell (turtle, crab, beetle) at a fineness.
+ *
+ * @param quality - Its fineness.
+ * @returns The key.
+ */
+export const shellKey = (quality: SkinQuality): string => `shell:${quality}`;
 
 const hasCarapace = (phenotype: Phenotype) => phenotype.nodes.some((n) => n.terminal === 'carapace');
 
-/** A creature's carapace shell, built once per fineness and shared (an empty geometry where the body
- *  gives the shell nothing to cover). */
+/**
+ * A creature's carapace shell, built once per fineness and shared (an empty geometry where the body
+ * gives the shell nothing to cover).
+ *
+ * @param phenotype - The grown body.
+ * @param quality - Its fineness.
+ * @returns The shell.
+ */
 function shellGeometry(phenotype: Phenotype, quality: SkinQuality): THREE.BufferGeometry {
   return getGeometry(phenotype, shellKey(quality), () => {
     const g = buildShellGeometry(phenotype, quality);
@@ -173,15 +210,23 @@ function shellGeometry(phenotype: Phenotype, quality: SkinQuality): THREE.Buffer
   });
 }
 
-/** The fineness of a carapace shell that is already built — the asked one, else any — or null. (The
- *  World's stand-in kit draws a shell only if one is; it never builds one inside a render.) */
+/**
+ * The fineness of a carapace shell that is already built — the asked one, else any — or null. (The
+ * World's stand-in kit draws a shell only if one is; it never builds one inside a render.)
+ *
+ * @param phenotype - The grown body.
+ * @param quality - The fineness asked for.
+ * @returns The fineness, or null.
+ */
 export function builtShell(phenotype: Phenotype, quality: SkinQuality): SkinQuality | null {
   return ([quality, 'far', 'low', 'high'] as const).find((q) => hasGeometry(phenotype, shellKey(q))) ?? null;
 }
 
-/** A creature is drawn whole or not at all: while one of its shader programs is still being built its
- *  other parts wait with it (programs.ts guardDraws) — eyes and claws do not hang in the air where its
- *  skin is about to be. */
+/**
+ * A creature is drawn whole or not at all: while one of its shader programs is still being built its
+ * other parts wait with it (programs.ts guardDraws) — eyes and claws do not hang in the air where its
+ * skin is about to be.
+ */
 const DRAW_WHOLE = { drawWhole: true };
 
 /**
@@ -190,6 +235,12 @@ const DRAW_WHOLE = { drawWhole: true };
  * Same keys and builders as CreatureMesh, which then finds it all ready: the surface, its carapace
  * shell where it has one, and (`rigged`) the skin weights that bind the surface to a skeleton —
  * between them a third to a half again of the surface's own cost, which a render used to pay.
+ *
+ * @param phenotype - The grown body.
+ * @param mode - Which skin.
+ * @param quality - Its fineness.
+ * @param carved - Whether its mouth is carved.
+ * @param rigged - Whether to build its skin weights too.
  */
 export function prebuildSkin(phenotype: Phenotype, mode: 'smooth' | 'hybrid', quality: SkinQuality, carved = true, rigged = false): void {
   const full = mode === 'hybrid';
@@ -200,6 +251,10 @@ export function prebuildSkin(phenotype: Phenotype, mode: 'smooth' | 'hybrid', qu
   if (hasCarapace(phenotype)) shellGeometry(phenotype, quality);
 }
 
+/**
+ * A creature's body, drawn: its skin in the chosen mode, its features and eyes, and its coat, posed by a rig
+ * when it has one.
+ */
 export function CreatureMesh({
   phenotype,
   skinMode = 'capsules',
@@ -213,22 +268,32 @@ export function CreatureMesh({
   phenotype: Phenotype;
   skinMode?: SkinMode;
   quality?: SkinQuality;
-  /** level of detail (World): 'full' everything · 'lite' drops tiny features (teeth/mouth parts, toes,
-   *  whiskers, gills) and simplifies eyes · 'none' keeps only silhouette parts (wings, fins, horns, crests) */
+  /**
+   * level of detail (World): 'full' everything · 'lite' drops tiny features (teeth/mouth parts, toes,
+   * whiskers, gills) and simplifies eyes · 'none' keeps only silhouette parts (wings, fins, horns, crests)
+   */
   detail?: Detail;
-  /** an animation rig (World): the smooth skin becomes a SkinnedMesh on its skeleton and every
-   *  feature rides its node's bone. Ignored by the capsule kit. */
+  /**
+   * an animation rig (World): the smooth skin becomes a SkinnedMesh on its skeleton and every
+   * feature rides its node's bone. Ignored by the capsule kit.
+   */
   rig?: RigInstance | null;
-  /** carve the mouth cavity into the smooth skin (the rest pose). An articulated jaw (World) wants
-   *  intact skin: the static cavity would show beneath a mouth that closes. */
+  /**
+   * carve the mouth cavity into the smooth skin (the rest pose). An articulated jaw (World) wants
+   * intact skin: the static cavity would show beneath a mouth that closes.
+   */
   carved?: boolean;
-  /** shell fur over a furred coat (close-up views: a dozen extra passes of the body): how many
-   *  shells — `true` for the full pile, 0 or `false` for the painted coat alone */
+  /**
+   * shell fur over a furred coat (close-up views: a dozen extra passes of the body): how many
+   * shells — `true` for the full pile, 0 or `false` for the painted coat alone
+   */
   fur?: boolean | number;
-  /** draw the carapace shell only if one is already built, never build it in this render (the World's
-   *  stand-in kit: the scheduler builds the shell with the skin the body is waiting for) */
+  /**
+   * draw the carapace shell only if one is already built, never build it in this render (the World's
+   * stand-in kit: the scheduler builds the shell with the skin the body is waiting for)
+   */
   lazyShell?: boolean;
-}) {
+}): ReactElement {
   const data = useMemo(() => buildMeshData(phenotype), [phenotype]);
   // a myriapod stands on the points of its legs: they are the last of each leg, kept at any distance
   // its legs are (dropped with the other claws, every leg ended in the air)
@@ -618,9 +683,16 @@ export function CreatureMesh({
 
 // --- level of detail ----------------------------------------------------------------------------
 
-/** Which features survive a reduced level of detail: the silhouette parts always (a wing, a fin, a
- *  horn reads from across the meadow); at 'lite' also the eyes (simplified), ears, pincers and tail
- *  weapons. Teeth/lips, toes, whiskers and gill slits are sub-pixel at a distance — dropped. */
+/**
+ * Which features survive a reduced level of detail: the silhouette parts always (a wing, a fin, a
+ * horn reads from across the meadow); at 'lite' also the eyes (simplified), ears, pincers and tail
+ * weapons. Teeth/lips, toes, whiskers and gill slits are sub-pixel at a distance — dropped.
+ *
+ * @param detail - The level of detail.
+ * @param f - The feature.
+ * @param crystal - Whether the body is crystal.
+ * @returns True when it is kept.
+ */
 function keepAt(detail: Detail, f: MeshFeature, crystal = false): boolean {
   // (a crystal body's back spines are its shards: as much its outline as a horn is)
   const silhouette = f.type === 'fin' || f.type === 'crest' || (f.type === 'claw' && (f.kind === 'horn' || (crystal && f.kind === 'spine')));
@@ -630,11 +702,20 @@ function keepAt(detail: Detail, f: MeshFeature, crystal = false): boolean {
 
 /** a shaggy bird's plumes against a pelt's pile (× its length) */
 const PLUME_LEN = 2.2;
-/** a coat's pile, ×the creature's length — and at most ×its trunk's girth: a long slim body (a weasel's)
- *  wears a short dense pile (scaled by length alone, its coat was the shaggiest of any, a sixth of its
- *  girth deep: seen from the front, a ball of fur twice the width of its head) */
+/**
+ * a coat's pile, ×the creature's length — and at most ×its trunk's girth: a long slim body (a weasel's)
+ * wears a short dense pile (scaled by length alone, its coat was the shaggiest of any, a sixth of its
+ * girth deep: seen from the front, a ball of fur twice the width of its head)
+ */
 const PILE_PER_SIZE = 0.0095;
 const PILE_PER_GIRTH = 0.1;
+/**
+ * How long a creature's coat's pile is: in proportion to its size, and no more than a share of its trunk's
+ * girth.
+ *
+ * @param p - The grown body.
+ * @returns The length, in bu.
+ */
 export function pileLength(p: Phenotype): number {
   const { min, max } = p.bounds;
   const size = Math.max(max[0] - min[0], max[1] - min[1], max[2] - min[2]);
@@ -789,8 +870,14 @@ const LID_ROUND = { upper: -0.92, lower: 0.92 } as const;
 // …and a frog's, bulging from its crown, is round too, its lids a rim round it: in the almond, seen from
 // three-quarters the upper lid cut across the gold dome on a slant and left a wedge of it, a Pac-Man
 const LID_FROG = { upper: -0.86, lower: 0.88 } as const;
-/** How far an eye's lids stand open (their rotations from shut-over-the-equator): a radial body's eye or a
- *  bulging frog's eye round, every other eye an almond. */
+/**
+ * How far an eye's lids stand open (their rotations from shut-over-the-equator): a radial body's eye or a
+ * bulging frog's eye round, every other eye an almond.
+ *
+ * @param radial - Whether the body is radial.
+ * @param bulging - Whether the eye bulges.
+ * @returns The upper and lower lids' rotations.
+ */
 export function lidOpening(radial: boolean, bulging: boolean): { upper: number; lower: number } {
   return radial ? LID_ROUND : bulging ? LID_FROG : LID_OPEN;
 }
@@ -831,24 +918,42 @@ function capGeometry(theta: number, limbal: boolean, squeezeX = 1): THREE.Sphere
   return g;
 }
 const REPTILE_IRIS = [0xb08a2e, 0xa8661f, 0x7d8a33, 0x9a4f24, 0x8f8a6e, 0xc2a046];
-/** a cat's iris round its slit (a slit eye in a coat of fur): gold, amber, green, a pale copper, rarely a
- *  pale blue. (A reptile's russet on a cat glared like a demon's.) */
+/**
+ * a cat's iris round its slit (a slit eye in a coat of fur): gold, amber, green, a pale copper, rarely a
+ * pale blue. (A reptile's russet on a cat glared like a demon's.)
+ */
 const CAT_IRIS = [0xd2a72c, 0xc8901f, 0x9aae3c, 0x7f9c3a, 0xc07b2c, 0xd2a72c, 0x9fbcc8];
 const FISH_IRIS = [0xc9cdd2, 0xb9bfc4, 0xd2b062, 0xbf9a4a, 0xa9b49c];
-/** a shark's iris (a swimmer in bare skin): dark all through, a slate or bottle-green glint at most.
- *  (A bony fish's silver or brass ring round a big pupil, on a grey shark, was a toy's googly eye.) */
+/**
+ * a shark's iris (a swimmer in bare skin): dark all through, a slate or bottle-green glint at most.
+ * (A bony fish's silver or brass ring round a big pupil, on a grey shark, was a toy's googly eye.)
+ */
 const SHARK_IRIS = [0x2c3336, 0x283330, 0x34383a];
 /** a frog's iris: gold, bronze, copper, an olive gold */
 const FROG_IRIS = [0xc9a23a, 0xb8862e, 0xb06a2a, 0xa6a04a];
-/** an octopus's iris: gold, amber, a pale straw, bronze — never a reptile's olive or stone (an olive iris
- *  on a pink mantle was lime: one in four octopuses, seed 29's among them) */
+/**
+ * an octopus's iris: gold, amber, a pale straw, bronze — never a reptile's olive or stone (an olive iris
+ * on a pink mantle was lime: one in four octopuses, seed 29's among them)
+ */
 export const OCTOPUS_IRIS = [0xd0a83c, 0xc4882c, 0xd8c486, 0xb07432];
+/**
+ * An octopus's iris color, by a hash of its seed (see `OCTOPUS_IRIS`).
+ *
+ * @param seed - The creature's seed.
+ * @returns The color, as a hex number.
+ */
 export const octopusIrisOf = (seed: number): number => OCTOPUS_IRIS[Math.floor(unitHash(seed, 0x0c7) * OCTOPUS_IRIS.length)];
 /** the least sRGB distance an eye's iris keeps from its coat and its markings */
 export const IRIS_APART = 0.12;
-/** A slit eye's iris: a reptile's (or, in fur, a cat's) hashed from the seed — stepped on to the next of its
- *  palette that stands IRIS_APART from the coat and its markings. (An iris the colour of the hide round it
- *  is lost in it: an olive iris in an olive net left its slit alone, a speck.) */
+/**
+ * A slit eye's iris: a reptile's (or, in fur, a cat's) hashed from the seed — stepped on to the next of its
+ * palette that stands IRIS_APART from the coat and its markings. (An iris the colour of the hide round it
+ * is lost in it: an olive iris in an olive net left its slit alone, a speck.)
+ *
+ * @param seed - The creature's seed.
+ * @param phenotype - Its grown body, for its coat.
+ * @returns The color, as a hex number.
+ */
 export function slitIrisOf(seed: number, phenotype: Phenotype | undefined): number {
   const pal = phenotype?.genomeRef.covering.type === 'fur' ? CAT_IRIS : REPTILE_IRIS;
   const k = Math.floor(unitHash(seed, 0x511) * pal.length);
@@ -860,16 +965,30 @@ export function slitIrisOf(seed: number, phenotype: Phenotype | undefined): numb
   }
   return pal[k];
 }
-/** A snake has no lids: its eye is open round under a clear scale, and never blinks (a legless, finless,
- *  wingless body in scales). In an almond of lids it was a lizard's. */
+/**
+ * A snake has no lids: its eye is open round under a clear scale, and never blinks (a legless, finless,
+ * wingless body in scales). In an almond of lids it was a lizard's.
+ *
+ * @param p - The grown body.
+ */
 export function brilleEye(p: Phenotype | undefined): boolean {
   if (!p || p.genomeRef.symmetry !== 'bilateral' || p.genomeRef.covering.type !== 'scales') return false;
   return !p.nodes.some((n) => n.part?.kind === 'leg' || n.part?.kind === 'fin' || n.part?.kind === 'wing');
 }
 
-/** One eye's lids in the body's own covering: the shared hemispheres scaled to the eye, with the
- *  covering shader's body-space coordinates baked at the open pose (so the coat runs onto the lids
- *  and the eye sits in the face rather than in a coloured cup). Blinks rotate the meshes. */
+/**
+ * One eye's lids in the body's own covering: the shared hemispheres scaled to the eye, with the
+ * covering shader's body-space coordinates baked at the open pose (so the coat runs onto the lids
+ * and the eye sits in the face rather than in a coloured cup). Blinks rotate the meshes.
+ *
+ * @param base - The shared hemisphere.
+ * @param scale - The eye's size.
+ * @param openX - How far the lid stands open.
+ * @param sink - How deep the eye sits.
+ * @param quat - The eye's orientation.
+ * @param origin - The eye's node, in the body frame.
+ * @param press - A matrix pressing the lid to the face, or null.
+ */
 function lidGeometry(base: THREE.BufferGeometry, scale: number, openX: number, sink: number, quat: readonly number[], origin: readonly number[], press?: THREE.Matrix4 | null): THREE.BufferGeometry {
   const g = base.clone();
   g.scale(scale, scale, scale);
@@ -894,8 +1013,16 @@ function lidGeometry(base: THREE.BufferGeometry, scale: number, openX: number, s
   return g;
 }
 
-/** A brow: a low ridge of the body's own covering lying across the top of a tilted eye's opening,
- *  overhanging it a little (baked like the lids, so the coat runs over it). */
+/**
+ * A brow: a low ridge of the body's own covering lying across the top of a tilted eye's opening,
+ * overhanging it a little (baked like the lids, so the coat runs over it).
+ *
+ * @param r - The eye's radius.
+ * @param sink - How deep the eye sits.
+ * @param quat - The eye's orientation.
+ * @param origin - The eye's node, in the body frame.
+ * @param press - A matrix pressing the brow to the face, or null.
+ */
 function browGeometry(r: number, sink: number, quat: readonly number[], origin: readonly number[], press?: THREE.Matrix4 | null): THREE.BufferGeometry {
   const g = new THREE.SphereGeometry(1, 16, 10);
   // (a straight bar 2.7r long on a round crown stood off it at both ends: from three-quarters the far one was
@@ -924,9 +1051,15 @@ function browGeometry(r: number, sink: number, quat: readonly number[], origin: 
   return g;
 }
 
-/** A glowing eye's rim: a ring of the body's own hide round the ball, in the eye's frame (baked like
- *  the lids, so the coat runs onto it). (A dark ring a quarter of the eye thick round a flat lit disc
- *  was a pair of spectacles.) */
+/**
+ * A glowing eye's rim: a ring of the body's own hide round the ball, in the eye's frame (baked like
+ * the lids, so the coat runs onto it). (A dark ring a quarter of the eye thick round a flat lit disc
+ * was a pair of spectacles.)
+ *
+ * @param r - The eye's radius.
+ * @param quat - The eye's orientation.
+ * @param origin - The eye's node, in the body frame.
+ */
 function rimGeometry(r: number, quat: readonly number[], origin: readonly number[]): THREE.BufferGeometry {
   const g = new THREE.TorusGeometry(r * 1.06, r * 0.2, 10, 28);
   g.translate(0, 0, -r * 0.12);
@@ -946,12 +1079,18 @@ function rimGeometry(r: number, quat: readonly number[], origin: readonly number
   return g;
 }
 
-/** an insect's compound eye: near-black, a deep maroon, a dark bottle green, slate — under its facets'
- *  walls (ommatidia.ts). (A dark bronze, 0x3a2614, under one glossy highlight was a chocolate.) */
+/**
+ * an insect's compound eye: near-black, a deep maroon, a dark bottle green, slate — under its facets'
+ * walls (ommatidia.ts). (A dark bronze, 0x3a2614, under one glossy highlight was a chocolate.)
+ */
 const COMPOUND = [0x16130f, 0x2e1210, 0x122218, 0x1a1c24];
-/** A MYRIAPOD's eye (a ringed trunk on pointed legs: grow pointedLegs) is a cluster of OCELLI: four small glossy
- *  lenses in a lozenge — their places in the eye's seat (× its radius) and each one's radius. (One compound dome
- *  0.28 of its head's radius, glossy, was a cartoon's eye: a friendly caterpillar.) */
+/**
+ * A MYRIAPOD's eye (a ringed trunk on pointed legs: grow pointedLegs) is a cluster of OCELLI: four small
+ * glossy
+ * lenses in a lozenge — their places in the eye's seat (× its radius) and each one's radius. (One compound
+ * dome
+ * 0.28 of its head's radius, glossy, was a cartoon's eye: a friendly caterpillar.)
+ */
 export const OCELLI_CLUSTER: readonly (readonly [number, number])[] = [[-0.42, 0], [0.42, 0], [0, 0.36], [0, -0.36]];
 export const OCELLI_BEAD = 0.28;
 /** a glowing eye's light: a sickly teal, a bile green, an amber, a violet */
@@ -1577,8 +1716,12 @@ function Claw({ f, color }: { f: MeshFeature; color: number }) {
   );
 }
 
-/** An ARTHROPOD's legs (a chitin body's, a myriapod's, or anything on three or more pairs): jointed
- *  rods that run on into points. */
+/**
+ * An ARTHROPOD's legs (a chitin body's, a myriapod's, or anything on three or more pairs): jointed
+ * rods that run on into points.
+ *
+ * @param p - The grown body.
+ */
 function arthropodLegs(p: Phenotype): boolean {
   if (pointedLegs(p.genomeRef) || p.genomeRef.covering.type === 'chitin') return true;
   let legs = 0;
@@ -1586,8 +1729,15 @@ function arthropodLegs(p: Phenotype): boolean {
   return legs >= 6;
 }
 
-/** An arthropod leg's tip, in the node's frame (+Z its last link's run): the link tapering on as the
- *  body's own covering (`shell`), then a hardened point (`point`) reaching `len` along it. */
+/**
+ * An arthropod leg's tip, in the node's frame (+Z its last link's run): the link tapering on as the
+ * body's own covering (`shell`), then a hardened point (`point`) reaching `len` along it.
+ *
+ * @param r - The leg's last radius.
+ * @param len - The point's length.
+ * @param quat - The node's orientation.
+ * @param origin - The node, in the body frame.
+ */
 function legTipGeometry(r: number, len: number, quat: readonly number[], origin: readonly number[]): { shell: THREE.BufferGeometry; point: THREE.BufferGeometry } {
   const q = new THREE.Quaternion(quat[0], quat[1], quat[2], quat[3]);
   const cut = len * 0.5;
@@ -1655,6 +1805,10 @@ function Horn({ f, color, seed, phenotype }: { f: MeshFeature; color: number; se
  * node, at the skull) along the links' heading, as long as the links and the sheath its tip would have
  * grown, its girth at the root the root link's. (Its links meshed as skin and a sheath drawn on from the
  * last node, every horn was a pencil: a fat stub with a thin pale needle on its point.)
+ *
+ * @param p - The grown body.
+ * @param f - The horn's feature.
+ * @returns The root's radius and the horn's reach.
  */
 export function hornReachOf(p: Phenotype, f: MeshFeature): { r: number; reach: HornReach } {
   const parent = new Map(p.edges.map(([a, b]) => [b, a]));
@@ -1756,7 +1910,14 @@ function Fin({ f, color, lite = false, phenotype, surface = 'hybrid' }: { f: Mes
   );
 }
 
-/** A fin feature's geometry as its body wears it (body frame, origin at the fin's node). */
+/**
+ * A fin feature's geometry as its body wears it (body frame, origin at the fin's node).
+ *
+ * @param f - The fin's feature.
+ * @param phenotype - The grown body.
+ * @param surface - The skin it sits on.
+ * @returns The fin's build.
+ */
 export function finOf(f: MeshFeature, phenotype: Phenotype, surface: SkinSurface = 'hybrid'): FinBuild {
   const q = new THREE.Quaternion(f.quat[0], f.quat[1], f.quat[2], f.quat[3]);
   const aim = new THREE.Vector3(0, 0, 1).applyQuaternion(q);
@@ -1785,6 +1946,13 @@ export function finOf(f: MeshFeature, phenotype: Phenotype, surface: SkinSurface
  * The skin's height under a fin's chord: for a distance `along` back from the fin's root point (forward
  * if negative), how far the surface stands along the fin's aim relative to where it stands at the root.
  * Sampled along the chord and read off between the samples.
+ *
+ * @param p - The grown body.
+ * @param idx - The fin's node.
+ * @param kind - Which fin.
+ * @param aim - The fin's aim.
+ * @param g - The fin's girth.
+ * @param surface - The skin it sits on.
  */
 function finRoot(p: Phenotype, idx: number, kind: 'dorsal' | 'anal', aim: THREE.Vector3, g: number, surface: SkinSurface): (along: number) => number {
   const prims = surfacePrims(p, surface);
@@ -1806,7 +1974,11 @@ function finRoot(p: Phenotype, idx: number, kind: 'dorsal' | 'anal', aim: THREE.
   };
 }
 
-/** An arthropod of tagmata: its legs hang from a section past the trunk (a thorax ahead of the abdomen). */
+/**
+ * An arthropod of tagmata: its legs hang from a section past the trunk (a thorax ahead of the abdomen).
+ *
+ * @param p - The grown body.
+ */
 function tagmata(p: Phenotype): boolean {
   const parent = new Int32Array(p.nodes.length).fill(-1);
   for (const [a, b] of p.edges) parent[b] = a;
@@ -1847,8 +2019,10 @@ function Frill({ f, color, phenotype }: { f: MeshFeature; color: number; phenoty
 
 type WingBuild = ReturnType<typeof wingSteps> extends Generator<unknown, infer B> ? B : never;
 const WINGS = new WeakMap<Phenotype, Map<number, { b: WingBuild; refs: number; timer: ReturnType<typeof setTimeout> | null }>>();
-/** how long a wing nobody wears is kept: one made ready ahead of its body's first render waits to be let in,
- *  and one just let go is often worn again a moment later */
+/**
+ * how long a wing nobody wears is kept: one made ready ahead of its body's first render waits to be let in,
+ * and one just let go is often worn again a moment later
+ */
 const WING_KEEP_MS = 20_000;
 
 function sweepWing(p: Phenotype, idx: number, ms = WING_KEEP_MS): void {
@@ -1876,8 +2050,13 @@ function keepWing(p: Phenotype, idx: number, b: WingBuild): WingBuild {
   return b;
 }
 
-/** The shared build of a phenotype's wing (the feature at its tip), made now if it is not yet (finishing one
- *  begun ahead, rather than starting it again). */
+/**
+ * The shared build of a phenotype's wing (the feature at its tip), made now if it is not yet (finishing one
+ * begun ahead, rather than starting it again).
+ *
+ * @param p - The grown body.
+ * @param f - The wing's feature.
+ */
 function wingFor(p: Phenotype, f: MeshFeature): WingBuild {
   const e = WINGS.get(p)?.get(f.idx);
   if (e) return e.b;
@@ -1892,19 +2071,31 @@ function wingFor(p: Phenotype, f: MeshFeature): WingBuild {
   return keepWing(p, f.idx, makeWing(p, f));
 }
 
-/** A body's wings (the features drawn as wings). */
+/**
+ * A body's wings (the features drawn as wings).
+ *
+ * @param p - The grown body.
+ */
 function wingFeatures(p: Phenotype): MeshFeature[] {
   return buildMeshData(p).features.filter((f) => f.type === 'fin' && f.kind === 'wing');
 }
 
-/** Has this body every wing built? (A wingless body has.) */
+/**
+ * Has this body every wing built? (A wingless body has.)
+ *
+ * @param p - The grown body.
+ */
 export function wingsBuilt(p: Phenotype): boolean {
   if (!p.nodes.some((n) => n.part?.kind === 'wing')) return true;
   const byIdx = WINGS.get(p);
   return wingFeatures(p).every((f) => byIdx?.has(f.idx));
 }
 
-/** The surfaces of a body's wings built so far, in the order its features list them (for the tests). */
+/**
+ * The surfaces of a body's wings built so far, in the order its features list them (for the tests).
+ *
+ * @param p - The grown body.
+ */
 export function builtWings(p: Phenotype): THREE.BufferGeometry[] {
   const byIdx = WINGS.get(p);
   return wingFeatures(p).flatMap((f) => {
@@ -1913,8 +2104,13 @@ export function builtWings(p: Phenotype): THREE.BufferGeometry[] {
   });
 }
 
-/** Build some of a body's first wing not yet built, ahead of its first render: until `over()` says the time
- *  is up (at least a few vertices of it), the rest at the next call. False if there was none to build. */
+/**
+ * Build some of a body's first wing not yet built, ahead of its first render: until `over()` says the time
+ * is up (at least a few vertices of it), the rest at the next call. False if there was none to build.
+ *
+ * @param p - The grown body.
+ * @param over - Returns true when the time is up.
+ */
 export function prebuildWing(p: Phenotype, over: () => boolean = () => false): boolean {
   if (!p.nodes.some((n) => n.part?.kind === 'wing')) return false;
   const byIdx = WINGS.get(p);
@@ -1953,7 +2149,12 @@ function Wing({ f, color, phenotype, lite = false }: { f: MeshFeature; color: nu
   return <WingDrawn build={build} color={color} lite={lite} />;
 }
 
-/** The wing's geometry, laid out from its shoulder (pure but for three's objects: shared, see wingFor). */
+/**
+ * The wing's geometry, laid out from its shoulder (pure but for three's objects: shared, see wingFor).
+ *
+ * @param phenotype - The grown body.
+ * @param f - The wing's feature.
+ */
 function makeWing(phenotype: Phenotype, f: MeshFeature): WingBuild {
   const steps = wingSteps(phenotype, f);
   for (;;) {
@@ -1962,7 +2163,13 @@ function makeWing(phenotype: Phenotype, f: MeshFeature): WingBuild {
   }
 }
 
-/** makeWing a little at a time: it pauses while laying the folded wing to the flank (see conformSteps). */
+/**
+ * makeWing a little at a time: it pauses while laying the folded wing to the flank (see conformSteps).
+ *
+ * @param phenotype - The grown body.
+ * @param f - The wing's feature.
+ * @yields At each pause, once the steps so far are done.
+ */
 function* wingSteps(phenotype: Phenotype, f: MeshFeature) {
   const g = phenotype.genomeRef;
   const feathered = g.covering.type === 'feathers';
@@ -2149,8 +2356,12 @@ function MembraneWing({ surface, bones, wrist, skin, bone, lite }: { surface: TH
 }
 
 // A feathered tail: a fan of long rectrices spread behind the tail tip (wings.ts), sized to the trunk.
-/** A feathered tail's fan, as buildTailFan takes it: the fan's node (its terminal tail part), the trunk node
- *  its coverts come out of (the nearest to the fan's root), its length and droop and colours. Null for none. */
+/**
+ * A feathered tail's fan, as buildTailFan takes it: the fan's node (its terminal tail part), the trunk node
+ * its coverts come out of (the nearest to the fan's root), its length and droop and colours. Null for none.
+ *
+ * @param phenotype - The grown body.
+ */
 function tailFanSpec(phenotype: Phenotype) {
   const g = phenotype.genomeRef;
   const fanIdx = phenotype.nodes.findIndex((n) => n.kind === 'terminal' && n.part?.kind === 'tail');
@@ -2215,6 +2426,8 @@ function TailFan({ phenotype, part = 'all' }: { phenotype: Phenotype; part?: Tai
  * rump's bone at its root and the fan's at its end, blended by where it lies between the two. (Riding the
  * fan's bone with the feathers, their root, set in the rump's coat, swung off it as the tail rose to display:
  * a flap a quarter of a unit over the back.) Null for a body with no feathered tail fan.
+ *
+ * @param phenotype - The grown body.
  */
 export function tailCovertsGeometry(phenotype: Phenotype): THREE.BufferGeometry | null {
   if (phenotype.genomeRef.covering.type !== 'feathers') return null;
@@ -2284,8 +2497,13 @@ function Barb({ f, color }: { f: MeshFeature; color: number }) {
 }
 
 // An ear (pointed / leaf / round by style). Aimed up; the part frame's +Z points up.
-/** Bake the covering shader's per-vertex inputs onto a feature mesh authored in the body frame
- *  relative to its node (rest body space = local + origin). */
+/**
+ * Bake the covering shader's per-vertex inputs onto a feature mesh authored in the body frame
+ * relative to its node (rest body space = local + origin).
+ *
+ * @param g - The feature's geometry.
+ * @param origin - Its node, in the body frame.
+ */
 function bakeSkin(g: THREE.BufferGeometry, origin: readonly number[]): THREE.BufferGeometry {
   const pos = g.getAttribute('position') as THREE.BufferAttribute;
   const body = new Float32Array(pos.count * 3);

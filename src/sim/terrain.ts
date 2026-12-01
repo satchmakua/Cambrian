@@ -18,6 +18,7 @@ export const WATER_LEVEL = 0;
 /** What grows at a place: the valley's six, and the rest a planet's climate brings (planetGround.ts). */
 export type Biome = 'deep' | 'shallow' | 'sand' | 'meadow' | 'wood' | 'rock' | 'marsh' | 'desert' | 'savanna' | 'jungle' | 'taiga' | 'tundra' | 'ice';
 
+/** A valley's terrain: its seed and size, and the noise, lake and river it is made from. */
 export interface Terrain {
   seed: number;
   size: number;
@@ -33,6 +34,12 @@ export interface Terrain {
   riverPh: [number, number];
 }
 
+/**
+ * Makes a valley's terrain from a seed; the same seed always makes the same valley.
+ *
+ * @param seed - The seed.
+ * @returns The terrain.
+ */
 export function makeTerrain(seed: number): Terrain {
   const rng = mulberry32(seed ^ 0x7e44a1);
   return {
@@ -50,9 +57,16 @@ export function makeTerrain(seed: number): Terrain {
 
 // --- the river ---------------------------------------------------------------------------------------
 
-/** Lateral distance from (x, z) to the river's centreline, and how far down its course that is
- *  (Infinity when the point is behind its mouth, i.e. back in the lake). The course runs straight out
- *  of the lake along `riverA`, swinging side to side in two superposed meanders that grow downstream. */
+/**
+ * Lateral distance from (x, z) to the river's centreline, and how far down its course that is
+ * (Infinity when the point is behind its mouth, i.e. back in the lake). The course runs straight out
+ * of the lake along `riverA`, swinging side to side in two superposed meanders that grow downstream.
+ *
+ * @param t - The terrain.
+ * @param x - The x, in bu.
+ * @param z - The z, in bu.
+ * @returns The distance from the centreline, and how far down the course.
+ */
 export function riverDist(t: Terrain, x: number, z: number): { d: number; s: number } {
   const ux = Math.sin(t.riverA), uz = Math.cos(t.riverA);
   const dx = x - t.lakeX, dz = z - t.lakeZ;
@@ -105,6 +119,15 @@ const HEIGHT_STEP = 0.5;
 const HEIGHT_TILE = 32; // cells along a tile's edge (its samples overlap the next tile's by one)
 const HEIGHT_TILES = new WeakMap<Terrain, Map<number, Float32Array>>();
 
+/**
+ * The ground's height at (x, z): `exactHeightAt` sampled on a grid, in tiles cached per terrain, and read
+ * between the samples.
+ *
+ * @param t - The terrain.
+ * @param x - The x, in bu.
+ * @param z - The z, in bu.
+ * @returns The height, in bu.
+ */
 export function heightAt(t: Terrain, x: number, z: number): number {
   const gx = x / HEIGHT_STEP, gz = z / HEIGHT_STEP;
   const ix = Math.floor(gx), iz = Math.floor(gz);
@@ -125,7 +148,14 @@ export function heightAt(t: Terrain, x: number, z: number): number {
   return (tile[i] * (1 - fz) + tile[i + 1] * fz) * (1 - fx) + (tile[i + W] * (1 - fz) + tile[i + W + 1] * fz) * fx;
 }
 
-/** The height itself, from the noise and the river (what the sampled surface is made of). */
+/**
+ * The height itself, from the noise and the river (what the sampled surface is made of).
+ *
+ * @param t - The terrain.
+ * @param x - The x, in bu.
+ * @param z - The z, in bu.
+ * @returns The height, in bu.
+ */
 export function exactHeightAt(t: Terrain, x: number, z: number): number {
   const s = 1 / 38; // feature scale: rolling hills a few dozen bu across
   const n = fbm(x * s, z * s, t.hashA); // 0..1
@@ -150,12 +180,27 @@ export function exactHeightAt(t: Terrain, x: number, z: number): number {
   return h;
 }
 
-/** Moisture ∈ [0,1] — tilts dry meadow ↔ damp woodland. */
+/**
+ * Moisture ∈ [0,1] — tilts dry meadow ↔ damp woodland.
+ *
+ * @param t - The terrain.
+ * @param x - The x, in bu.
+ * @param z - The z, in bu.
+ * @returns The moisture.
+ */
 export function moistureAt(t: Terrain, x: number, z: number): number {
   const near = Math.max(0, 1 - Math.hypot(x - t.lakeX, z - t.lakeZ) / (t.lakeR * 2.4));
   return Math.min(1, fbm(x / 30, z / 30, t.hashB, 4) * 0.85 + near * 0.35);
 }
 
+/**
+ * The biome at (x, z), by its height and moisture.
+ *
+ * @param t - The terrain.
+ * @param x - The x, in bu.
+ * @param z - The z, in bu.
+ * @returns The biome.
+ */
 export function biomeAt(t: Terrain, x: number, z: number): Biome {
   const h = heightAt(t, x, z);
   if (h < -1.2) return 'deep';
@@ -165,11 +210,26 @@ export function biomeAt(t: Terrain, x: number, z: number): Biome {
   return moistureAt(t, x, z) > 0.58 ? 'wood' : 'meadow';
 }
 
+/**
+ * Whether (x, z) is under the lake or the river.
+ *
+ * @param t - The terrain.
+ * @param x - The x, in bu.
+ * @param z - The z, in bu.
+ * @returns True under water.
+ */
 export function isWater(t: Terrain, x: number, z: number): boolean {
   return heightAt(t, x, z) < WATER_LEVEL;
 }
 
-/** Surface normal (unit) of the ground at (x, z). */
+/**
+ * Surface normal (unit) of the ground at (x, z).
+ *
+ * @param t - The terrain.
+ * @param x - The x, in bu.
+ * @param z - The z, in bu.
+ * @returns The normal.
+ */
 export function normalAt(t: Terrain, x: number, z: number): [number, number, number] {
   const e = 0.5;
   const hx = heightAt(t, x + e, z) - heightAt(t, x - e, z);
@@ -179,7 +239,15 @@ export function normalAt(t: Terrain, x: number, z: number): [number, number, num
   return [nx / l, ny / l, nz / l];
 }
 
-/** Is (x, z) inside the playable world (with a margin)? */
+/**
+ * Is (x, z) inside the playable world (with a margin)?
+ *
+ * @param t - The terrain.
+ * @param x - The x, in bu.
+ * @param z - The z, in bu.
+ * @param margin - The margin, in bu.
+ * @returns True when it is.
+ */
 export function inBounds(t: Terrain, x: number, z: number, margin = 4): boolean {
   const h = t.size / 2 - margin;
   return x > -h && x < h && z > -h && z < h;

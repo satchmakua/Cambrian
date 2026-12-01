@@ -12,9 +12,12 @@ import type { Genome } from '../engine/genome';
 import { saveWorld } from '../sim/persist';
 import { applyFrame, genomeTable, type Frame } from '../sim/replica';
 
+/** Whoever steps the world: the page itself, or a worker with the page holding its mirror. */
 export interface SimHost {
-  /** run the world on by `seconds` of sim time (as much of it as this frame allows: a backlog past
-   *  `maxSteps` is dropped, as a slow machine's is) */
+  /**
+   * run the world on by `seconds` of sim time (as much of it as this frame allows: a backlog past
+   * `maxSteps` is dropped, as a slow machine's is)
+   */
   advance(seconds: number, maxSteps: number): void;
   /** the page changed its world, or put another in its place: the host goes on from it */
   invalidate(): void;
@@ -27,8 +30,10 @@ export interface SimHost {
   dispose(): void;
 }
 
-/** What a step costs lately: the last WINDOW steps' time (ms), the first WARM steps left out (a world just
- *  loaded steps slowly while its caches fill and its code warms up). */
+/**
+ * What a step costs lately: the last WINDOW steps' time (ms), the first WARM steps left out (a world just
+ * loaded steps slowly while its caches fill and its code warms up).
+ */
 const WINDOW = 2400;
 const WARM = 400;
 function stepClock() {
@@ -52,7 +57,12 @@ function stepClock() {
   };
 }
 
-/** The page steps its own world. */
+/**
+ * The page steps its own world.
+ *
+ * @param world - The world.
+ * @returns The host.
+ */
 export function pageHost(world: () => World): SimHost {
   let acc = 0;
   const cost = { frames: 0, ms: 0, steps: 0 };
@@ -80,8 +90,14 @@ export function pageHost(world: () => World): SimHost {
   };
 }
 
-/** A worker steps the world; the page's is its mirror. `onFrame` is called after each frame is taken in.
- *  Null where no worker can be made; a worker that fails hands the stepping back to the page. */
+/**
+ * A worker steps the world; the page's is its mirror. `onFrame` is called after each frame is taken in.
+ * Null where no worker can be made; a worker that fails hands the stepping back to the page.
+ *
+ * @param world - The page's world.
+ * @param onFrame - Called after each frame is taken in.
+ * @returns The host, or null.
+ */
 export function workerHost(world: () => World, onFrame: () => void): SimHost | null {
   if (typeof Worker === 'undefined') return null;
   let worker: Worker;

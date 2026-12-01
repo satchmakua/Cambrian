@@ -15,6 +15,7 @@ import type { Genome } from '../engine/genome';
 /** Grid resolution per axis (GRID × GRID cells). */
 export const MENAGERIE_GRID = 7;
 
+/** One specimen in the menagerie: its genome, descriptor, score and nearest morphotype. */
 export interface MenagerieEntry {
   genome: Genome;
   desc: number[]; // its morphospace descriptor (kept for the novelty steer)
@@ -22,11 +23,17 @@ export interface MenagerieEntry {
   nearest: string; // nearest morphotype label
 }
 
+/** The menagerie: one specimen per cell of its grid, by the cell's key. */
 export type Menagerie = Record<string, MenagerieEntry>;
 
 const bin = (v: number): number => Math.min(MENAGERIE_GRID - 1, Math.max(0, Math.floor(v * MENAGERIE_GRID)));
 
-/** Grid key from a descriptor: x = limb count (desc[1]), y = elongation (desc[0]). */
+/**
+ * Grid key from a descriptor: x = limb count (desc[1]), y = elongation (desc[0]).
+ *
+ * @param desc - The descriptor.
+ * @returns The key.
+ */
 export function binKey(desc: number[]): string {
   return `${bin(desc[1])}:${bin(desc[0])}`;
 }
@@ -34,6 +41,10 @@ export function binKey(desc: number[]): string {
 /**
  * Fold genomes into the archive; each cell keeps its highest-coherence specimen. Returns a
  * new map if anything changed, else the same reference (so callers can skip a needless write).
+ *
+ * @param menagerie - The archive.
+ * @param genomes - The genomes to fold in.
+ * @returns The archive.
  */
 export function archiveAll(menagerie: Menagerie, genomes: Genome[]): Menagerie {
   let next = menagerie;
@@ -51,7 +62,12 @@ export function archiveAll(menagerie: Menagerie, genomes: Genome[]): Menagerie {
   return next;
 }
 
-/** The descriptors of everything in the archive — the reference set for the novelty steer. */
+/**
+ * The descriptors of everything in the archive — the reference set for the novelty steer.
+ *
+ * @param menagerie - The archive.
+ * @returns The descriptors.
+ */
 export function descriptorsOf(menagerie: Menagerie): number[][] {
   return Object.values(menagerie).map((e) => e.desc);
 }

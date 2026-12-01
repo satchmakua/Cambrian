@@ -21,15 +21,22 @@ interface ProgramLike {
 /** how long a patient WarmShaders waits where programs are built off the page's thread */
 export const PATIENCE_MS = 180000;
 
-/** how long a canvas taken down keeps its context while programs it asked for are still being built
- *  (ms; see guardDraws) */
+/**
+ * how long a canvas taken down keeps its context while programs it asked for are still being built
+ * (ms; see guardDraws)
+ */
 export const LOSE_WAIT_MS = 20000;
 
 const RENDERERS = new Set<THREE.WebGLRenderer>();
 const PINNED = new WeakSet<object>();
 let hooked = false;
 
-/** Pin every program this renderer holds; returns how many were newly pinned (idempotent, cheap). */
+/**
+ * Pin every program this renderer holds; returns how many were newly pinned (idempotent, cheap).
+ *
+ * @param gl - The renderer.
+ * @returns How many were pinned.
+ */
 export function pinPrograms(gl: Pick<THREE.WebGLRenderer, 'info'>): number {
   const progs = (gl.info as { programs?: ProgramLike[] | null }).programs;
   if (!progs) return 0;
@@ -46,6 +53,9 @@ export function pinPrograms(gl: Pick<THREE.WebGLRenderer, 'info'>): number {
 /** thrown out of three's first use of a program that is still being built (see guardDraws) */
 const NOT_READY = new Error('shader program still building');
 
+/**
+ * A renderer's guard on its draws: the programs a draw is waiting for, and who to wake when they are built.
+ */
 export interface DrawGuard {
   /** programs a draw was held back for, not yet built */
   waiting: Set<WebGLProgram>;
@@ -88,6 +98,9 @@ function wholeOf(o: THREE.Object3D | null | undefined): THREE.Object3D | null {
  * canvas, a portrait) is woken through `wake`, or waits on shadersSettled.
  *
  * Without the extension nothing is changed: programs are built where they are first used, as before.
+ *
+ * @param gl - The renderer.
+ * @returns The guard, or null without the extension.
  */
 export function guardDraws(gl: THREE.WebGLRenderer): DrawGuard | null {
   const known = GUARDS.get(gl);
@@ -237,18 +250,34 @@ export function guardDraws(gl: THREE.WebGLRenderer): DrawGuard | null {
   return guard;
 }
 
-/** How many programs this renderer's draws are waiting for (0 where nothing is guarded). */
+/**
+ * How many programs this renderer's draws are waiting for (0 where nothing is guarded).
+ *
+ * @param gl - The renderer.
+ * @returns The count.
+ */
 export function buildingPrograms(gl: THREE.WebGLRenderer): number {
   return GUARDS.get(gl)?.waiting.size ?? 0;
 }
 
-/** How many of this renderer's draws have been held back so far (a count that only grows: compare it
- *  before and after a render to learn whether that render was drawn whole). */
+/**
+ * How many of this renderer's draws have been held back so far (a count that only grows: compare it
+ * before and after a render to learn whether that render was drawn whole).
+ *
+ * @param gl - The renderer.
+ * @returns The count.
+ */
 export function heldDraws(gl: THREE.WebGLRenderer): number {
   return GUARDS.get(gl)?.held ?? 0;
 }
 
-/** Be told when a program this renderer was waiting for is built (returns the way to stop). */
+/**
+ * Be told when a program this renderer was waiting for is built (returns the way to stop).
+ *
+ * @param gl - The renderer.
+ * @param fn - Called when one is built.
+ * @returns A function that stops it.
+ */
 export function onProgramsBuilt(gl: THREE.WebGLRenderer, fn: () => void): () => void {
   const guard = GUARDS.get(gl);
   if (!guard) return () => undefined;
@@ -258,7 +287,13 @@ export function onProgramsBuilt(gl: THREE.WebGLRenderer, fn: () => void): () => 
   };
 }
 
-/** Wait until no draw of this renderer is held back for a program; resolves true if it had to wait. */
+/**
+ * Wait until no draw of this renderer is held back for a program; resolves true if it had to wait.
+ *
+ * @param gl - The renderer.
+ * @param timeoutMs - The longest to wait.
+ * @returns True when it had to wait.
+ */
 export function shadersSettled(gl: THREE.WebGLRenderer, timeoutMs = 120000): Promise<boolean> {
   const guard = GUARDS.get(gl);
   if (!guard || guard.waiting.size === 0) return Promise.resolve(false);
@@ -277,8 +312,12 @@ export function shadersSettled(gl: THREE.WebGLRenderer, timeoutMs = 120000): Pro
   });
 }
 
-/** Put inside any <Canvas> (or offscreen root): its renderer keeps every program it compiles, never
- *  waits for one inside a draw (guardDraws), and draws again when one it was waiting for is built. */
+/**
+ * Put inside any <Canvas> (or offscreen root): its renderer keeps every program it compiles, never
+ * waits for one inside a draw (guardDraws), and draws again when one it was waiting for is built.
+ *
+ * @returns Nothing to draw: null.
+ */
 export function KeepPrograms(): null {
   const gl = useThree((s) => s.gl);
   const invalidate = useThree((s) => s.invalidate);
@@ -315,6 +354,8 @@ export function KeepPrograms(): null {
  * waited for — and `false` again whenever one is (a creature swapped for one whose programs are new).
  * What the loading screen waits for: a scene whose shaders are built but that has not yet been drawn
  * with them is not ready to be seen.
+ *
+ * @returns Nothing to draw: null.
  */
 export function DrawnWhole({ onChange }: { onChange: (whole: boolean) => void }): null {
   const gl = useThree((s) => s.gl);
@@ -343,6 +384,10 @@ export function DrawnWhole({ onChange }: { onChange: (whole: boolean) => void })
 /**
  * Are these materials' programs all built? Each that is — or that has none left to wait for, its
  * material disposed since — is dropped from the set.
+ *
+ * @param gl - The renderer.
+ * @param waiting - The materials; the built ones are dropped.
+ * @returns True when all are built.
  */
 export function programsReady(gl: Pick<THREE.WebGLRenderer, 'properties'>, waiting: Set<THREE.Material>): boolean {
   for (const m of [...waiting]) {
@@ -352,8 +397,14 @@ export function programsReady(gl: Pick<THREE.WebGLRenderer, 'properties'>, waiti
   return waiting.size === 0;
 }
 
-/** Does the scene hold a material that is not among these (a creature swapped for another since
- *  they were compiled)? */
+/**
+ * Does the scene hold a material that is not among these (a creature swapped for another since
+ * they were compiled)?
+ *
+ * @param scene - The scene.
+ * @param compiled - The materials compiled.
+ * @returns True when it does.
+ */
 export function holdsUncompiled(scene: Pick<THREE.Object3D, 'traverse'>, compiled: ReadonlySet<THREE.Material>): boolean {
   let found = false;
   scene.traverse((o) => {
@@ -380,6 +431,8 @@ export function holdsUncompiled(scene: Pick<THREE.Object3D, 'traverse'>, compile
  * the programs are pinned as soon as they are asked for, so the swap does not throw the compile away
  * — the creature that replaces it finds them — and whatever the swap brought is compiled and waited
  * for too.)
+ *
+ * @returns Nothing to draw: null.
  */
 export function WarmShaders({ onReady, timeoutMs = 6000, patient = false }: { onReady: () => void; timeoutMs?: number; patient?: boolean }): null {
   const gl = useThree((s) => s.gl);

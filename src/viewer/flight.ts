@@ -6,6 +6,7 @@
  */
 import { createContext } from 'react';
 
+/** How a wing stands: how far spread, and its wingbeat's roll. */
 export interface FlightControl {
   /** 0 folded / at rest … 1 fully spread for flight */
   spread: number;
@@ -15,7 +16,13 @@ export interface FlightControl {
 
 export const FlightContext = createContext<FlightControl | null>(null);
 
-/** One wingbeat cycle: a quick powered downstroke, a slower recovery, the wing held a little high. */
+/**
+ * One wingbeat cycle: a quick powered downstroke, a slower recovery, the wing held a little high.
+ *
+ * @param phase - The cycle's phase, 0 to 1.
+ * @param power - How hard it flaps.
+ * @returns The wing's roll, in radians.
+ */
 export function wingbeat(phase: number, power: number): number {
   const p = phase % (Math.PI * 2);
   // downstroke over the first ~40% of the cycle, upstroke over the rest (asymmetric, like a bird's)

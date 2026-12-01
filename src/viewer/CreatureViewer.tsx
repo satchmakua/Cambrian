@@ -15,7 +15,7 @@
  * the browser is known to draw without a graphics card, or in safe mode, it is a picture from the
  * start and nothing is measured.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { type ReactElement, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { OrbitControls, ContactShadows } from '@react-three/drei';
 import { StudioEnvironment } from './StudioEnvironment';
@@ -47,8 +47,10 @@ interface Focus {
   r: number; // focus radius (frame distance derives from it)
 }
 
-/** Re-frame the camera (distance + clip planes) whenever the creature's size changes, and keep the
- *  orbit target pinned at the origin — so a tiny critter and a long serpent are both well-framed. */
+/**
+ * Re-frame the camera (distance + clip planes) whenever the creature's size changes, and keep the
+ * orbit target pinned at the origin — so a tiny critter and a long serpent are both well-framed.
+ */
 function Framer({ size, focus }: { size: number; focus: Focus | null }) {
   const camera = useThree((s) => s.camera);
   const controls = useThree((s) => s.controls) as { target: { set: (x: number, y: number, z: number) => void }; update: () => void } | null;
@@ -82,6 +84,7 @@ import { noGpu } from '../ui/gpu';
 import { HARNESS, dprOf, useQuality, useSettings } from '../ui/settings';
 import { useStore } from '../ui/store';
 
+/** The breeder's stage: one creature under the studio lights, turning slowly, standing or in motion. */
 export function CreatureViewer({
   phenotype,
   skinMode = 'capsules',
@@ -96,8 +99,10 @@ export function CreatureViewer({
   skinMode?: SkinMode;
   /** standing, or walking or running in place on its own gait (a smooth skin's rig: the capsule kit stands) */
   motion?: StageMotion;
-  /** the main menu's backdrop: drawn cheaply until it is known to be cheap — the coat goes without
-   *  its shells of fur, which are most of a frame, unless a frame was measured with room to spare */
+  /**
+   * the main menu's backdrop: drawn cheaply until it is known to be cheap — the coat goes without
+   * its shells of fur, which are most of a frame, unless a frame was measured with room to spare
+   */
   backdrop?: boolean;
   /** hold still: something over the stage (a menu's panel) should have the machine to itself */
   paused?: boolean;
@@ -107,7 +112,7 @@ export function CreatureViewer({
   onShown?: () => void;
   /** told each change in what the stage is doing (the loading screen waits for 'ready') */
   onStatus?: (status: StageStatus) => void;
-}) {
+}): ReactElement {
   if (DEV_FAIL) throw new Error('the stage failed to draw (dev: ?failstage=1)');
   const quality = useQuality();
   const spin = useSettings((s) => s.gameplay.spin);
@@ -343,21 +348,29 @@ function StepFrames(): null {
   return null;
 }
 
-/** Whether a body swims on the stage (it sculls at rest, and swims where a walker walks). */
+/**
+ * Whether a body swims on the stage (it sculls at rest, and swims where a walker walks).
+ *
+ * @param t - The body's traits.
+ */
 export function swimsOnStage(t: Traits): boolean {
   return t.habitat === 'water' || t.locomotion === 'swim';
 }
 
 /** a walk on the stage, as a share of its cruising speed (the run is its sprint) */
 const STROLL = 0.6;
-/** the longest frame the gait is moved on by: a stage stepped a frame at a time keeps its pace, and one
- *  back from a hidden tab does not leap */
+/**
+ * the longest frame the gait is moved on by: a stage stepped a frame at a time keeps its pace, and one
+ * back from a hidden tab does not leap
+ */
 const STEP_MAX = 0.3;
 
-/** The hero creature, alive: on a smooth skin it is rigged and idles — breathes, shifts its weight,
- *  glances about, swishes its tail, blinks (the eyes blink on their own) — or walks or runs in place on
- *  its own gait, the one it has in the valley (rig.ts: trot, bound, stride, waddle, scuttle, sprawl; a
- *  swimmer swims). Frozen headless captures and the capsule kit stay static. */
+/**
+ * The hero creature, alive: on a smooth skin it is rigged and idles — breathes, shifts its weight,
+ * glances about, swishes its tail, blinks (the eyes blink on their own) — or walks or runs in place on
+ * its own gait, the one it has in the valley (rig.ts: trot, bound, stride, waddle, scuttle, sprawl; a
+ * swimmer swims). Frozen headless captures and the capsule kit stay static.
+ */
 function IdleCreature({ phenotype, skinMode, motion, alive, best, fur }: { phenotype: Phenotype; skinMode: SkinMode; motion: StageMotion; alive: boolean; best: 'high' | 'low'; fur: number }) {
   const rig = useMemo(() => (alive ? createRig(phenotype) : null), [phenotype, alive]);
   const traits = useMemo(() => traitsOf(phenotype), [phenotype]);

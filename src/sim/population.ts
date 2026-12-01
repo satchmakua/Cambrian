@@ -14,7 +14,15 @@ import { aName, ALGAE_ENERGY, bodyOf, canStand, CORPSE_LIFE, FRUIT_ENERGY, GRASS
 import { fitOf, holdDiet, speciesFor, successorOf, variant } from './species';
 import { broodOf, HEAD_START, inherited, TEMPER, temperOf, withTemper } from './temper';
 
-/** Find a spawn point suited to a habitat, near a place if given (within `spread` of it, along both axes). */
+/**
+ * Find a spawn point suited to a habitat, near a place if given (within `spread` of it, along both axes).
+ *
+ * @param w - The world.
+ * @param t - The body's traits.
+ * @param near - The place to spawn near.
+ * @param spread - How far from it, along each axis.
+ * @returns The place.
+ */
 export function spawnPoint(w: World, t: Traits, near?: Place, spread = 14): Place {
   const S = w.surface;
   for (let i = 0; i < 400; i++) {
@@ -25,6 +33,18 @@ export function spawnPoint(w: World, t: Traits, near?: Place, spread = 14): Plac
   return S.fallback();
 }
 
+/**
+ * Adds one creature to the world: of a species, at a place, grown or newborn, the child of a parent or of
+ * none.
+ *
+ * @param w - The world.
+ * @param genome - Its genome.
+ * @param species - Its species.
+ * @param at - Where.
+ * @param adult - Whether it is grown.
+ * @param parent - Its parent, or null.
+ * @returns The creature.
+ */
 export function spawn(w: World, genome: Genome, species: Species, at: Place, adult: boolean, parent: Creature | null): Creature {
   const S = w.surface;
   const { traits } = bodyOf(genome);
@@ -75,7 +95,17 @@ export function spawn(w: World, genome: Genome, species: Species, at: Place, adu
   return c;
 }
 
-/** Release `count` adults of a genome into the world (a new species unless one has this founder). */
+/**
+ * Release `count` adults of a genome into the world (a new species unless one has this founder).
+ *
+ * @param w - The world.
+ * @param genome - The genome.
+ * @param count - How many.
+ * @param near - The place to release them near.
+ * @param label - The kind to name the species by.
+ * @param bredFrom - The valley species the line was bred from.
+ * @returns The creatures.
+ */
 export function release(w: World, genome: Genome, count: number, near?: Place, label?: string, bredFrom?: Species): Creature[] {
   const { traits } = bodyOf(genome);
   // a full valley takes no one in (and founds no empty species)
@@ -108,22 +138,40 @@ export function release(w: World, genome: Genome, count: number, near?: Place, l
   return out;
 }
 
-/** Note a creature taken home to the breeder: a line bred from it and released here is a branch of
- *  its species (see bredFromHere). The last 64 are kept. */
+/**
+ * Note a creature taken home to the breeder: a line bred from it and released here is a branch of
+ * its species (see bredFromHere). The last 64 are kept.
+ *
+ * @param w - The world.
+ * @param c - The creature.
+ */
 export function takeHome(w: World, c: Creature): void {
   if (w.homes.some((h) => h.seed === c.genome.seed && h.species === c.species)) return;
   w.homes.push({ seed: c.genome.seed, species: c.species });
   if (w.homes.length > 64) w.homes.shift();
 }
 
-/** The species of this valley a breeder's lineage was bred from: the one whose creature, taken home,
- *  the lineage is rooted at (`root`, the lineage's first genome). Null: not bred from this valley. */
+/**
+ * The species of this valley a breeder's lineage was bred from: the one whose creature, taken home,
+ * the lineage is rooted at (`root`, the lineage's first genome). Null: not bred from this valley.
+ *
+ * @param w - The world.
+ * @param root - The lineage's first genome.
+ * @returns The species, or null.
+ */
 export function bredFromHere(w: World, root: Genome): Species | null {
   for (let i = w.homes.length - 1; i >= 0; i--) if (w.homes[i].seed === root.seed) return speciesById(w, w.homes[i].species) ?? null;
   return null;
 }
 
-/** `n` copies of a living creature, grown, beside it: its own genome, its own species, its generation. */
+/**
+ * `n` copies of a living creature, grown, beside it: its own genome, its own species, its generation.
+ *
+ * @param w - The world.
+ * @param c - The creature.
+ * @param n - How many copies.
+ * @returns The copies.
+ */
 export function cloneCreature(w: World, c: Creature, n: number): Creature[] {
   const sp = speciesById(w, c.species);
   if (!sp || !c.alive) return [];
@@ -138,8 +186,15 @@ export function cloneCreature(w: World, c: Creature, n: number): Creature[] {
   return out;
 }
 
-/** `n` more of a living species, beside one of its members: grown from its seed bank (its members' last
- *  genomes), each a little varied, as its immigrants are. */
+/**
+ * `n` more of a living species, beside one of its members: grown from its seed bank (its members' last
+ * genomes), each a little varied, as its immigrants are.
+ *
+ * @param w - The world.
+ * @param sp - The species.
+ * @param n - How many.
+ * @returns The new members.
+ */
 export function boostSpecies(w: World, sp: Species, n: number): Creature[] {
   const member = w.creatures.find((c) => c.alive && c.species === sp.id);
   if (!member) return [];
@@ -156,11 +211,26 @@ export function boostSpecies(w: World, sp: Species, n: number): Creature[] {
   return out;
 }
 
-/** A creature's death, for god mode: struck dead where it stands (a carcass), or culled (none). */
+/**
+ * A creature's death, for god mode: struck dead where it stands (a carcass), or culled (none).
+ *
+ * @param w - The world.
+ * @param c - The creature.
+ * @param carcass - Whether it leaves a carcass.
+ */
 export function killCreature(w: World, c: Creature, carcass: boolean): void {
   if (c.alive) die(w, c, 'culled', carcass);
 }
 
+/**
+ * A creature's death: it is marked dead, its carcass (unless `carcass` is false) is left for the scavengers,
+ * and its species counts the cause and, for a kill, the killer.
+ *
+ * @param w - The world.
+ * @param c - The creature.
+ * @param cause - What killed it.
+ * @param carcass - Whether it leaves a carcass.
+ */
 export function die(w: World, c: Creature, cause: DeathCause, carcass = true): void {
   c.alive = false;
   const sp = speciesById(w, c.species);
@@ -205,10 +275,17 @@ export function die(w: World, c: Creature, cause: DeathCause, carcass = true): v
   }
 }
 
-/** The population caps: under the world cap, under its species' share of the soft cap, and under its
- *  guild's. Eggs still waiting to hatch count as the animals they will be — a clutch takes over a
- *  minute to hatch, and while it waited every other pair of its kind laid one too, so an egg-laying
- *  species blew straight through its share. */
+/**
+ * The population caps: under the world cap, under its species' share of the soft cap, and under its
+ * guild's. Eggs still waiting to hatch count as the animals they will be — a clutch takes over a
+ * minute to hatch, and while it waited every other pair of its kind laid one too, so an egg-laying
+ * species blew straight through its share.
+ *
+ * @param w - The world.
+ * @param c - The creature that would breed.
+ * @param reserve - Whether to count its own clutch as already laid.
+ * @returns True when the caps allow it.
+ */
 function capsAllow(w: World, c: Creature, reserve = false): boolean {
   const sp = speciesById(w, c.species);
   const g = guildOf(c);
@@ -247,8 +324,15 @@ function capsAllow(w: World, c: Creature, reserve = false): boolean {
   return true;
 }
 
-/** Is there room for this creature's kind to grow — within the caps, not packed in with its own kind,
- *  and where the food web around it can carry one more? */
+/**
+ * Is there room for this creature's kind to grow — within the caps, not packed in with its own kind,
+ * and where the food web around it can carry one more?
+ *
+ * @param w - The world.
+ * @param c - The creature.
+ * @param near - The creatures near it.
+ * @returns True when there is room.
+ */
 export function roomToBreed(w: World, c: Creature, near: Creature[]): boolean {
   if (!capsAllow(w, c, true)) return false;
   let crowd = 0;
@@ -258,8 +342,10 @@ export function roomToBreed(w: World, c: Creature, near: Creature[]): boolean {
 
 /** how far around it (bu) a breeder's food is reckoned */
 const CARRY_R = 22;
-/** what one more mouth needs around it: a grazer, this much standing grass and fruit (energy) for each
- *  grazer there; a swimmer, this much algae for each swimmer */
+/**
+ * what one more mouth needs around it: a grazer, this much standing grass and fruit (energy) for each
+ * grazer there; a swimmer, this much algae for each swimmer
+ */
 const CARRY_GRAZE = 80;
 const CARRY_ALGAE = 100;
 
@@ -270,6 +356,11 @@ const CARRY_ALGAE = 100;
  * held by its prey already: it breeds only well fed (decide), and it is fed only by what it catches. (A
  * gate on the prey in sight as well — twice its weight for each hunter there — left no hunter in any
  * valley past its fourth generation.)
+ *
+ * @param w - The world.
+ * @param c - The creature.
+ * @param near - The creatures near it.
+ * @returns True when it can.
  */
 function foodWebCarries(w: World, c: Creature, near: Creature[]): boolean {
   const g = guildOf(c);
@@ -285,7 +376,13 @@ function foodWebCarries(w: World, c: Creature, near: Creature[]): boolean {
   return food >= (g === 'water' ? CARRY_ALGAE : CARRY_GRAZE) * mouths;
 }
 
-/** A pair made to breed, for god mode: both fed and rested for it first (null `m`: it buds alone). */
+/**
+ * A pair made to breed, for god mode: both fed and rested for it first (null `m`: it buds alone).
+ *
+ * @param w - The world.
+ * @param a - One parent.
+ * @param m - Its mate, or null.
+ */
 export function breedNow(w: World, a: Creature, m: Creature | null): void {
   for (const c of m ? [a, m] : [a]) {
     c.energy = c.traits.maxEnergy * growthOf(c);
@@ -294,7 +391,13 @@ export function breedNow(w: World, a: Creature, m: Creature | null): void {
   breed(w, a, m);
 }
 
-/** Mate (or bud, when `m` is null): pay the cost and drop a litter — possibly mutated. */
+/**
+ * Mate (or bud, when `m` is null): pay the cost and drop a litter — possibly mutated.
+ *
+ * @param w - The world.
+ * @param a - One parent.
+ * @param m - Its mate, or null.
+ */
 export function breed(w: World, a: Creature, m: Creature | null): void {
   const t = a.traits;
   const cost = t.maxEnergy * 0.34;
@@ -370,7 +473,11 @@ export function breed(w: World, a: Creature, m: Creature | null): void {
   }
 }
 
-/** Eggs whose time has come hatch into juveniles (if the valley has room for them). */
+/**
+ * Eggs whose time has come hatch into juveniles (if the valley has room for them).
+ *
+ * @param w - The world.
+ */
 export function hatch(w: World): void {
   let hatched = 0;
   const keep: Egg[] = [];

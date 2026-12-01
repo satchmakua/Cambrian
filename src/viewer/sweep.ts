@@ -11,11 +11,15 @@ import * as THREE from 'three';
 import type { Vec3 } from '../engine/genome';
 import { norm3 } from './bodyField';
 
+/** A point of a swept tube's path, and the direction to flatten it along. */
 export interface SweepPoint {
   p: Vec3;
   n: Vec3; // the direction to flatten along (usually the local surface normal)
 }
 
+/**
+ * How to sweep a tube: its radius along it, how flat its section, how many segments, and whether it closes.
+ */
 export interface SweepOpts {
   radius: (u: number) => number; // world radius at u ∈ [0..1] along the polyline
   flatten?: number; // 1 = round; < 1 squashes the cross-section along each sample's n
@@ -28,6 +32,13 @@ export interface SweepOpts {
   closed?: boolean; // treat the points as a loop (rings) — wraps rings, ignores caps
 }
 
+/**
+ * A tube swept along a path.
+ *
+ * @param pts - The path.
+ * @param opts - How to sweep it.
+ * @returns The tube.
+ */
 export function sweepTube(pts: readonly SweepPoint[], opts: SweepOpts): THREE.BufferGeometry {
   const m = pts.length;
   const radial = Math.max(3, opts.radialSegments ?? 10);

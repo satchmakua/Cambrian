@@ -5,7 +5,7 @@
  * at 16× until a hunter goes after the player's line (or the line goes hunting), then slows to 1× and
  * follows the hunt to its end.
  */
-import { useEffect, useRef, useState } from 'react';
+import { type ReactElement, useEffect, useRef, useState } from 'react';
 import { advance, lineOf, lineSpecies, moveOn, useGuide, watchHunt, GUIDE_GENERATIONS, GUIDE_YEAR, HUNT_PATIENCE, LOOK_SPEED, WATCH_LONG, type GuideRun, type Watch } from './guide';
 import { useProfile } from './profile';
 import { useStore } from './store';
@@ -13,7 +13,7 @@ import { getWorld, useWorldUi } from '../world/worldStore';
 import { DAY_LENGTH, speciesById, type World } from '../sim/world';
 
 /** The guide's card, while a guided game is being played (hidden: under the menu or a loading screen). */
-export function Guide({ hidden }: { hidden: boolean }) {
+export function Guide({ hidden }: { hidden: boolean }): ReactElement | null {
   const run = useGuide((s) => s.run);
   const view = useStore((s) => s.view);
   const generation = useStore((s) => s.nodes[s.currentId].generation);
@@ -100,12 +100,21 @@ export function Guide({ hidden }: { hidden: boolean }) {
   );
 }
 
-/** the six steps as numbered for the player (the last card is the sixth's end) */
+/**
+ * the six steps as numbered for the player (the last card is the sixth's end)
+ *
+ * @param run - The guided run.
+ */
 function stepIndex(run: GuideRun): number {
   return { breed: 1, world: 2, release: 2, hunter: 3, pass: 4, chronicle: 5, end: 6 }[run.step];
 }
 
-/** Which controls the step points at, on this screen. */
+/**
+ * Which controls the step points at, on this screen.
+ *
+ * @param run - The guided run.
+ * @param view - The screen showing.
+ */
 function spotOf(run: GuideRun, view: string): string | null {
   const away = view !== 'world';
   switch (run.step) {
@@ -134,7 +143,16 @@ interface Card {
   next?: string;
 }
 
-/** What the card says. */
+/**
+ * What the card says.
+ *
+ * @param run - The guided run.
+ * @param view - The screen showing.
+ * @param bred - How many generations have been bred.
+ * @param watch - The hunter step's watch.
+ * @param chronicle - The last pass's length and moments, or null.
+ * @param passing - Whether time is passing fast.
+ */
 function cardOf(run: GuideRun, view: string, bred: number, watch: WatchState, chronicle: { seconds: number; moments: number } | null, passing: boolean): Card {
   const w = view === 'world' ? getWorld() : null;
   const lineName = w && run.line !== null ? speciesById(w, run.line)?.name ?? 'line' : 'line';
@@ -232,8 +250,14 @@ interface WatchState {
   long: boolean;
 }
 
-/** The hunter step's watch (guide.ts watchHunt), a look taken on each new frame of the world while `on`,
- *  and what it asks of the clock and the camera done (unless a moment has them, or photo mode). */
+/**
+ * The hunter step's watch (guide.ts watchHunt), a look taken on each new frame of the world while `on`,
+ * and what it asks of the clock and the camera done (unless a moment has them, or photo mode).
+ *
+ * @param run - The guided run, or null.
+ * @param on - Whether to watch.
+ * @param time - The world's time, in sim seconds.
+ */
 function useHunterWatch(run: GuideRun | null, on: boolean, time: number | undefined): WatchState {
   const [watch, setWatch] = useState<Watch | null>(null);
   const cur = useRef<Watch | null>(null);
@@ -287,7 +311,11 @@ function capital(s: string): string {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
-/** "half a day", "3 days" */
+/**
+ * "half a day", "3 days"
+ *
+ * @param seconds - The length, in sim seconds.
+ */
 function days(seconds: number): string {
   const d = seconds / DAY_LENGTH;
   if (d < 0.75) return 'less than a day';

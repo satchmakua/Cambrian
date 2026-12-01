@@ -27,13 +27,24 @@ import { momentsSince, type Moment } from './moments';
  * A fast pass is as deterministic as any: the same world passed the same span fast comes out the same.
  */
 export const FAST_STEP = STEP * 4;
-/** how much quicker a fast pass runs, measured (a valley 2.2–2.9× in the browser's worker, a crowded planet
- *  2.5–3× headless): for the estimate before one has been run */
+/**
+ * how much quicker a fast pass runs, measured (a valley 2.2–2.9× in the browser's worker, a crowded planet
+ * 2.5–3× headless): for the estimate before one has been run
+ */
 export const FAST_GAIN = 2.5;
 
-/** Step `w` on by `seconds` of sim time, in steps of `dt` (FAST_STEP for a fast pass). `onProgress(fraction)`
- *  is called every `every` steps; `stop()` returning true ends the run early (the world is left at a clean
- *  step boundary). */
+/**
+ * Step `w` on by `seconds` of sim time, in steps of `dt` (FAST_STEP for a fast pass). `onProgress(fraction)`
+ * is called every `every` steps; `stop()` returning true ends the run early (the world is left at a clean
+ * step boundary).
+ *
+ * @param w - The world.
+ * @param seconds - How long, in sim seconds.
+ * @param onProgress - Called with the fraction done.
+ * @param stop - Ends the run early when it returns true.
+ * @param every - How many steps between progress calls.
+ * @param dt - The step, in seconds.
+ */
 export function runFor(w: World, seconds: number, onProgress?: (f: number) => void, stop?: () => boolean, every = 2000, dt = STEP): void {
   const n = Math.max(0, Math.round(seconds / dt));
   for (let i = 0; i < n; i++) {
@@ -46,8 +57,13 @@ export function runFor(w: World, seconds: number, onProgress?: (f: number) => vo
   onProgress?.(1);
 }
 
-/** Move `from`'s dynamic state into `into` (same seed — same terrain), keeping `into`'s identity so
- *  a view holding it (and its landscape) carries on without rebuilding. */
+/**
+ * Move `from`'s dynamic state into `into` (same seed — same terrain), keeping `into`'s identity so
+ * a view holding it (and its landscape) carries on without rebuilding.
+ *
+ * @param into - The world to keep.
+ * @param from - The world whose state it takes.
+ */
 export function adoptWorld(into: World, from: World): void {
   if (into.seed !== from.seed) throw new Error('adoptWorld: worlds with different seeds');
   into.time = from.time;
@@ -80,6 +96,10 @@ export function adoptWorld(into: World, from: World): void {
   into.buckets = new Map();
 }
 
+/**
+ * What happened over a pass of time: births and deaths by cause, species that arose and died out, and the
+ * rest the chronicle card shows.
+ */
 export interface Chronicle {
   seconds: number;
   born: number;
@@ -106,7 +126,12 @@ export interface Chronicle {
   fast?: boolean;
 }
 
-/** What changed between two snapshots of a world's tallies and species list. */
+/**
+ * What changed between two snapshots of a world's tallies and species list.
+ *
+ * @param after - The later snapshot.
+ * @returns The chronicle.
+ */
 export function chronicle(before: { time: number; tally: World['tally']; species: { id: number; name: string; extinctAt: number | null }[]; pop: number }, after: World): Chronicle {
   const known = new Set(before.species.map((s) => s.id));
   const extinctBefore = new Set(before.species.filter((s) => s.extinctAt !== null).map((s) => s.id));
@@ -132,7 +157,12 @@ export function chronicle(before: { time: number; tally: World['tally']; species
   };
 }
 
-/** A snapshot `chronicle` can compare against later. */
+/**
+ * A snapshot `chronicle` can compare against later.
+ *
+ * @param w - The world.
+ * @returns The snapshot.
+ */
 export function snapshotForChronicle(w: World): Parameters<typeof chronicle>[0] {
   return {
     time: w.time,

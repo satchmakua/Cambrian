@@ -5,7 +5,7 @@
  * swimming, aloft), the rest as the valley's markers, and none that the planet hides behind its horizon.
  * The simulation steps at 20 Hz; each body eases toward where it has it, along the sphere.
  */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { type ReactElement, useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
 import * as THREE from 'three';
 import { CreatureMesh } from '../../viewer/CreatureMesh';
@@ -24,12 +24,17 @@ import { getQuality } from '../../ui/settings';
 import { AIRBORNE, bodyOf, COURT_TIME, growthOf, type Creature, type World } from '../../sim/world';
 import { cross, dot, normalize, tangent, type Vec3 } from '../../sim/sphere';
 
-/** how many are drawn whole and how many as markers, this moment (for the HUD), and how many are near enough to
- *  be drawn whole (some of them markers while their bodies are made ready: admit.ts) */
+/**
+ * how many are drawn whole and how many as markers, this moment (for the HUD), and how many are near enough
+ * to
+ * be drawn whole (some of them markers while their bodies are made ready: admit.ts)
+ */
 export const CAST = { bodies: 0, markers: 0, near: 0 };
 
-/** the valley's lines: bodies within 80 bu (× the creature-detail option), 90 at most, judged every 0.4 s,
- *  and kept 15% past the line (world/WorldScene.tsx) */
+/**
+ * the valley's lines: bodies within 80 bu (× the creature-detail option), 90 at most, judged every 0.4 s,
+ * and kept 15% past the line (world/WorldScene.tsx)
+ */
 const MARKER_AT = 80;
 const WHOLE_MAX = 90;
 const JUDGE = 0.4;
@@ -49,7 +54,15 @@ const headOf = (c: Creature, at: Vec3): Vec3 => {
   return f[0] || f[1] || f[2] ? f : tangent(at, [1, 0, 0]);
 };
 
-/** Turn `o` to stand up the planet's up at `p`, facing `f` (then pitched and banked, in its own frame). */
+/**
+ * Turn `o` to stand up the planet's up at `p`, facing `f` (then pitched and banked, in its own frame).
+ *
+ * @param o - The object.
+ * @param p - The place.
+ * @param f - The heading.
+ * @param pitch - The pitch, in its own frame.
+ * @param bank - The bank, in its own frame.
+ */
 function faceOn(o: THREE.Object3D, p: Vec3, f: Vec3, pitch = 0, bank = 0): void {
   const x = cross(p, f);
   BASIS.makeBasis(VX.set(x[0], x[1], x[2]), VY.set(p[0], p[1], p[2]), VZ.set(f[0], f[1], f[2]));
@@ -57,16 +70,31 @@ function faceOn(o: THREE.Object3D, p: Vec3, f: Vec3, pitch = 0, bank = 0): void 
   if (pitch || bank) o.quaternion.multiply(TILT.setFromEuler(EULER.set(pitch, 0, bank, 'YXZ')));
 }
 
-/** Is `at` above the planet's horizon from the camera at `cam`? (the angle between them against the two
- *  horizons' angles; the ground's hills are not counted) */
+/**
+ * Is `at` above the planet's horizon from the camera at `cam`? (the angle between them against the two
+ * horizons' angles; the ground's hills are not counted)
+ *
+ * @param R - The planet's radius.
+ * @param at - The point.
+ * @param cam - The camera's position.
+ * @returns True when it is.
+ */
 export function inSight(R: number, at: THREE.Vector3, cam: THREE.Vector3): boolean {
   const ra = at.length(), rc = cam.length();
   const between = Math.acos(Math.max(-1, Math.min(1, at.dot(cam) / (ra * rc))));
   return between < Math.acos(Math.min(1, R / rc)) + Math.acos(Math.min(1, R / Math.max(R, ra + 1))) + 0.002;
 }
 
-/** Who is near enough to be drawn whole: in sight, the nearest 90 (and the one followed, wherever it is),
- *  nearest first, with the body each wears. */
+/**
+ * Who is near enough to be drawn whole: in sight, the nearest 90 (and the one followed, wherever it is),
+ * nearest first, with the body each wears.
+ *
+ * @param w - The world.
+ * @param R - The planet's radius.
+ * @param cam - The camera's position.
+ * @param was - Those drawn whole now.
+ * @param follow - The followed creature's id, or null.
+ */
 function nearList(w: World, R: number, cam: THREE.Vector3, was: ReadonlySet<number>, follow: number | null): Near[] {
   const r = MARKER_AT * getQuality().lod;
   const within: { c: Creature; d: number }[] = [];
@@ -86,9 +114,11 @@ const AHEAD_AT = new THREE.Vector3();
 
 const youngOf = (c: Creature) => c.age < c.traits.maturity * JUVENILE_UNTIL;
 
-/** The cast: `selected`, the creature looked at (always drawn whole, wherever it is), and `onPick`, a body
- *  clicked. */
-export function PlanetCast({ world, R, selected, onPick }: { world: World; R: number; selected: number | null; onPick: (id: number) => void }) {
+/**
+ * The cast: `selected`, the creature looked at (always drawn whole, wherever it is), and `onPick`, a body
+ * clicked.
+ */
+export function PlanetCast({ world, R, selected, onPick }: { world: World; R: number; selected: number | null; onPick: (id: number) => void }): ReactElement {
   const camera = useThree((st) => st.camera);
   const sel = useRef(selected);
   sel.current = selected;
@@ -282,8 +312,10 @@ const MARKER_MAX = 2048;
 const MARK = new THREE.Object3D();
 const MARK_C = new THREE.Color();
 
-/** Every living creature not drawn whole and in sight, as the valley's marker: a low, long shape in its own
- *  colours, its size, on the ground or in the air where it is, facing the way it faces. */
+/**
+ * Every living creature not drawn whole and in sight, as the valley's marker: a low, long shape in its own
+ * colours, its size, on the ground or in the air where it is, facing the way it faces.
+ */
 function Markers({ world, R, near }: { world: World; R: number; near: { current: ReadonlySet<number> } }) {
   const ref = useRef<THREE.InstancedMesh>(null);
   const camera = useThree((st) => st.camera);

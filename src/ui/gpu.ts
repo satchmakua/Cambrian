@@ -12,6 +12,10 @@
  */
 import { SAFE, useSettings } from './settings';
 
+/**
+ * What was learned of the browser's renderer: its name, whether there is WebGL, and whether it draws in
+ * software.
+ */
 export interface GpuInfo {
   /** the renderer's own name ('' when it cannot be read) */
   renderer: string;
@@ -21,15 +25,24 @@ export interface GpuInfo {
   software: boolean;
 }
 
-/** Is this renderer's name a software one? (Chrome's SwiftShader, Mesa's llvmpipe and softpipe,
- *  Windows' Basic Render Driver, and anything that says so itself.) */
+/**
+ * Is this renderer's name a software one? (Chrome's SwiftShader, Mesa's llvmpipe and softpipe,
+ * Windows' Basic Render Driver, and anything that says so itself.)
+ *
+ * @param name - The renderer's name.
+ * @returns True for a software renderer.
+ */
 export function isSoftwareRenderer(name: string): boolean {
   return /swiftshader|llvmpipe|softpipe|software|basic render/i.test(name);
 }
 
 let cached: GpuInfo | null = null;
 
-/** Asked once, of a throwaway 1×1 context that is given straight back (about 10 ms), then remembered. */
+/**
+ * Asked once, of a throwaway 1×1 context that is given straight back (about 10 ms), then remembered.
+ *
+ * @returns The renderer's info.
+ */
 export function gpuInfo(): GpuInfo {
   if (cached) return cached;
   let renderer = '';
@@ -53,7 +66,11 @@ export function gpuInfo(): GpuInfo {
   return cached;
 }
 
-/** What was learned of the renderer, if it has been asked already (this never asks: see gpuInfo). */
+/**
+ * What was learned of the renderer, if it has been asked already (this never asks: see gpuInfo).
+ *
+ * @returns The info, or null.
+ */
 export function knownGpu(): GpuInfo | null {
   return cached;
 }
@@ -63,14 +80,22 @@ export function knownGpu(): GpuInfo | null {
  * rather than a graphics card? A laptop with both draws a browser's pages on the built-in one unless
  * the system says otherwise, and on it the creatures can take seconds a frame where the card draws
  * them at sixty. (Intel's Arc cards, A-series, are cards.)
+ *
+ * @param name - The renderer's name.
+ * @returns True for built-in graphics.
  */
 export function isIntegratedRenderer(name: string): boolean {
   if (/\barc(\(tm\))? a\d/i.test(name)) return false;
   return /\bintel\b|\buhd graphics\b|\biris\b|\bradeon(\(tm\))? graphics\b|\bradeon(\(tm\))? \d{3}m\b|\bradeon vega\b|\bvega \d+ graphics\b/i.test(name);
 }
 
-/** The renderer's name as a person would say it: "AMD Radeon 610M" from Chrome's
- *  "ANGLE (AMD, AMD Radeon(TM) 610M (0x0000164E) Direct3D11 vs_5_0 ps_5_0, D3D11)". */
+/**
+ * The renderer's name as a person would say it: "AMD Radeon 610M" from Chrome's
+ * "ANGLE (AMD, AMD Radeon(TM) 610M (0x0000164E) Direct3D11 vs_5_0 ps_5_0, D3D11)".
+ *
+ * @param name - The renderer's name.
+ * @returns The name.
+ */
 export function rendererName(name: string): string {
   const angle = /^ANGLE \([^,]*, (.+?)(?: \(0x[0-9a-f]+\))?(?: (?:Direct3D|OpenGL|Vulkan|Metal).*)?\)$/i.exec(name);
   const short = (angle ? angle[1] : name).replace(/\((tm|r)\)/gi, '').replace(/\s+/g, ' ').trim();
@@ -81,6 +106,10 @@ export function rendererName(name: string): string {
  * Where the game has found the drawing slow, a line on what draws it — if that is a computer's built-in
  * graphics, which a faster card in the same machine may be standing in for. Null otherwise, and when
  * the renderer has not been asked (this never asks).
+ *
+ * @param info - The renderer's info.
+ * @param userAgent - The browser's user agent.
+ * @returns The line, or null.
  */
 export function slowGpuHint(info: GpuInfo | null = knownGpu(), userAgent = typeof navigator !== 'undefined' ? navigator.userAgent : ''): string | null {
   if (SAFE || !info || info.software || !isIntegratedRenderer(info.renderer)) return null;
@@ -90,8 +119,12 @@ export function slowGpuHint(info: GpuInfo | null = knownGpu(), userAgent = typeo
   return `The browser is drawing with ${rendererName(info.renderer)}, the computer's built-in graphics. If this computer also has a graphics card, ${how}.`;
 }
 
-/** Is 3D to be spared on this visit: safe mode (WebGL is not even asked), or a browser that draws in
- *  software? */
+/**
+ * Is 3D to be spared on this visit: safe mode (WebGL is not even asked), or a browser that draws in
+ * software?
+ *
+ * @returns True when it is.
+ */
 export function noGpu(): boolean {
   return SAFE || gpuInfo().software;
 }
@@ -100,6 +133,8 @@ export function noGpu(): boolean {
  * Before a first canvas, and after the options are reset: where the browser draws without a graphics
  * card the game goes to the Low quality (if the player lets it adjust: see settings). Lowering the
  * options under a canvas that is already up would compile every shader a second time. Returns `noGpu()`.
+ *
+ * @returns Whether 3D is spared (`noGpu()`).
  */
 export function settleGraphics(): boolean {
   if (SAFE) return true;

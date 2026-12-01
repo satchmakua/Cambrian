@@ -2,7 +2,7 @@
  * What grows and lies on a planet's ground, drawn where the simulation has it: each fruit bush (its fruit
  * showing as it ripens and is eaten), each carcass (shrinking as it is eaten and rots), each egg.
  */
-import { useEffect, useMemo, useRef } from 'react';
+import { type ReactElement, useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { heightOn, levelOn, type PlanetGround } from '../../sim/planetGround';
@@ -17,8 +17,15 @@ const VY = new THREE.Vector3();
 const VZ = new THREE.Vector3();
 const C = new THREE.Color();
 
-/** Set `O` standing at the unit vector p, `rise` bu above its ground (or floating, under the water there),
- *  turned `spin` about its up. */
+/**
+ * Set `O` standing at the unit vector p, `rise` bu above its ground (or floating, under the water there),
+ * turned `spin` about its up.
+ *
+ * @param g - The ground.
+ * @param p - The unit vector.
+ * @param rise - How far above its ground.
+ * @param spin - The turn about its up, in radians.
+ */
 function standOn(g: PlanetGround, p: Vec3, rise: number, spin: number): void {
   const f = turn(p, anyTangent(p), spin);
   const x = cross(p, f);
@@ -29,10 +36,15 @@ function standOn(g: PlanetGround, p: Vec3, rise: number, spin: number): void {
 
 const MOST_REMAINS = 512;
 
-/** where a world's sea stands now (bu from its own level: the sea-level lever) */
+/**
+ * where a world's sea stands now (bu from its own level: the sea-level lever)
+ *
+ * @param w - The world.
+ */
 const seaOf = (w: World) => (w.surface as Partial<PlanetSurface>).seaLevel?.() ?? 0;
 
-export function Bushes({ world, ground }: { world: World; ground: PlanetGround }) {
+/** A planet's bushes and their fruit, and its carcasses. */
+export function Bushes({ world, ground }: { world: World; ground: PlanetGround }): ReactElement {
   const plants = world.plants;
   const geos = useMemo(() => ({ bush: new THREE.DodecahedronGeometry(1, 1), berry: new THREE.SphereGeometry(1, 8, 6), carcass: new THREE.SphereGeometry(1, 10, 6), egg: new THREE.SphereGeometry(1, 10, 8) }), []);
   const mats = useMemo(

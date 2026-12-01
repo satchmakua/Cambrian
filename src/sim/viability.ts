@@ -27,6 +27,7 @@ import type { AppendageGene, Genome, SegmentGene } from '../engine/genome';
 /** Below this a body does not survive to be born. */
 export const STILLBORN = 0.25;
 
+/** A body's viability against its line's founder: the score, and what it was charged for. */
 export interface Viability {
   /** 0 (could not live) … 1 (as well made as its line's founder) */
   score: number;
@@ -48,7 +49,12 @@ function coherenceOf(p: Phenotype): number {
 }
 
 const FUSED = new WeakMap<Phenotype, number>();
-/** How many pairs of limb chains have grown into one another (beyond their roots, which meet at the body). */
+/**
+ * How many pairs of limb chains have grown into one another (beyond their roots, which meet at the body).
+ *
+ * @param p - The grown body.
+ * @returns How many pairs.
+ */
 export function fusedChains(p: Phenotype): number {
   const cached = FUSED.get(p);
   if (cached !== undefined) return cached;
@@ -90,7 +96,12 @@ export function fusedChains(p: Phenotype): number {
   return pairs.size;
 }
 
-/** 0..1: how near its limbs' curls run, on average, to the bounds of what a joint can bend. */
+/**
+ * 0..1: how near its limbs' curls run, on average, to the bounds of what a joint can bend.
+ *
+ * @param g - The genome.
+ * @returns The contortion, 0 to 1.
+ */
 export function contortionOf(g: Genome): number {
   const maxP = GENE_BOUNDS.appendage.curlPitch[1], maxY = GENE_BOUNDS.appendage.curlYaw[1];
   let sum = 0, n = 0;
@@ -107,11 +118,18 @@ export function contortionOf(g: Genome): number {
   return n > 0 ? sum / n : 0;
 }
 
-/** A body's viability, measured against its line's first founder (both grown). `plain`, if given, is the
- *  same body with its fins and legs at their kinds' own forms (see AppendageGene.form): coherence and bloat
- *  are read off it. The fin ↔ leg path is a body plan's own way between water and land — a fish on legs
- *  reads as no known plan, yet it is the line's own walking fish, not a misbuilt one — so moving along it
- *  costs nothing here; limbs fused or twisted on the way are still charged, on the body itself. */
+/**
+ * A body's viability, measured against its line's first founder (both grown). `plain`, if given, is the
+ * same body with its fins and legs at their kinds' own forms (see AppendageGene.form): coherence and bloat
+ * are read off it. The fin ↔ leg path is a body plan's own way between water and land — a fish on legs
+ * reads as no known plan, yet it is the line's own walking fish, not a misbuilt one — so moving along it
+ * costs nothing here; limbs fused or twisted on the way are still charged, on the body itself.
+ *
+ * @param p - The grown body.
+ * @param founder - Its line's first founder, grown.
+ * @param plain - The body with its fins and legs at their kinds' own forms.
+ * @returns The viability.
+ */
 export function viabilityOf(p: Phenotype, founder: Phenotype, plain: Phenotype = p): Viability {
   const g = p.genomeRef, fg = founder.genomeRef;
   const coherenceDrop = Math.max(0, coherenceOf(founder) - coherenceOf(plain));

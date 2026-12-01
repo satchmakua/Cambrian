@@ -10,15 +10,26 @@ import { nearestTree, standsOf } from './stands';
 import { AIRBORNE, canStand, GRID_CELL, growthOf, isNight, SPATIAL, type Creature, type Plant, type World } from './model';
 import type { Ground, Surface } from './surface';
 
-/** A valley's ground, by its seed: its terrain, its surface, how many cells its fields run across (the
- *  valley's own viewer draws its grass by them), and its bushes: up to 170, thrown over the middle of the
- *  square. */
+/**
+ * A valley's ground, by its seed: its terrain, its surface, how many cells its fields run across (the
+ * valley's own viewer draws its grass by them), and its bushes: up to 170, thrown over the middle of the
+ * square.
+ *
+ * @param seed - The valley's seed.
+ * @returns The ground.
+ */
 export function makeValley(seed: number): Ground {
   const terrain = makeTerrain(seed);
   const surface = valleySurface(terrain);
   return { terrain, surface, gridN: Math.ceil(terrain.size / GRID_CELL), bushes: { most: 170, tries: 8000, place: (rng) => surface.anywhere(rng, 0.94) } };
 }
 
+/**
+ * A valley's `Surface`: a square of terrain with a lake and a river, where bodies stand, wade and swim.
+ *
+ * @param terrain - The valley's terrain.
+ * @returns The surface.
+ */
 export function valleySurface(terrain: Terrain): Surface {
   const size = terrain.size;
   const gridN = Math.ceil(size / GRID_CELL);
@@ -219,9 +230,11 @@ function bucketKey(x: number, z: number): number {
   return (Math.floor(x / SPATIAL) + 1000) * 4096 + (Math.floor(z / SPATIAL) + 1000);
 }
 
-/** the plants by the square (they never move: a world's are placed once, and a load replaces the
- *  whole list), so a search for cover looks at the few near it — not all 170 for every hunter's prey
- *  and every fleeing animal, every step (a sixth of a year's fast-forward was that scan) */
+/**
+ * the plants by the square (they never move: a world's are placed once, and a load replaces the
+ * whole list), so a search for cover looks at the few near it — not all 170 for every hunter's prey
+ * and every fleeing animal, every step (a sixth of a year's fast-forward was that scan)
+ */
 const PLANT_CELL = 8;
 const PLANT_GRIDS = new WeakMap<Plant[], Map<number, Plant[]>>();
 function plantGrid(plants: Plant[]): Map<number, Plant[]> {
@@ -241,22 +254,40 @@ function plantGrid(plants: Plant[]): Map<number, Plant[]> {
 
 // --- room: bodies do not pass through each other ---------------------------------------------------
 
-/** Two bodies on the ground ease apart once nearer than this share of their radii summed. A bite lands
- *  inside 0.9 of the sum and a mating inside all of it, and the pair engaged in either is let be
- *  anyway (see `engaged`): a long hunter's footprint must never hold its jaws off its prey. */
+/**
+ * Two bodies on the ground ease apart once nearer than this share of their radii summed. A bite lands
+ * inside 0.9 of the sum and a mating inside all of it, and the pair engaged in either is let be
+ * anyway (see `engaged`): a long hunter's footprint must never hold its jaws off its prey.
+ */
 export const ROOM = 0.8;
-/** The share of an overlap eased out each second: over a pass (every other step) the whole of it, up
- *  to ROOM_PUSH — the eye still sees a shuffle, as the actor eases toward where the sim puts it. (At
- *  four a second, grazers drifting into one another as they fed outran it and stood inside each other.) */
+/**
+ * The share of an overlap eased out each second: over a pass (every other step) the whole of it, up
+ * to ROOM_PUSH — the eye still sees a shuffle, as the actor eases toward where the sim puts it. (At
+ * four a second, grazers drifting into one another as they fed outran it and stood inside each other.)
+ */
 export const ROOM_RATE = 10;
-/** A long body's footprint runs down its heading over this share of its length: its trunk, from the
- *  shoulders to the hips (a snout or a tail tip may still pass over a neighbour's). */
+/**
+ * A long body's footprint runs down its heading over this share of its length: its trunk, from the
+ * shoulders to the hips (a snout or a tail tip may still pass over a neighbour's).
+ */
 export const ROOM_SPAN = 0.7;
 /** the closest points of the last `segmentGap` (on the first segment, then the second) */
 export const ROOM_AT = new Float64Array(4);
 
-/** The distance between segments p1 + s·d1 and p2 + t·d2 (s, t in 0..1); the closest points are
- *  left in ROOM_AT. */
+/**
+ * The distance between segments p1 + s·d1 and p2 + t·d2 (s, t in 0..1); the closest points are
+ * left in ROOM_AT.
+ *
+ * @param p1x - The first segment's start, x.
+ * @param p1z - Its start, z.
+ * @param d1x - Its direction, x.
+ * @param d1z - Its direction, z.
+ * @param p2x - The second segment's start, x.
+ * @param p2z - Its start, z.
+ * @param d2x - Its direction, x.
+ * @param d2z - Its direction, z.
+ * @returns The distance.
+ */
 export function segmentGap(p1x: number, p1z: number, d1x: number, d1z: number, p2x: number, p2z: number, d2x: number, d2z: number): number {
   const rx = p1x - p2x, rz = p1z - p2z;
   const A = d1x * d1x + d1z * d1z, E = d2x * d2x + d2z * d2z, F = d2x * rx + d2z * rz;
@@ -288,14 +319,25 @@ export function segmentGap(p1x: number, p1z: number, d1x: number, d1z: number, p
   return Math.hypot(ROOM_AT[0] - ROOM_AT[2], ROOM_AT[1] - ROOM_AT[3]);
 }
 
-/** A creature's footprint: its trunk, a segment out along its heading both ways by `half`, `r` round. */
+/**
+ * A creature's footprint: its trunk, a segment out along its heading both ways by `half`, `r` round.
+ *
+ * @param c - The creature.
+ * @returns The half-length and the radius, in bu.
+ */
 export function footprintOf(c: Creature): { half: number; r: number } {
   const g = growthOf(c);
   const r = c.traits.radius * g;
   return { half: Math.max(0, c.traits.length * g * ROOM_SPAN * 0.5 - r), r };
 }
 
-/** How far apart two creatures' footprints are, less the room they keep (negative: they overlap by that much). */
+/**
+ * How far apart two creatures' footprints are, less the room they keep (negative: they overlap by that much).
+ *
+ * @param a - One creature.
+ * @param b - The other.
+ * @returns The gap, in bu.
+ */
 function footprintGap(a: Creature, b: Creature): number {
   const fa = footprintOf(a), fb = footprintOf(b);
   const ax = Math.sin(a.heading) * fa.half, az = Math.cos(a.heading) * fa.half;
@@ -303,13 +345,21 @@ function footprintGap(a: Creature, b: Creature): number {
   return segmentGap(a.x - ax, a.z - az, 2 * ax, 2 * az, b.x - bx, b.z - bz, 2 * bx, 2 * bz) - ROOM * (fa.r + fb.r);
 }
 
-/** A hunter at its prey's throat, or a pair courting: close is the point. */
+/**
+ * A hunter at its prey's throat, or a pair courting: close is the point.
+ *
+ * @param a - One creature.
+ * @param b - The other.
+ * @returns True when they are.
+ */
 export function engaged(a: Creature, b: Creature): boolean {
   return ((a.action === 'hunt' || a.action === 'mate') && a.target === b.id) || ((b.action === 'hunt' || b.action === 'mate') && b.target === a.id);
 }
 
-/** keepRoom's per-step scratch: each body on the ground, its trunk's half-vector, the room it keeps
- *  and its weight, and the box round it (grown as the valley fills, never shrunk) */
+/**
+ * keepRoom's per-step scratch: each body on the ground, its trunk's half-vector, the room it keeps
+ * and its weight, and the box round it (grown as the valley fills, never shrunk)
+ */
 const RS = {
   c: [] as Creature[],
   hx: new Float64Array(64), hz: new Float64Array(64), r: new Float64Array(64), m: new Float64Array(64),
@@ -321,8 +371,10 @@ function roomScratch(n: number): void {
   const len = Math.max(n, RS.hx.length * 2);
   for (const k of ['hx', 'hz', 'r', 'm', 'x0', 'x1', 'z0', 'z1', 'keys'] as const) RS[k] = new Float64Array(len);
 }
-/** the sort key's index field: a box's west edge in 1/64 bu, then its body's index below it (a numeric
- *  sort of plain numbers, several times faster than sorting indices through a comparator) */
+/**
+ * the sort key's index field: a box's west edge in 1/64 bu, then its body's index below it (a numeric
+ * sort of plain numbers, several times faster than sorting indices through a comparator)
+ */
 const ROOM_IDX = 4096;
 /** the pass runs every other step, over both steps' time */
 export const ROOM_EVERY = 2;
@@ -334,6 +386,13 @@ export const ROOM_PUSH = 0.5;
  * step): well clear of the waterline, a push of ROOM_PUSH can't carry it across where it may stand
  * (a bu of height to spare, against banks no steeper than one in one), and the terrain — fractal
  * noise and the river's course, the dearest thing in the pass — goes unsampled.
+ *
+ * @param w - The world.
+ * @param c - The creature.
+ * @param terrain - The valley's terrain.
+ * @param x - The x, in bu.
+ * @param z - The z, in bu.
+ * @returns True when it may.
  */
 function mayStand(w: World, c: Creature, terrain: Terrain, x: number, z: number): boolean {
   if (!inBounds(terrain, x, z)) return false;
@@ -354,6 +413,10 @@ function mayStand(w: World, c: Creature, terrain: Terrain, x: number, z: number)
  * The pairs are found by sweep and prune (each body's box, sorted by its west edge, against the boxes
  * that start before its east edge ends): a body meets only the few it could touch, so a valley of a
  * hundred and fifty costs about what thirty did.
+ *
+ * @param w - The world.
+ * @param dt - The step, in seconds.
+ * @param terrain - The valley's terrain.
  */
 function keepRoom(w: World, dt: number, terrain: Terrain): void {
   if (w.stepCount % ROOM_EVERY) return;

@@ -10,6 +10,7 @@ import { prebuildSkin, prebuildWing, skinKey, wingsBuilt } from '../viewer/Creat
 import { hasGeometry, keepUnused } from '../viewer/geometryCache';
 import { hasRigTemplate, rigTemplate } from '../viewer/rig';
 
+/** A fineness of the world's skin: far, low or high. */
 export type Skin = 'far' | 'low' | 'high';
 
 /** the geometry cache's key for each fineness of the World's (uncarved, hybrid) skin */
@@ -22,8 +23,15 @@ export const SKIN_KEY: Record<Skin, string> = {
 const QUEUES: Record<Skin, Phenotype[]> = { far: [], low: [], high: [] };
 const WAITING: Record<Skin, Map<Phenotype, Set<() => void>>> = { far: new Map(), low: new Map(), high: new Map() };
 
-/** Ask for a body's skin at a fineness: `onReady` is called once it is built (at once, if it already
- *  is). Returns a function that withdraws the request — a skin nobody waits for is never built. */
+/**
+ * Ask for a body's skin at a fineness: `onReady` is called once it is built (at once, if it already
+ * is). Returns a function that withdraws the request — a skin nobody waits for is never built.
+ *
+ * @param p - The grown body.
+ * @param q - The fineness.
+ * @param onReady - Called once it is built.
+ * @returns A function that withdraws the request.
+ */
 export function requestSkin(p: Phenotype, q: Skin, onReady: () => void): () => void {
   if (hasGeometry(p, SKIN_KEY[q])) {
     onReady();
@@ -38,7 +46,12 @@ export function requestSkin(p: Phenotype, q: Skin, onReady: () => void): () => v
   return () => set!.delete(onReady);
 }
 
-/** Build the next queued skin of a fineness, if anyone still wants it. Returns whether one was built. */
+/**
+ * Build the next queued skin of a fineness, if anyone still wants it. Returns whether one was built.
+ *
+ * @param q - The fineness.
+ * @returns True when one was built.
+ */
 export function buildNext(q: Skin): boolean {
   while (QUEUES[q].length) {
     const p = QUEUES[q].shift()!;
@@ -59,23 +72,38 @@ const AHEAD_KEEP_MS = 10_000;
 /** a frame's budget for building while bodies near the camera wait to be let in (ms) */
 const WAITING_MS = 10;
 
-/** Is a body ready to be drawn whole with nothing heavy built in its first render: its rig's template made,
- *  its wings built, and a skin of some fineness to wear? (See admit.ts.) */
+/**
+ * Is a body ready to be drawn whole with nothing heavy built in its first render: its rig's template made,
+ * its wings built, and a skin of some fineness to wear? (See admit.ts.)
+ *
+ * @param p - The grown body.
+ * @returns True when it is.
+ */
 export function bodyReady(p: Phenotype): boolean {
   return hasRigTemplate(p) && wingsBuilt(p) && bestBuilt(p, 'far') !== null;
 }
 
 const AHEAD: Record<'near' | 'next', Phenotype[]> = { near: [], next: [] };
 
-/** The bodies to make ready, nearest first: `near`, those the camera has come up to (markers until they are
- *  ready), and `next`, those it is on its way to. Each call replaces that list. */
+/**
+ * The bodies to make ready, nearest first: `near`, those the camera has come up to (markers until they are
+ * ready), and `next`, those it is on its way to. Each call replaces that list.
+ *
+ * @param which - Which list.
+ * @param ps - The bodies, nearest first.
+ */
 export function prepareBodies(which: 'near' | 'next', ps: Phenotype[]): void {
   AHEAD[which] = ps;
 }
 
-/** One step toward making the first body not yet ready ready: its rig's template, some of one of its wings
- *  (laid to the flank a few dozen vertices at a time, until `over()`), or its distant skin. Returns whether a
- *  step was taken. */
+/**
+ * One step toward making the first body not yet ready ready: its rig's template, some of one of its wings
+ * (laid to the flank a few dozen vertices at a time, until `over()`), or its distant skin. Returns whether a
+ * step was taken.
+ *
+ * @param over - Returns true when the time is up.
+ * @returns True when a step was taken.
+ */
 export function prepareNext(over: () => boolean = () => true): boolean {
   for (const list of [AHEAD.near, AHEAD.next]) {
     while (list.length) {
@@ -101,6 +129,9 @@ export function prepareNext(over: () => boolean = () => true): boolean {
  * quickly on a fast machine without ever stalling a frame for long on a slow one. Bodies waiting to be let
  * in go first (see prepareNext); then the distant skins: the cheapest, and they get a newcomer out of its
  * capsule kit. Then, on a frame with nothing else to build, at most one fine skin (3–4x a plain one's cost).
+ *
+ * @param budgetMs - The frame's budget, in ms.
+ * @param clock - The clock, in ms.
  */
 export function buildSkins(budgetMs = 6, clock: () => number = () => performance.now()): void {
   const t0 = clock();
@@ -113,14 +144,25 @@ export function buildSkins(budgetMs = 6, clock: () => number = () => performance
   if (!built) buildNext('high');
 }
 
-/** The fineness nearest the wanted one that is already built (null: none — the capsule kit). */
+/**
+ * The fineness nearest the wanted one that is already built (null: none — the capsule kit).
+ *
+ * @param p - The grown body.
+ * @param want - The fineness wanted.
+ * @returns The fineness, or null.
+ */
 export function bestBuilt(p: Phenotype, want: Skin): Skin | null {
   if (hasGeometry(p, SKIN_KEY[want])) return want;
   const others = want === 'far' ? (['low', 'high'] as const) : want === 'low' ? (['far', 'high'] as const) : (['low', 'far'] as const);
   return others.find((q) => hasGeometry(p, SKIN_KEY[q])) ?? null;
 }
 
-/** The skin a body's distance calls for when nothing asks for the fine one. */
+/**
+ * The skin a body's distance calls for when nothing asks for the fine one.
+ *
+ * @param distant - Whether the body is far off.
+ * @returns The skin.
+ */
 export const plainSkin = (distant: boolean): Skin => (distant ? 'far' : 'low');
 
 /** A standing order for a body that is not being worn yet (a youngster's adult shape): see `skinOrder`. */
@@ -138,6 +180,10 @@ export interface SkinOrder {
  * the order was once pinned to the fineness wanted when it was made, and a fine skin asked for while
  * the camera sat on a youngster was still built — a tenth of a second in one frame — after the camera
  * had left, for an animal that then wore thirty thousand triangles a field away.
+ *
+ * @param p - The grown body.
+ * @param onReady - Called once it has a skin.
+ * @returns The order.
  */
 export function skinOrder(p: Phenotype, onReady: () => void): SkinOrder {
   let at: Skin | null = null;

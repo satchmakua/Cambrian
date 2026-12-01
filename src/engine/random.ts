@@ -23,6 +23,7 @@ import {
   type PatternType,
 } from './genome';
 
+/** Which symmetry `randomGenome` draws: `auto` lets the seed choose. */
 export type SymmetryMode = 'auto' | 'bilateral' | 'radial';
 type Rg = readonly [number, number];
 
@@ -50,8 +51,10 @@ interface Morpho {
   legPairs?: readonly number[]; // bilateral only
   legLen?: Rg; // ×girth
   legThick?: Rg; // ×girth
-  /** fixed length/thickness multipliers on the HIND and FORE pairs of a quadruped (a frog's springing
-   *  haunches and short arms) — constants, so they cost no random draw */
+  /**
+   * fixed length/thickness multipliers on the HIND and FORE pairs of a quadruped (a frog's springing
+   * haunches and short arms) — constants, so they cost no random draw
+   */
   hindLeg?: readonly [number, number];
   foreLeg?: readonly [number, number];
   legAz?: Rg; // sprawl azimuth (4.7 ≈ straight down) — overrides the posture's default
@@ -62,17 +65,21 @@ interface Morpho {
   //                shank and ankle stay stout)
   posture?: Posture; // leg stance (§6.1): sprawling / digitigrade / plantigrade / hooved / upright
   legTerm?: readonly Terminal[];
-  /** the cut of a feathered leg's clawed foot (viewer/feet TALONED): under 0.6 the thin perching toes
-   *  every bird had; over it a bird of prey's — stout spread toes ending in long hooked talons */
+  /**
+   * the cut of a feathered leg's clawed foot (viewer/feet TALONED): under 0.6 the thin perching toes
+   * every bird had; over it a bird of prey's — stout spread toes ending in long hooked talons
+   */
   legStyle?: Rg;
   wings?: number;
   arms?: number; // prob of a forward-reaching grasping arm pair (primate)
   claws?: number; // prob of a pair of CHELIPEDS — a crab's big claws, held out in front (see cheliped)
   dorsal?: number;
   pectoral?: number;
-  /** false: the pectoral pair is drawn and then left off (so no other gene of the plan moves). On a body
-   *  that stands on four legs under a pair of wings, a fin on each flank was a pale shard stuck to the
-   *  ribs, its rays a row of needles out of the side. */
+  /**
+   * false: the pectoral pair is drawn and then left off (so no other gene of the plan moves). On a body
+   * that stands on four legs under a pair of wings, a fin on each flank was a pale shard stuck to the
+   * ribs, its rays a row of needles out of the side.
+   */
   flankFins?: false;
   anal?: number; // prob of an anal fin: a keel under the rear of a fish's body, opposite the dorsal
   pelvic?: number; // prob of a pair of pelvic fins under the belly (a bony fish's)
@@ -81,9 +88,11 @@ interface Morpho {
   pectoralAz?: Rg; // pectoral-fin azimuth — default [3.25, 3.6] (out from low on the flank, a shark's planes);
   //                  nearer 3.9 they point down-and-out
   pectoralEl?: Rg; // …and how far they sweep back (rad) — default [-0.38, -0.2]; a resting fish lays them back (≈ -0.9)
-  /** the cut of the fins (viewer/wings finCutOf): under 0.3 the plain fin every finned body had;
-   *  0.3–0.6 a bony fish's (a long low sail down the back, a forked tail, round paddles);
-   *  over 0.6 a shark's (a tall raked blade, a tail with a long upper lobe, long swept planes) */
+  /**
+   * the cut of the fins (viewer/wings finCutOf): under 0.3 the plain fin every finned body had;
+   * 0.3–0.6 a bony fish's (a long low sail down the back, a forked tail, round paddles);
+   * over 0.6 a shark's (a tall raked blade, a tail with a long upper lobe, long swept planes)
+   */
   finStyle?: Rg;
   gillStyle?: number; // 0 a bony fish's gill cover (one curved edge) … 0.5 a rake of bars … 1 a shark's row of slits
   headLinks?: number; // a plain head's link count (else the cranial archetype's): 3 runs out a long pointed snout
@@ -91,9 +100,11 @@ interface Morpho {
   mouthEl?: Rg; // …and how far it turns down there (rad: 1.2 looks ahead, 0.5 at the floor)
   mouthSize?: Rg; // × the mouth's usual size (a bird of prey's bill is a big part of its face)
   wingSize?: Rg; // × the wing's usual size (a dragon's are sails, not the fins on a flying fish)
-  /** the cut of a folded feathered wing (viewer/wings LONG_WING): under 0.6 the short leaf every bird
-   *  had, laid level along the flank; over it a bird of prey's long wing, from the top of the
-   *  shoulders down the line of the back to the tail */
+  /**
+   * the cut of a folded feathered wing (viewer/wings LONG_WING): under 0.6 the short leaf every bird
+   * had, laid level along the flank; over it a bird of prey's long wing, from the top of the
+   * shoulders down the line of the back to the tail
+   */
   wingStyle?: Rg;
   wingSegs?: number; // the wing arm's link count (else 1–2): a long wing's upper arm, forearm and hand
   stalkLen?: Rg; // × an eye stalk's usual length (a slug's are short feelers, not a pair of antlers)
@@ -112,18 +123,23 @@ interface Morpho {
   tailCurl?: Rg; // tail per-link pitch (POSITIVE curls it up, negative lets it sag: a tail grown back
   //               from the rump has its frame turned ~180° about X) — default [-0.1, 0.15]
   tailTaper?: Rg; // per-link radius ratio — default [0.62, 0.82]; a reptile's heavy tail tapers slowly
-  /** a plain tail's cut (else [0, 0.4]: round, tapering to a point). From grow's BRUSH_STYLE up to its
-   *  SCULL_STYLE it is a BRUSH (a fox's: slim at the root, bushy down its middle, drawn to a point —
-   *  see brushProfile); from SCULL_STYLE a crocodile's sculling tail — deep, flattened side to side
-   *  toward its tip, and crested with scutes that run on up the back (viewer/scutes) */
+  /**
+   * a plain tail's cut (else [0, 0.4]: round, tapering to a point). From grow's BRUSH_STYLE up to its
+   * SCULL_STYLE it is a BRUSH (a fox's: slim at the root, bushy down its middle, drawn to a point —
+   * see brushProfile); from SCULL_STYLE a crocodile's sculling tail — deep, flattened side to side
+   * toward its tip, and crested with scutes that run on up the back (viewer/scutes)
+   */
   tailStyle?: Rg;
   tailAz?: Rg; // tail exit azimuth around the rump (4.71 = underside, 1.57 = the back) — default [4.4, 5.0];
   //              an upright trunk's rump points at the ground, so a monkey's tail leaves from its back
   neck?: Rg; // a neck between trunk and head: its girth ×body girth (absent ⇒ the head sits on the shoulders)
   neckLinks?: readonly [number, number]; // neck length in links (default [1, 1])
   neckLift?: Rg; // per-link upward bend of the neck (rad, negative = up) — default [-0.15, -0.05]
-  /** a neck's link-to-link taper (a constant: no draw) — default 0.96; a deer's neck is deep where it leaves the
-   *  shoulders and slim at the throat (at 0.96 it was one even tube the head's own width: a llama's) */
+  /**
+   * a neck's link-to-link taper (a constant: no draw) — default 0.96; a deer's neck is deep where it leaves
+   * the
+   * shoulders and slim at the throat (at 0.96 it was one even tube the head's own width: a llama's)
+   */
   neckTaper?: number;
   neckDeep?: number; // a neck link's depth ×its own width — default 1.08 (a round neck, a little deep); a
   //                    crocodile's is flat like its back and its head (round, it stood up between the two as
@@ -151,29 +167,41 @@ interface Morpho {
   armSegs?: number; // the arm's link count (else 3 or 4 by the draw): an ape's is a shoulder, an elbow and a fist (on
   //                   four the forearm broke again above the wrist); a theropod's small arm is upper arm, forearm, hand
   horns?: number;
-  /** where along a plain head the horns root (0 = the cranium) — default mid-head, which on a head of
-   *  two links is its SNOUT: a pair of horns stood on the tip of the nose like a stalk. A constant: no draw. */
+  /**
+   * where along a plain head the horns root (0 = the cranium) — default mid-head, which on a head of
+   * two links is its SNOUT: a pair of horns stood on the tip of the nose like a stalk. A constant: no draw.
+   */
   hornT?: number;
-  /** the horns' azimuth round the skull (π/2 = straight up) — default [1.0, 1.7], which reaches the
-   *  midline and past it: on a narrow skull the pair merged into one forked stub. Nearer 1.0 they stand
-   *  apart on the upper corners of the head. */
+  /**
+   * the horns' azimuth round the skull (π/2 = straight up) — default [1.0, 1.7], which reaches the
+   * midline and past it: on a narrow skull the pair merged into one forked stub. Nearer 1.0 they stand
+   * apart on the upper corners of the head.
+   */
   hornAz?: Rg;
-  /** the horns' tilt along the skull (+ forward, − back) — default [0.3, 0.7], forward: on a dragon they
-   *  stood up off the crown like a pair of ears. Swept back they run on from the skull's line. */
+  /**
+   * the horns' tilt along the skull (+ forward, − back) — default [0.3, 0.7], forward: on a dragon they
+   * stood up off the crown like a pair of ears. Swept back they run on from the skull's line.
+   */
   hornEl?: Rg;
-  /** a horn's link count and its length × the drawn one (constants: no draw) — an antelope's or a goat's horns
-   *  run on past its crown, near the length of its head (on one link a horn was drawn 3.6 tip-radii long
-   *  whatever its gene said: two stubs) */
+  /**
+   * a horn's link count and its length × the drawn one (constants: no draw) — an antelope's or a goat's horns
+   * run on past its crown, near the length of its head (on one link a horn was drawn 3.6 tip-radii long
+   * whatever its gene said: two stubs)
+   */
   hornSegs?: number;
   hornLong?: number;
   spines?: number;
   frill?: number;
-  /** 'head': the frill fans out from the back of the SKULL (a frilled lizard's ruff, a lion's mane)
-   *  instead of round the trunk, where on a long four-legged body it stood across the middle of the
-   *  back like a tutu and cut the animal in two. The part is moved once the head exists: no draw. */
+  /**
+   * 'head': the frill fans out from the back of the SKULL (a frilled lizard's ruff, a lion's mane)
+   * instead of round the trunk, where on a long four-legged body it stood across the middle of the
+   * back like a tutu and cut the animal in two. The part is moved once the head exists: no draw.
+   */
   frillAt?: 'head';
-  /** 'head': the gill cover is the back of the SKULL, the pectoral pair hung just behind it (a bony fish's
-   *  shoulder girdle is braced on its skull). Both parts are moved once the head exists: no draw. */
+  /**
+   * 'head': the gill cover is the back of the SKULL, the pectoral pair hung just behind it (a bony fish's
+   * shoulder girdle is braced on its skull). Both parts are moved once the head exists: no draw.
+   */
   gillAt?: 'head';
   antennae?: number;
   ears?: number; // prob of a pair of ears (M23)
@@ -188,17 +216,22 @@ interface Morpho {
   headWide?: Rg; // head width ×girth (broad skull > 1) — default [0.85, 1.15]
   headDome?: Rg; // head height ×girth (domed cranium > 1, flat < 1) — default [0.78, 1.3]
   head?: number; // default 0.9
-  /** an ARTHROPOD body of tagmata: the trunk is a legless ABDOMEN, the legs ride a thorax ahead of it
-   *  (an insect then grows a head on the thorax; a spider's cephalothorax IS its head) — see compileArthropod */
+  /**
+   * an ARTHROPOD body of tagmata: the trunk is a legless ABDOMEN, the legs ride a thorax ahead of it
+   * (an insect then grows a head on the thorax; a spider's cephalothorax IS its head) — see compileArthropod
+   */
   tagmata?: 'insect' | 'spider';
   thorax?: Rg; // thorax / cephalothorax girth ×the abdomen's — default [0.6, 0.72]
   thoraxLong?: Rg; // its length ×its girth — default [1.1, 1.3]
   eyeStyle?: Rg; // 0 round … 1 glowing
   eyeCount?: readonly number[];
-  /** how many of the eye pairs drawn on a plain head it keeps (the rest are drawn all the same, so no later gene
-   *  moves): grow seats every pair on the same node of the head, at the same elevation, so a second pair
-   *  lands straight above the first and half over it — a chimera's four eyes were two holes punched one
-   *  over the other on each side of its head */
+  /**
+   * how many of the eye pairs drawn on a plain head it keeps (the rest are drawn all the same, so no later
+   * gene
+   * moves): grow seats every pair on the same node of the head, at the same elevation, so a second pair
+   * lands straight above the first and half over it — a chimera's four eyes were two holes punched one
+   * over the other on each side of its head
+   */
   eyePairs?: number;
   eyeAz?: Rg; // placement (1.0 up-fwd, ~0.3 side, ~1.6 top — but a PAIR near 1.57 merges on the midline)
   eyeEl?: Rg; // forward tilt of the eyes: ~1.1 forward (cat, ape) … ~0.6 lateral (deer, mouse) … ~0.25 a fish's
@@ -213,11 +246,15 @@ interface Morpho {
   spineSize?: Rg; // × a back spine's usual length and girth
   legYaw?: number; // every leg's sideways bend per joint (rad; else a small draw either way): 0 keeps a strider's
   //                   legs in the fore-aft plane, its feet under its hips
-  /** a MYRIAPOD: the trunk has one link — one ring — to each leg pair, the pairs running its whole
-   *  length (see grow isRinged). Its `repeat` then stands unused. */
+  /**
+   * a MYRIAPOD: the trunk has one link — one ring — to each leg pair, the pairs running its whole
+   * length (see grow isRinged). Its `repeat` then stands unused.
+   */
   ringLegs?: boolean;
-  /** leg length × at the rearmost pair … at the foremost, graded evenly between (a centipede's legs
-   *  lengthen toward its trailing pair) — constants, so they cost no random draw */
+  /**
+   * leg length × at the rearmost pair … at the foremost, graded evenly between (a centipede's legs
+   * lengthen toward its trailing pair) — constants, so they cost no random draw
+   */
   legGrade?: readonly [number, number];
   antennaAz?: Rg; // antenna azimuth on the head — default [1.1, 1.5] (near the crown, where a pair all but meets)
   antennaEl?: Rg; // …how far they reach forward (rad) — default [0.3, 0.6]
@@ -234,10 +271,12 @@ interface Morpho {
   hue?: Rg;
   sat?: Rg;
   light?: Rg;
-  /** markings keep to the body's own hue or a dark umber, like a pelt's, whatever the covering (a
-   *  hawk's barring is its own brown, darker: let loose like a songbird's flash of colour, every
-   *  other hawk wore a violet hood or green bars and read as a parrot; an olive crocodile wore
-   *  violet blotches) */
+  /**
+   * markings keep to the body's own hue or a dark umber, like a pelt's, whatever the covering (a
+   * hawk's barring is its own brown, darker: let loose like a songbird's flash of colour, every
+   * other hawk wore a violet hood or green bars and read as a parrot; an olive crocodile wore
+   * violet blotches)
+   */
   soberMarks?: boolean;
 }
 
@@ -416,7 +455,13 @@ const UNCANNY = MORPHOTYPES.filter((m) => m.cluster === 'uncanny');
 /** Morphotype ids (the attractor names) — used by the morphospace centroids (M11). */
 export const MORPHOTYPE_IDS: readonly string[] = MORPHOTYPES.map((m) => m.id);
 
-/** Compile a specific morphotype by id — for sampling its morphospace centroid. */
+/**
+ * Compile a specific morphotype by id — for sampling its morphospace centroid.
+ *
+ * @param seed - The seed.
+ * @param id - The morphotype's id.
+ * @returns The genome.
+ */
 export function genomeOfMorphotype(seed: number, id: string): Genome {
   const m = MORPHOTYPES.find((x) => x.id === id) ?? MORPHOTYPES[0];
   return compile(mulberry32(seed >>> 0), seed >>> 0, m);
@@ -426,6 +471,14 @@ export function genomeOfMorphotype(seed: number, id: string): Genome {
 // Sampler
 // =============================================================================
 
+/**
+ * A random creature's genome, drawn from the morphotype library. The same seed always makes the same
+ * creature.
+ *
+ * @param seed - The seed.
+ * @param mode - Which symmetry to draw.
+ * @returns The genome.
+ */
 export function randomGenome(seed: number, mode: SymmetryMode = 'auto'): Genome {
   const s = seed >>> 0;
   const rng = mulberry32(s);
@@ -650,9 +703,11 @@ function compileArthropod(rng: Rng, seed: number, m: Morpho, girth: number): Gen
   return scaffold(rng, seed, 'bilateral', 4, abdomen, m);
 }
 
-/** how far round from the front an octopus's eyes sit, each side (rad): on the sides of its head,
- *  looking out and a little forward (at 0.85 the near eye faced the three-quarter camera square on,
- *  alone in the middle of the egg where a face's mouth goes) */
+/**
+ * how far round from the front an octopus's eyes sit, each side (rad): on the sides of its head,
+ * looking out and a little forward (at 0.85 the near eye faced the three-quarter camera square on,
+ * alone in the middle of the egg where a face's mouth goes)
+ */
 const OCTOPUS_EYE_AZ = 1.0;
 /** how far out along an octopus's arms their web reaches (a share of their length) */
 const OCTOPUS_WEB = 0.36;
@@ -875,6 +930,12 @@ function scaffold(rng: Rng, seed: number, symmetry: Symmetry, radialCount: numbe
  * spots — so a pelt's markings stay KIN to the body hue (or a neutral umber), and only scales,
  * feathers and the alien coverings are let loose (a bird's flash of colour, a frog's warning
  * spots). `u` is the one draw a free hue would have cost, so the genome stream is unchanged.
+ *
+ * @param hueA - The body's hue, 0 to 1.
+ * @param u - The draw, 0 to 1.
+ * @param cover - The covering.
+ * @param wild - Whether the markings may take any hue.
+ * @returns The hue, 0 to 1.
  */
 function markingHue(hueA: number, u: number, cover: CoveringType, wild: boolean): number {
   const wrap = (h: number) => ((h % 1) + 1) % 1;
@@ -1104,7 +1165,15 @@ function dorsalFin(rng: Rng, attachT: number, girth: number, m?: Morpho): Append
   });
 }
 
-/** A fish's anal fin: one blade on the belly's midline toward the tail, the dorsal's counterpart. */
+/**
+ * A fish's anal fin: one blade on the belly's midline toward the tail, the dorsal's counterpart.
+ *
+ * @param rng - The random source.
+ * @param attachT - Where on the trunk it sits, 0 to 1.
+ * @param girth - The trunk's girth.
+ * @param m - The morphotype, for its ranges.
+ * @returns The fin's gene.
+ */
 function analFin(rng: Rng, attachT: number, girth: number, m?: Morpho): AppendageGene {
   return part('fin', 'fin', false, rg(rng, m?.finStyle, [0, 0.3]), {
     attachT,
@@ -1118,7 +1187,15 @@ function analFin(rng: Rng, attachT: number, girth: number, m?: Morpho): Appendag
   });
 }
 
-/** A pair of pelvic fins: small paddles under the belly, pointing down and a little out and back. */
+/**
+ * A pair of pelvic fins: small paddles under the belly, pointing down and a little out and back.
+ *
+ * @param rng - The random source.
+ * @param attachT - Where on the trunk they sit, 0 to 1.
+ * @param girth - The trunk's girth.
+ * @param m - The morphotype, for its ranges.
+ * @returns The fins' gene.
+ */
 function pelvicFin(rng: Rng, attachT: number, girth: number, m?: Morpho): AppendageGene {
   return part('fin', 'fin', true, rg(rng, m?.finStyle, [0, 0.3]), {
     attachT,
@@ -1321,6 +1398,11 @@ function arm(rng: Rng, girth: number, attachT: number, m: Morpho, spiky = false)
  * and round at their tips, and a second ring of thin feelers reaching up about its maw, curling out
  * over it — turned half a step from the ring below. (It had one ring of straight thin rods: a ball
  * on a camera stand, told from an octopus or an urchin only by its label.)
+ *
+ * @param rng - The random source.
+ * @param girth - The body's girth.
+ * @param n - The radial count.
+ * @returns The limbs' genes.
  */
 function horrorArms(rng: Rng, girth: number, n: number): AppendageGene[] {
   const side = chance(rng, 0.5) ? 1 : -1; // they all coil round the same way
@@ -1358,6 +1440,11 @@ function horrorArms(rng: Rng, girth: number, n: number): AppendageGene[] {
  * one below, so its spines stand between the others'; and under it all a ring of short tube feet.
  * (It had one ring of jointed arms, curled under it as legs: a ball on a spider's legs, no urchin.)
  * Each gene is one spine; the body's radial count arrays it round the test.
+ *
+ * @param rng - The random source.
+ * @param girth - The body's girth.
+ * @param n - The radial count.
+ * @returns The spines' and feet's genes.
  */
 function urchinCoat(rng: Rng, girth: number, n: number): AppendageGene[] {
   const apps: AppendageGene[] = [];
@@ -1406,7 +1493,12 @@ function urchinCoat(rng: Rng, girth: number, n: number): AppendageGene[] {
   return apps;
 }
 
-/** a sideways curl of 0.1–0.24 rad per joint, to the side the draw fell on */
+/**
+ * a sideways curl of 0.1–0.24 rad per joint, to the side the draw fell on
+ *
+ * @param d - The draw, 0 to 1.
+ * @returns The curl, in radians.
+ */
 function swirl(d: number): number {
   return (d < 0 ? -1 : 1) * (0.1 + 1.4 * Math.abs(d));
 }
@@ -1450,7 +1542,16 @@ function wild(rng: Rng, seed: number, symmetry: 'bilateral' | 'radial'): Genome 
 // Helpers
 // =============================================================================
 
-/** Build an AppendageGene with v2 defaults; `o` supplies the required shape fields. */
+/**
+ * Build an AppendageGene with v2 defaults; `o` supplies the required shape fields.
+ *
+ * @param kind - The part's kind.
+ * @param terminal - Its tip.
+ * @param pair - Whether it comes as a mirrored pair.
+ * @param style - Its style.
+ * @param o - Its shape, and any other fields to set.
+ * @returns The gene.
+ */
 function part(
   kind: PartKind,
   terminal: Terminal,

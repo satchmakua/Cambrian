@@ -8,13 +8,19 @@
 /** The keys that pan (KeyboardEvent.code). */
 export const PAN_KEYS: ReadonlySet<string> = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight']);
 
+/** The pan asked for: forward or back, left or right, and whether fast. */
 export interface PanAxes {
   fwd: number; // +1 away from the viewer, −1 toward
   right: number; // +1 to the right, −1 to the left
   fast: boolean;
 }
 
-/** The pan direction asked for by the held keys (opposite keys cancel). */
+/**
+ * The pan direction asked for by the held keys (opposite keys cancel).
+ *
+ * @param held - The keys held.
+ * @returns The axes.
+ */
 export function keysToAxes(held: ReadonlySet<string>): PanAxes {
   const on = (...codes: string[]) => (codes.some((c) => held.has(c)) ? 1 : 0);
   return {
@@ -24,8 +30,14 @@ export function keysToAxes(held: ReadonlySet<string>): PanAxes {
   };
 }
 
-/** Pan speed (bu/s) at a camera distance: proportional to the zoom, with a floor for close-ups. (At
- *  0.6 of the distance a second, crossing the valley from a wide view took most of half a minute.) */
+/**
+ * Pan speed (bu/s) at a camera distance: proportional to the zoom, with a floor for close-ups. (At
+ * 0.6 of the distance a second, crossing the valley from a wide view took most of half a minute.)
+ *
+ * @param distance - The camera's distance.
+ * @param fast - Whether fast.
+ * @returns The speed.
+ */
 export function panSpeed(distance: number, fast: boolean): number {
   return Math.max(4, distance * 0.95) * (fast ? 2.5 : 1);
 }
@@ -33,6 +45,13 @@ export function panSpeed(distance: number, fast: boolean): number {
 /**
  * The ground-plane step for one frame: `(vx, vz)` is the camera's view direction (any length; its
  * vertical part is ignored), `distance` its distance to the orbit target. Diagonals are no faster.
+ *
+ * @param axes - The pan asked for.
+ * @param vx - The view direction's x.
+ * @param vz - Its z.
+ * @param distance - The camera's distance to its target.
+ * @param dt - The frame's time, in seconds.
+ * @returns The step, as x and z.
  */
 export function panDelta(axes: PanAxes, vx: number, vz: number, distance: number, dt: number): [number, number] {
   if (!axes.fwd && !axes.right) return [0, 0];

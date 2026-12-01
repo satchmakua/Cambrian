@@ -13,7 +13,7 @@
  * Geometry is authored NODE-RELATIVE (world minus the mouth node's rest position, no rotation), so
  * the feature group's per-frame translation carries the whole assembly with the animated head.
  */
-import { useEffect, useMemo } from 'react';
+import { type ReactElement, useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import { pointedLegs, type Phenotype } from '../../engine/grow';
 import type { Vec3 } from '../../engine/genome';
@@ -29,6 +29,7 @@ const PATH_PTS = 8; // centerline samples per blade
 const SERR_FROM = 2; // serrations root at path points 2..5 — the mid-blade shear edge
 const SERR_TO = 5;
 
+/** Everything a mandibled mouth draws, node-relative: its blades and its lips. */
 export interface MandiblesBuild {
   spec: MouthSpec;
   r: number;
@@ -40,12 +41,24 @@ export interface MandiblesBuild {
   interior: THREE.BufferGeometry;
 }
 
-/** A blade's radius along it (×the mouth's radius): stout at the hinge, down to a point. (At a third of
- *  this the jaws were two hairs hanging off the face — the mouth line behind them did the reading,
- *  and read as a human smile.) */
+/**
+ * A blade's radius along it (×the mouth's radius): stout at the hinge, down to a point. (At a third of
+ * this the jaws were two hairs hanging off the face — the mouth line behind them did the reading,
+ * and read as a human smile.)
+ *
+ * @param u - How far along the blade, 0 to 1.
+ */
 const bladeRadius = (u: number): number => 0.26 - 0.215 * u;
 
-/** Pure build — everything derives from the mouth line; null if the node isn't a mouth. */
+/**
+ * Pure build — everything derives from the mouth line; null if the node isn't a mouth.
+ *
+ * @param phenotype - The grown body.
+ * @param idx - The mouth's node.
+ * @param carves - The cavities.
+ * @param recessed - Whether the skin carved the mouth's cavity.
+ * @param surface - The skin.
+ */
 export function buildMandibles(
   phenotype: Phenotype,
   idx: number,
@@ -161,8 +174,11 @@ export function buildMandibles(
 /** the share of the opening hidden at each end, behind the blades' roots */
 const OPENING_FROM = 0.28;
 
-/** a myriapod's forcipules: how far they droop (×the mouth's radius), and their cuticle — near black, lacquered,
- *  not glassy (a mid-dark green at roughness 0.35 caught the sky along its curve and read pale: bone tusks) */
+/**
+ * a myriapod's forcipules: how far they droop (×the mouth's radius), and their cuticle — near black,
+ * lacquered,
+ * not glassy (a mid-dark green at roughness 0.35 caught the sky along its curve and read pale: bone tusks)
+ */
 export const FORCIPULE_DROOP = 0.03;
 export const FORCIPULE_TONE = { toward: 0x0c0907, by: 0.8, rough: 0.55 } as const;
 
@@ -170,8 +186,13 @@ export const FORCIPULE_TONE = { toward: 0x0c0907, by: 0.8, rough: 0.55 } as cons
 export const FOLDED_REACH = 0.3;
 export const FOLDED_DROOP = 0.3;
 
-/** Whether this mouth is a CRAB's: on a trunk that wears the shell itself, with claws — its mouthparts
- *  fold under the shell's front (see FOLDED_REACH). An insect's or a spider's is on a head. */
+/**
+ * Whether this mouth is a CRAB's: on a trunk that wears the shell itself, with claws — its mouthparts
+ * fold under the shell's front (see FOLDED_REACH). An insect's or a spider's is on a head.
+ *
+ * @param p - The grown body.
+ * @param idx - The mouth's node.
+ */
 export function shellMouth(p: Phenotype, idx: number): boolean {
   const parent = new Int32Array(p.nodes.length).fill(-1);
   for (const [a, b] of p.edges) parent[b] = a;
@@ -185,6 +206,9 @@ export function shellMouth(p: Phenotype, idx: number): boolean {
  * head), so the "mandibles" are CHELICERAE — two stout bases hanging side by side below the eyes,
  * each ending in a curved fang folded in toward the other — not an insect's pincers swung across a
  * lipped mouth (on a spider the lip line read as a cartoon grin).
+ *
+ * @param p - The grown body.
+ * @param idx - The mouth's node.
  */
 export function isChelicerate(p: Phenotype, idx: number): boolean {
   const parent = new Int32Array(p.nodes.length).fill(-1);
@@ -197,6 +221,7 @@ export function isChelicerate(p: Phenotype, idx: number): boolean {
   return p.nodes.some((n, i) => n.part?.kind === 'leg' && parent[i] >= 0 && p.nodes[parent[i]].kind === 'spine' && (p.nodes[parent[i]].segment ?? 0) === seg);
 }
 
+/** A spider's chelicerae, node-relative: the two bases and their fangs. */
 export interface CheliceraeBuild {
   /** node-relative: the two bases' centerlines and the two fangs', [left, right] */
   basePaths: [Vec3[], Vec3[]];
@@ -205,7 +230,14 @@ export interface CheliceraeBuild {
   fangs: [THREE.BufferGeometry, THREE.BufferGeometry];
 }
 
-/** Pure build: the chelicerae root on the mouth line's front (on the true skin by construction). */
+/**
+ * Pure build: the chelicerae root on the mouth line's front (on the true skin by construction).
+ *
+ * @param phenotype - The grown body.
+ * @param idx - The mouth's node.
+ * @param carves - The cavities.
+ * @param surface - The skin.
+ */
 export function buildChelicerae(phenotype: Phenotype, idx: number, carves: readonly Carve[], surface: SkinSurface = 'kit'): CheliceraeBuild | null {
   const spec = mouthSpec(phenotype, idx);
   if (!spec) return null;
@@ -279,6 +311,7 @@ function CheliceraeMouth({ f, phenotype, carves, dark, surface }: { f: MeshFeatu
   );
 }
 
+/** A mandibled mouth: an insect's pincers, or a spider's chelicerae. */
 export function MandiblesMouth(props: {
   f: MeshFeature;
   phenotype: Phenotype;
@@ -286,7 +319,7 @@ export function MandiblesMouth(props: {
   recessed: boolean;
   dark: number;
   surface?: SkinSurface;
-}) {
+}): ReactElement {
   const spider = useMemo(() => isChelicerate(props.phenotype, props.f.idx), [props.phenotype, props.f.idx]);
   return spider ? (
     <CheliceraeMouth f={props.f} phenotype={props.phenotype} carves={props.carves} dark={props.dark} surface={props.surface ?? 'kit'} />

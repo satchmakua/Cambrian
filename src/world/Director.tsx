@@ -14,7 +14,12 @@ import * as THREE from 'three';
 import { AIRBORNE, type Creature, type World } from '../sim/world';
 import { getWorld, useWorldUi } from './worldStore';
 
-/** How much worth watching a creature is now (higher: more). */
+/**
+ * How much worth watching a creature is now (higher: more).
+ *
+ * @param w - The world.
+ * @param c - The creature.
+ */
 export function interest(w: World, c: Creature): number {
   const near = (id: number, r: number) => {
     const o = w.creatures.find((x) => x.id === id && x.alive);
@@ -45,7 +50,8 @@ export function interest(w: World, c: Creature): number {
   return 1;
 }
 
-export function Director() {
+/** The documentary director: it picks what is worth watching and moves the camera to follow it. */
+export function Director(): null {
   const camera = useThree((s) => s.camera);
   const controls = useThree((s) => s.controls) as unknown as { target: THREE.Vector3; update: () => void } | null;
   const hold = useRef(0);

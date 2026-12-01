@@ -4,7 +4,7 @@
  * Both live in a box around the camera's focus and are animated wholly in their vertex shaders
  * (one draw each); how many show follows the hour, the season and the weather.
  */
-import { useEffect, useMemo } from 'react';
+import { type ReactElement, useEffect, useMemo } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { getWorld } from './worldStore';
@@ -15,7 +15,12 @@ import { useQuality } from '../ui/settings';
 
 const N_FLIES = 520;
 const N_BUTTERFLIES = 46;
-/** the swarm at a graphics budget (a fraction of the full one, never none) */
+/**
+ * the swarm at a graphics budget (a fraction of the full one, never none)
+ *
+ * @param full - The full swarm's size.
+ * @param f - The graphics budget's share.
+ */
 const swarm = (full: number, f: number) => Math.max(4, Math.round(full * f));
 const BOX = 38;
 
@@ -28,7 +33,11 @@ function flyGeometry(N_FLIES: number): THREE.BufferGeometry {
   return g;
 }
 
-/** A butterfly: two wing quads hinged on the body axis (x = ±1 marks the wing tip side). */
+/**
+ * A butterfly: two wing quads hinged on the body axis (x = ±1 marks the wing tip side).
+ *
+ * @param N_BUTTERFLIES - How many butterflies.
+ */
 function butterflyGeometry(N_BUTTERFLIES: number): THREE.BufferGeometry {
   const pos: number[] = [];
   const side: number[] = [];
@@ -59,7 +68,11 @@ function butterflyGeometry(N_BUTTERFLIES: number): THREE.BufferGeometry {
   return g;
 }
 
-export function Ambient() {
+/**
+ * The meadow's small life: fireflies over the grass on warm nights and butterflies by day, round the camera's
+ * focus.
+ */
+export function Ambient(): ReactElement {
   const controls = useThree((s) => s.controls) as unknown as { target: THREE.Vector3 } | null;
   const share = useQuality().ambient;
   const u = useMemo(

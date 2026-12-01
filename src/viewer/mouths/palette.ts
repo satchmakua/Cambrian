@@ -17,7 +17,13 @@ export const INTERIOR = 0x150405;
 // Keratin for beaks/plates — bone-dark, never toy-bright.
 export const KERATIN = 0x8a7d5e;
 
-/** deterministic per-index jitter in [-1,1] — stable across renders (no Math.random flicker). */
+/**
+ * deterministic per-index jitter in [-1,1] — stable across renders (no Math.random flicker).
+ *
+ * @param i - The index.
+ * @param salt - The salt.
+ * @returns The jitter.
+ */
 export function jig(i: number, salt = 0): number {
   const s = Math.sin((i + 1) * 12.9898 + salt * 4.137) * 43758.5453;
   return (s - Math.floor(s)) * 2 - 1;

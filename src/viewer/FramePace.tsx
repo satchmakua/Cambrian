@@ -18,8 +18,10 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { PACE, medianFrameMs, paceStart, paceStep, type Pace, type PaceEvent, type PaceState } from './pace';
 import { buildingPrograms, heldDraws, shadersSettled } from './programs';
 
-/** What came with a change of pace: was it this stage's first verdict (the one that may lower the
- *  graphics), and the cheapest timed frame, ms. */
+/**
+ * What came with a change of pace: was it this stage's first verdict (the one that may lower the
+ * graphics), and the cheapest timed frame, ms.
+ */
 export interface PaceVerdict {
   first: boolean;
   ms: number;

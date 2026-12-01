@@ -14,13 +14,19 @@ import { eyeSeat } from './eyeSeat';
 import { surfacePrims } from './mouthLine';
 import { srgbHSL } from './palette';
 
+/** An ape's bare face: where it is, how far it reaches, and its skin's tone. */
 export interface FaceMask {
   c: [number, number, number]; // body-space centre
   r: number; // radius: full skin inside ~0.62r, fading to coat at r
   color: number; // the bare skin's tone
 }
 
-/** An ape: furred, with arms (a primate's grasping forelimbs) — the bare-faced kind. */
+/**
+ * An ape: furred, with arms (a primate's grasping forelimbs) — the bare-faced kind.
+ *
+ * @param p - The grown body.
+ * @returns True for an ape.
+ */
 export function isApe(p: Phenotype): boolean {
   return p.genomeRef.covering.type === 'fur' && p.nodes.some((n) => n.part?.kind === 'arm');
 }
@@ -35,6 +41,12 @@ const FACES: readonly [number, number, number][] = [
   [0.055, 0.2, 0.24], // a dark brown
 ];
 
+/**
+ * An ape's bare face, round its eyes and mouth.
+ *
+ * @param p - The grown body.
+ * @returns The mask, or null for anything but an ape.
+ */
 export function faceMaskOf(p: Phenotype): FaceMask | null {
   if (!isApe(p)) return null;
   const eyes = p.nodes.filter((n) => n.terminal === 'eye');
@@ -67,20 +79,36 @@ export interface HeadMask {
   r: number; // the head's girth: plain within 1.1r of the a–b line (the skull's skin and the eyes on it), the marking back by 1.5r
 }
 
-/** A body that stands on hooves: a deer's, an antelope's, a goat's. */
+/**
+ * A body that stands on hooves: a deer's, an antelope's, a goat's.
+ *
+ * @param p - The grown body.
+ * @returns True for a hooved body.
+ */
 export function isGrazer(p: Phenotype): boolean {
   return p.nodes.some((n) => n.terminal === 'hoof');
 }
 
-/** Whether a coat's spots are a fawn's DAPPLES: small, pale, laid along its back and upper flanks — none on
- *  its head, legs or belly, nor across its spine's midline. (In a dark umber, big, soft and half-strength
- *  all over, a deer's spots were mould — one on its muzzle a dark cap, one on its brisket, mirrored across
- *  the midline, a heart.) */
+/**
+ * Whether a coat's spots are a fawn's DAPPLES: small, pale, laid along its back and upper flanks — none on
+ * its head, legs or belly, nor across its spine's midline. (In a dark umber, big, soft and half-strength
+ * all over, a deer's spots were mould — one on its muzzle a dark cap, one on its brisket, mirrored across
+ * the midline, a heart.)
+ *
+ * @param p - The grown body.
+ * @returns True when they are.
+ */
 export function dappled(p: Phenotype): boolean {
   const c = p.genomeRef.covering;
   return c.type === 'fur' && c.pattern === 'spots' && isGrazer(p);
 }
 
+/**
+ * The head's mask, where a coat's bands stop (see `HeadMask`).
+ *
+ * @param p - The grown body.
+ * @returns The mask, or null.
+ */
 export function headMaskOf(p: Phenotype): HeadMask | null {
   // (bands only: a tiger's or a tabby's stripes run on over its face, and kept off it the cat wore a
   // plain pale hood that stopped dead at the neck. And plumage: a bird's head is smooth-feathered,
@@ -98,15 +126,19 @@ export function headMaskOf(p: Phenotype): HeadMask | null {
   return { a: [...head[0].pos] as [number, number, number], b: [...head[head.length - 1].pos] as [number, number, number], r };
 }
 
-/** how far in front of the face the mask's centre stands (×the mouth's radius); how much of each
- *  eye and the mouth its bare core takes in past their centres (×their radius); and the core's share
- *  of the mask's radius (the covering shader's: full skin inside it, fading to coat at the edge) */
+/**
+ * how far in front of the face the mask's centre stands (×the mouth's radius); how much of each
+ * eye and the mouth its bare core takes in past their centres (×their radius); and the core's share
+ * of the mask's radius (the covering shader's: full skin inside it, fading to coat at the edge)
+ */
 const MASK_FORWARD = 0.7;
 const MASK_MARGIN = 0.45;
 const MASK_CORE = 0.62;
 
-/** An ape's brow ridge: its height above the eye's centre, how far past the eye's outer corner it
- *  runs and its thickness at the middle, all ×the eye's radius. */
+/**
+ * An ape's brow ridge: its height above the eye's centre, how far past the eye's outer corner it
+ * runs and its thickness at the middle, all ×the eye's radius.
+ */
 const BROW_RISE = 1.05;
 const BROW_REACH = 1.3;
 const BROW_THICK = 0.4;
@@ -117,6 +149,10 @@ const BROW_THICK = 0.4;
  * the middle. It lies on the skull's own surface, standing about half an eye proud of it, so the
  * eyes look out from under it: on a smooth dome they were two marbles on an egg, and nothing above
  * them said ape. Node-relative (the eye node's rest position is the origin), in the body frame.
+ *
+ * @param p - The grown body.
+ * @param eyeIdx - The eye's node.
+ * @returns The ridge, or null.
  */
 export function browRidgeGeometry(p: Phenotype, eyeIdx: number): THREE.BufferGeometry | null {
   if (!isApe(p)) return null;

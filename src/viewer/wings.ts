@@ -24,8 +24,10 @@ import { projectToSurface } from './bodyField';
 import { surfacePrims, type SkinSurface } from './mouthLine';
 import { trunkRise } from './rig';
 
+/** A wing's kind: feathered, or a membrane of skin. */
 export type WingKind = 'feathered' | 'membrane';
 
+/** One bone of a membrane wing: its ends and its radii. */
 export interface WingBone {
   a: THREE.Vector3;
   b: THREE.Vector3;
@@ -35,6 +37,7 @@ export interface WingBone {
   buried?: boolean;
 }
 
+/** A wing as built: its surface and its bones. */
 export interface WingBuild {
   /** the membrane / feather surface (vertex-coloured for feathers) */
   surface: THREE.BufferGeometry;
@@ -42,8 +45,10 @@ export interface WingBuild {
   bones: WingBone[];
   /** wrist position (thumb claw) for membrane wings */
   wrist: THREE.Vector3 | null;
-  /** feathered sheets: each vertex's built height off the sheet's base plane (its dome / camber) —
-   *  conformToSurface keeps it, so a wrapped wing stays domed instead of pressed flat */
+  /**
+   * feathered sheets: each vertex's built height off the sheet's base plane (its dome / camber) —
+   * conformToSurface keeps it, so a wrapped wing stays domed instead of pressed flat
+   */
   lift?: Float32Array;
 }
 
@@ -54,6 +59,11 @@ const v3 = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 /**
  * A spread membrane wing on side `side` (±1) with span `S`, relative to the shoulder at the origin.
  * `raise` (0..1) lifts the wing from a level glide to a high display.
+ *
+ * @param side - The side, +1 or -1.
+ * @param S - The span.
+ * @param raise - How high it is held, 0 to 1.
+ * @returns The wing.
  */
 export function buildMembraneWing(side: number, S: number, raise = 0.6): WingBuild {
   const s = side >= 0 ? 1 : -1;
@@ -90,7 +100,14 @@ export function buildMembraneWing(side: number, S: number, raise = 0.6): WingBui
   const idx: number[] = [];
   const ROWS = 6;
   const COLS = 10;
-  /** A skin panel fanning from hub H across the scalloped edge e0 → e1 (sagging toward H). */
+  /**
+   * A skin panel fanning from hub H across the scalloped edge e0 → e1 (sagging toward H).
+   *
+   * @param H - The hub.
+   * @param e0 - The edge's start.
+   * @param e1 - Its end.
+   * @param sag - How far the edge sags toward the hub.
+   */
   const panel = (H: THREE.Vector3, e0: THREE.Vector3, e1: THREE.Vector3, sag: number) => {
     const base = pos.length / 3;
     for (let i = 0; i <= COLS; i++) {
@@ -135,14 +152,18 @@ export function buildMembraneWing(side: number, S: number, raise = 0.6): WingBui
   return { surface, bones, wrist: W };
 }
 
-/** a membrane wing's bones are drawn in its colour ×this, its web ×MEMBRANE_SHADE: the frame a shade
- *  deeper than the skin it holds (at 0.7 against 0.85 it did not show: a folded wing was a flat sheet
- *  of the skin's colour with no arm or fingers in it) */
+/**
+ * a membrane wing's bones are drawn in its colour ×this, its web ×MEMBRANE_SHADE: the frame a shade
+ * deeper than the skin it holds (at 0.7 against 0.85 it did not show: a folded wing was a flat sheet
+ * of the skin's colour with no arm or fingers in it)
+ */
 export const WING_BONE_SHADE = 0.5;
 export const MEMBRANE_SHADE = 0.85;
 
-/** how far each finger tip of a folded membrane wing stands out from the flank (+) or in toward it (−),
- *  × the span: the gathered skin's pleats */
+/**
+ * how far each finger tip of a folded membrane wing stands out from the flank (+) or in toward it (−),
+ * × the span: the gathered skin's pleats
+ */
 export const FOLD_PLEAT = [0.05, -0.02, 0.045, -0.01] as const;
 
 /**
@@ -161,6 +182,10 @@ export const FOLD_PLEAT = [0.05, -0.02, 0.045, -0.01] as const;
  * the two trunk links either side. (Anchored on the trunk link nearest the grown wing root — the middle
  * of a three-link trunk, for most of them — the wrist stood behind the forelegs, the elbow behind the
  * hind legs, and the sail hung over the haunch and the root of the tail.)
+ *
+ * @param p - The grown body.
+ * @param side - The side, +1 or -1.
+ * @returns The shoulder, or null.
  */
 export function wingShoulder(p: Phenotype, side: number): [number, number, number] | null {
   const trunk = p.nodes.filter((n) => n.kind === 'spine' && (n.segment ?? 0) === 0).sort((a, b) => a.pos[2] - b.pos[2]);
@@ -183,8 +208,14 @@ export function wingShoulder(p: Phenotype, side: number): [number, number, numbe
   return [lerp(a.pos[0], b.pos[0]) + (side >= 0 ? 1 : -1) * rx * 0.55, lerp(a.pos[1], b.pos[1]) + r * 0.5, z];
 }
 
-/** a wing's open span off the trunk it has to carry (its length and girth), nudged by the wing's own
- *  thickness gene: the same at a typical 0.4, half again at 0.9 (see Wing in CreatureMesh) */
+/**
+ * a wing's open span off the trunk it has to carry (its length and girth), nudged by the wing's own
+ * thickness gene: the same at a typical 0.4, half again at 0.9 (see Wing in CreatureMesh)
+ *
+ * @param p - The grown body.
+ * @param tipRadius - The wing tip's radius.
+ * @returns The span, the trunk's length and girth, and the gene.
+ */
 export function wingOpenSpan(p: Phenotype, tipRadius: number): { openS: number; trunkLen: number; girth: number; gene: number } {
   let z0 = Infinity, z1 = -Infinity, girth = 0;
   for (const n of p.nodes) {
@@ -202,13 +233,21 @@ export function wingOpenSpan(p: Phenotype, tipRadius: number): { openS: number; 
 /** a folded membrane wing's span ×its open one: folded along the flank, its fingers reach further back */
 export const MEMBRANE_FOLD = 1.35;
 
-/** a WYVERN's wings are its arms (membrane wings on a trunk carrying ONE pair of legs): folded, the wing
- *  reaches back past the rump — its folded span at least ARM_FOLD of the trunk's length. (Sized off its
- *  short, reared trunk like a dragon's, seed 29's fold lay inside the outline of its flank — 2% of the
- *  side view, 9% of the front: two frills on its shoulders.) */
+/**
+ * a WYVERN's wings are its arms (membrane wings on a trunk carrying ONE pair of legs): folded, the wing
+ * reaches back past the rump — its folded span at least ARM_FOLD of the trunk's length. (Sized off its
+ * short, reared trunk like a dragon's, seed 29's fold lay inside the outline of its flank — 2% of the
+ * side view, 9% of the front: two frills on its shoulders.)
+ */
 export const ARM_FOLD = 2.3;
 
-/** a membrane wing's folded span: wingOpenSpan's, folded (MEMBRANE_FOLD) — and an arm-wing's floor */
+/**
+ * a membrane wing's folded span: wingOpenSpan's, folded (MEMBRANE_FOLD) — and an arm-wing's floor
+ *
+ * @param p - The grown body.
+ * @param tipRadius - The wing tip's radius.
+ * @returns The span.
+ */
 export function foldedSpan(p: Phenotype, tipRadius: number): number {
   const { openS, trunkLen } = wingOpenSpan(p, tipRadius);
   let legRoots = 0;
@@ -216,8 +255,10 @@ export function foldedSpan(p: Phenotype, tipRadius: number): number {
   return Math.max(openS * MEMBRANE_FOLD, legRoots === 2 ? ARM_FOLD * trunkLen : 0);
 }
 
-/** a folded membrane wing's lowest point and its furthest reach back from the shoulder, × its span (the
- *  fold buildFoldedMembraneWing lays down: its last finger's tip, its first's) */
+/**
+ * a folded membrane wing's lowest point and its furthest reach back from the shoulder, × its span (the
+ * fold buildFoldedMembraneWing lays down: its last finger's tip, its first's)
+ */
 export const FOLD_DROP = 0.268;
 export const FOLD_BACK = 0.55;
 /** how far down its legs a four-legged body's folded skin may hang, × the belly's height off the ground */
@@ -230,6 +271,11 @@ export const FOLD_HANG = 0.2;
  * the crown of its head: the skin hung over the haunch to the floor like a cape, the tips past the rump
  * over the tail, and from the front the two folds were sails from the floor to above the head.) Only the
  * resting fold is laid to the body: the open wing keeps its span.
+ *
+ * @param p - The grown body.
+ * @param S - The open span.
+ * @param shoulder - The shoulder.
+ * @returns The span.
  */
 export function restingFold(p: Phenotype, S: number, shoulder: readonly number[]): number {
   const trunk = p.nodes.filter((n) => n.kind === 'spine' && (n.segment ?? 0) === 0);
@@ -243,6 +289,13 @@ export function restingFold(p: Phenotype, S: number, shoulder: readonly number[]
   return Math.min(S, Math.max(0.5 * S, fit));
 }
 
+/**
+ * A folded membrane wing on side `side`, laid along the flank, relative to the shoulder at the origin.
+ *
+ * @param side - The side, +1 or -1.
+ * @param S - The span.
+ * @returns The wing.
+ */
 export function buildFoldedMembraneWing(side: number, S: number): WingBuild {
   const s = side >= 0 ? 1 : -1;
   const out = v3(s, 0, 0); // the side: the folded wing's skin faces out from the flank
@@ -333,6 +386,19 @@ export function buildFoldedMembraneWing(side: number, S: number): WingBuild {
  * One feather: a slightly cupped lens in its own frame (+X along the shaft, +Y across the vane). Its
  * colour may change along it (`color` of t, 0 at the quill → 1 at the tip: a barred tail's bands),
  * over `seg` rows.
+ *
+ * @param pos - The positions to push onto.
+ * @param col - The colors to push onto.
+ * @param idx - The indices to push onto.
+ * @param origin - The quill's root.
+ * @param along - The shaft's direction.
+ * @param across - The vane's direction.
+ * @param normal - The feather's normal.
+ * @param length - Its length.
+ * @param width - Its width.
+ * @param color - Its color, or its color along it.
+ * @param lift - How far it is lifted off the sheet.
+ * @param seg - The rows along it.
  */
 function featherInto(
   pos: number[], col: number[], idx: number[],
@@ -374,13 +440,26 @@ function featherInto(
 // dark primaries at the hand ending in separated tips. So each wing is a single lofted sheet on a
 // (along, across) grid, painted in tiers by vertex colour, with its outline cut to those tiers.
 
-/** Smooth 0→1 between e0 and e1. */
+/**
+ * Smooth 0→1 between e0 and e1.
+ *
+ * @param e0 - The start.
+ * @param e1 - The end.
+ * @param x - The value.
+ * @returns The step.
+ */
 function sstep(e0: number, e1: number, x: number): number {
   const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0)));
   return t * t * (3 - 2 * t);
 }
 
-/** A scallop wave: 0 at each feather's tip centre, 1 in the notch between neighbours. */
+/**
+ * A scallop wave: 0 at each feather's tip centre, 1 in the notch between neighbours.
+ *
+ * @param x - The position along the edge.
+ * @param n - How many feathers.
+ * @returns The wave.
+ */
 function scallop(x: number, n: number): number {
   return 1 - Math.abs(Math.sin(Math.PI * x * n));
 }
@@ -403,6 +482,15 @@ function tiersOf(base: THREE.Color, accent: THREE.Color): Tiers {
 /**
  * The plumage colour at a point of the sheet. `a` runs shoulder (0) → tip (1); `b` runs leading edge
  * (0) → trailing edge (1); `hand` is where the primaries take over along `a`.
+ *
+ * @param t - The plumage's tiers.
+ * @param a - The position from shoulder to tip.
+ * @param b - The position from leading to trailing edge.
+ * @param hand - Where the primaries take over.
+ * @param nCov - The coverts' count.
+ * @param nSec - The secondaries' count.
+ * @param nPrim - The primaries' count.
+ * @param out - Filled with the color.
  */
 function plumageAt(t: Tiers, a: number, b: number, hand: number, nCov: number, nSec: number, nPrim: number, out: THREE.Color): void {
   // coverts: shingled over the leading edge, their lower boundary a row of rounded feather tips
@@ -469,6 +557,13 @@ function sheet(nA: number, nB: number, at: (a: number, b: number, p: THREE.Vecto
  * is a teardrop leaf, domed a little away from the body (thickest at the shoulder); its trailing edge
  * is scalloped by the secondaries' tips and stepped where the primaries stack to the point.
  * `axis` lays the leaf along a line of its own (shoulder → wingtips) instead of level down the flank.
+ *
+ * @param side - The side, +1 or -1.
+ * @param S - The length.
+ * @param base - The plumage's color.
+ * @param accent - The speculum's tint.
+ * @param axis - The line to lay the leaf along.
+ * @returns The wing.
  */
 export function buildFeatheredWing(side: number, S: number, base: THREE.Color, accent: THREE.Color, axis?: THREE.Vector3): WingBuild {
   const s = side >= 0 ? 1 : -1;
@@ -510,24 +605,31 @@ export function buildFeatheredWing(side: number, S: number, base: THREE.Color, a
   return { surface: geo, bones: [], wrist: null, lift };
 }
 
-/** A folded wing's coverts against the coat (× coatMain): the tone of the back and upper flank it lies on,
- *  which the coat's countershading, recesses and creases darken to ~0.6-0.8 of coatMain. (At the raw coat
- *  the folded wing was a paler flat pad stuck on the flank — a pocket, a lifejacket.) */
+/**
+ * A folded wing's coverts against the coat (× coatMain): the tone of the back and upper flank it lies on,
+ * which the coat's countershading, recesses and creases darken to ~0.6-0.8 of coatMain. (At the raw coat
+ * the folded wing was a paler flat pad stuck on the flank — a pocket, a lifejacket.)
+ */
 export const FOLD_TONE = 0.8;
-/** how far (× the wing's length) a folded wing's leading edge and front end sink under the skin past the
- *  margin it is wrapped at: the coat of the back and the breast lies over them. (Riding the margin proud
- *  of the skin all round, its edge was a hard step.) */
+/**
+ * how far (× the wing's length) a folded wing's leading edge and front end sink under the skin past the
+ * margin it is wrapped at: the coat of the back and the breast lies over them. (Riding the margin proud
+ * of the skin all round, its edge was a hard step.)
+ */
 export const FOLD_TUCK = 0.018;
 
 /** A wing part's style gene at or over this is the LONG cut of folded wing: a bird of prey's. */
 export const LONG_WING = 0.6;
 
-/** Where a songbird's short folded wing roots on the trunk node nearest its shoulder: out at its side (× the
- *  node's half-width), up (× its radius) and forward (× its radius) — high on the flank, where a hawk's roots
- *  (longWingFold), its leading edge along the edge of the back. (Rooted at 0.28 of the radius up, a quarter of
- *  the way up the side, the leaf hung mid-flank under a bare upper flank: a shield strapped to an egg.) */
+/**
+ * Where a songbird's short folded wing roots on the trunk node nearest its shoulder: out at its side (× the
+ * node's half-width), up (× its radius) and forward (× its radius) — high on the flank, where a hawk's roots
+ * (longWingFold), its leading edge along the edge of the back. (Rooted at 0.28 of the radius up, a quarter of
+ * the way up the side, the leaf hung mid-flank under a bare upper flank: a shield strapped to an egg.)
+ */
 export const SHORT_WING_SEAT = { out: 0.8, up: 0.5, fwd: 0.35 } as const;
 
+/** Where a long folded wing lies: its shoulder, its axis and its length. */
 export interface WingFold {
   anchor: [number, number, number]; // the shoulder, body space
   axis: THREE.Vector3; // shoulder → wingtips
@@ -541,6 +643,10 @@ export interface WingFold {
  * shelf, a hand's breadth above the tail it should have covered.) The leaf is rooted high on the
  * foremost trunk node and aimed at a point part-way down the tail fan — or just past the rump, on a
  * bird that has lost its tail. Null when there is no trunk to lie on.
+ *
+ * @param p - The grown body.
+ * @param side - The side, +1 or -1.
+ * @returns The fold, or null.
  */
 export function longWingFold(p: Phenotype, side: number): WingFold | null {
   const s = side >= 0 ? 1 : -1;
@@ -582,6 +688,12 @@ export function longWingFold(p: Phenotype, side: number): WingFold | null {
  * wing tips lie (longWingFold: on the tail, a third of the way down its fan), no longer than `S`. (Laid
  * level along a trunk that falls to its rump, the leaf ran on a third of the body's length past the rump,
  * its dark primaries two blades standing off over a drooping tail.) Null when there is no trunk.
+ *
+ * @param p - The grown body.
+ * @param side - The side, +1 or -1.
+ * @param anchor - The leaf's root.
+ * @param S - The longest it may be.
+ * @returns The axis and the length, or null.
  */
 export function shortWingLie(p: Phenotype, side: number, anchor: readonly number[], S: number): { axis: THREE.Vector3; S: number } | null {
   const lf = longWingFold(p, side);
@@ -604,6 +716,13 @@ export function shortWingLie(p: Phenotype, side: number, anchor: readonly number
  * half open over its back (see wingCarriage): the arm climbs out and back from the shoulder, the hand
  * curves back behind it, and the flight feathers hang down and back from the arm so the wing shows
  * its face to the side. (Raised as a flat level sheet it was a plank, and a line from in front.)
+ *
+ * @param side - The side, +1 or -1.
+ * @param S - The span.
+ * @param base - The plumage's color.
+ * @param accent - The speculum's tint.
+ * @param raise - How high it is held, 0 to 1.
+ * @returns The wing.
  */
 export function buildSpreadFeatheredWing(side: number, S: number, base: THREE.Color, accent: THREE.Color, raise = 0): WingBuild {
   const s = side >= 0 ? 1 : -1;
@@ -645,6 +764,10 @@ export type WingCarriage = 'spread' | 'folded' | 'raised';
  * legs has a haunch and a hind leg where that leaf would lie: wrapped over them a griffin's wings were
  * a pair of boxy saddlebags strapped round its hips, and it did not read as winged at all. It carries
  * them RAISED instead, held up and half open from the shoulder.
+ *
+ * @param feathered - Whether the wing is feathered.
+ * @param legPairs - How many leg pairs the body walks on.
+ * @returns How it carries its wings.
  */
 export function wingCarriage(feathered: boolean, legPairs: number): WingCarriage {
   if (!feathered) return 'spread';
@@ -661,8 +784,10 @@ export function wingCarriage(feathered: boolean, legPairs: number): WingCarriage
  * from above, alternately light and dark; and with nothing over its root it jutted from under the rump
  * as a thin flat plank — the thirteenth look's hawk.)
  */
-/** how far a resting tail's feathers fan either side of its middle (rad): closed, a long blade with a
- *  rounded end */
+/**
+ * how far a resting tail's feathers fan either side of its middle (rad): closed, a long blade with a
+ * rounded end
+ */
 export const TAIL_SPREAD = 0.13;
 /** how far a tail's outer feathers lift to either side (rad): a shallow trough */
 const TAIL_TROUGH = 0.3;
@@ -674,6 +799,9 @@ export const COVERT_REACH = 0.32;
  * — but an UPRIGHT body's (a hawk's) hangs on down the line of its back. (Carried at a level bird's
  * droop from a trunk that rises 36° to the shoulders, a hawk's tail stood out of its rump at a right
  * angle to the body, a flat banded wafer; in flight, the body pitched level, it pointed up.)
+ *
+ * @param p - The grown body.
+ * @returns The droop.
  */
 export function tailFanDroop(p: Phenotype): number {
   const seeded = 0.2 + (p.genomeRef.seed % 5) * 0.06;
@@ -691,6 +819,13 @@ export interface TailRump {
  * The colour of a tail feather along its length (t: 0 at the quill, 1 at the tip). A BARRED tail (a
  * banded bird's: a hawk's, a kestrel's) wears four narrow dark bars, a broad dark band before its tip
  * and a pale tip; any other darkens toward its end, its tip fringed pale.
+ *
+ * @param t - How far along the feather, 0 to 1.
+ * @param tail - The tail's color.
+ * @param bar - The bars' color.
+ * @param pale - The pale tip's color.
+ * @param barred - Whether the tail is barred.
+ * @returns The color.
  */
 export function tailBandAt(t: number, tail: THREE.Color, bar: THREE.Color, pale: THREE.Color, barred: boolean): THREE.Color {
   if (t > 0.94) return tail.clone().lerp(pale, barred ? 1 : 0.35);
@@ -702,10 +837,24 @@ export function tailBandAt(t: number, tail: THREE.Color, bar: THREE.Color, pale:
   return tail.clone().lerp(bar, 0.45 * sstep(0.45, 0.9, t));
 }
 
-/** which of a tail's pieces to build: all of it, its feathers alone, or its coverts alone (on a rig the
- *  coverts are skinned apart, from the rump's bone to the tail's: see CreatureMesh) */
+/**
+ * which of a tail's pieces to build: all of it, its feathers alone, or its coverts alone (on a rig the
+ * coverts are skinned apart, from the rump's bone to the tail's: see CreatureMesh)
+ */
 export type TailPart = 'all' | 'fan' | 'coverts';
 
+/**
+ * A feathered tail's fan: its feathers spread from the rump, and the coverts over their roots.
+ *
+ * @param S - The fan's length.
+ * @param base - The plumage's color.
+ * @param accent - Its accent.
+ * @param droop - How far the fan droops.
+ * @param barred - Whether it is barred.
+ * @param rump - Where the coverts root.
+ * @param part - Which pieces to build.
+ * @returns The fan.
+ */
 export function buildTailFan(S: number, base: THREE.Color, accent: THREE.Color, droop = 0.25, barred = false, rump?: TailRump, part: TailPart = 'all'): THREE.BufferGeometry {
   const pos: number[] = [];
   const col: number[] = [];
@@ -802,6 +951,12 @@ export function buildTailFan(S: number, base: THREE.Color, accent: THREE.Color, 
  * feathers cannot lie on a convex flank — wrapped, the wing hugs the body's curvature the way a real
  * folded wing does, its layers keeping their stacking order. `origin` is the geometry's offset in the
  * body frame (the field is in body space). Normals are recomputed.
+ *
+ * @param geo - The surface, changed in place.
+ * @param field - The body's field.
+ * @param origin - The geometry's offset in the body frame.
+ * @param margin - How far above the skin to ride.
+ * @param lift - A per-vertex extra lift.
  */
 export function conformToSurface(
   geo: THREE.BufferGeometry,
@@ -814,9 +969,18 @@ export function conformToSurface(
   while (!steps.next().done);
 }
 
-/** conformToSurface a few vertices at a time: it pauses every `every` vertices, so a caller with a frame's
- *  budget to spend (the World's build queue) can lay a wing to its body over several frames. Run to its end,
- *  it is conformToSurface exactly. */
+/**
+ * conformToSurface a few vertices at a time: it pauses every `every` vertices, so a caller with a frame's
+ * budget to spend (the World's build queue) can lay a wing to its body over several frames. Run to its end,
+ * it is conformToSurface exactly.
+ *
+ * @param geo - The surface, changed in place.
+ * @param field - The body's field.
+ * @param origin - The geometry's offset in the body frame.
+ * @param margin - How far above the skin to ride.
+ * @param lift - A per-vertex extra lift.
+ * @param every - How many vertices between pauses.
+ */
 export function* conformSteps(
   geo: THREE.BufferGeometry,
   field: (x: number, y: number, z: number) => number,
@@ -854,9 +1018,12 @@ export function* conformSteps(
 
 // --- fins ---------------------------------------------------------------------------------------
 
+/** A fin's kind, by where it is on the body. */
 export type FinKind = 'dorsal' | 'pectoral' | 'pelvic' | 'anal' | 'caudal';
-/** a bony fish's tail: its base's half-depth (× the fin's depth) and how far back its fork's notch
- *  reaches (× its length) */
+/**
+ * a bony fish's tail: its base's half-depth (× the fin's depth) and how far back its fork's notch
+ * reaches (× its length)
+ */
 export const FISH_TAIL: readonly [number, number] = [0.16, 0.66];
 
 /**
@@ -869,18 +1036,31 @@ export const FISH_TAIL: readonly [number, number] = [0.16, 0.66];
  */
 export type FinCut = 'plain' | 'fish' | 'shark';
 
-/** A BONY FISH's pectoral roots on a short line up its flank behind the gill cover, and its paddle fans
- *  back from it along the fin's aim, standing off the flank by the aim's outward lean. (Its chord run back
- *  along the body like a shark's, squared against an aim that is itself laid back 45-60 degrees — the
- *  fish row's pectoralEl — turned in and up into the body: the paddle lay as a shelf facing the sky, half
- *  of it under the skin, the half that showed lit white by the key light — a paper tag on the flank.) */
+/**
+ * A BONY FISH's pectoral roots on a short line up its flank behind the gill cover, and its paddle fans
+ * back from it along the fin's aim, standing off the flank by the aim's outward lean. (Its chord run back
+ * along the body like a shark's, squared against an aim that is itself laid back 45-60 degrees — the
+ * fish row's pectoralEl — turned in and up into the body: the paddle lay as a shelf facing the sky, half
+ * of it under the skin, the half that showed lit white by the key light — a paper tag on the flank.)
+ */
 export const FISH_PECTORAL_ROOT = new THREE.Vector3(0, 1, 0);
 
+/**
+ * The cut a fin's style gene gives it: plain, a bony fish's, or a shark's.
+ *
+ * @param style - The style gene.
+ * @returns The cut.
+ */
 export function finCutOf(style: number): FinCut {
   return style < 0.3 ? 'plain' : style < 0.6 ? 'fish' : 'shark';
 }
 
-/** How big this cut of fin is drawn (×its usual size), from the same gene: each band runs small → large. */
+/**
+ * How big this cut of fin is drawn (×its usual size), from the same gene: each band runs small → large.
+ *
+ * @param style - The style gene.
+ * @returns The scale.
+ */
 export function finScaleOf(style: number): number {
   const cut = finCutOf(style);
   if (cut === 'plain') return 0.8 + style * 0.6; // (as it always was)
@@ -888,12 +1068,19 @@ export function finScaleOf(style: number): number {
   return 0.88 + 0.26 * Math.min(1, Math.max(0, u));
 }
 
+/** A fin as built: its membrane and its rays. */
 export interface FinBuild {
   membrane: THREE.BufferGeometry;
   rays: { a: THREE.Vector3; b: THREE.Vector3 }[];
 }
 
-/** Classify a fin by where it points (body frame) and what grew it. */
+/**
+ * Classify a fin by where it points (body frame) and what grew it.
+ *
+ * @param aim - The fin's aim.
+ * @param partKind - The part that grew it.
+ * @returns The kind.
+ */
 export function finKindOf(aim: THREE.Vector3, partKind: string | undefined): FinKind {
   if (partKind === 'tail') return 'caudal';
   if (aim.y > 0.55) return 'dorsal';
@@ -902,9 +1089,16 @@ export function finKindOf(aim: THREE.Vector3, partKind: string | undefined): Fin
   return 'pectoral';
 }
 
-/** The direction a fin's chord runs: back along the body, squared off against the fin's aim (a
- *  caudal fin's chord stands vertical). A bony fish's pectoral roots on a line up its flank instead
- *  (see FISH_PECTORAL_ROOT). */
+/**
+ * The direction a fin's chord runs: back along the body, squared off against the fin's aim (a
+ * caudal fin's chord stands vertical). A bony fish's pectoral roots on a line up its flank instead
+ * (see FISH_PECTORAL_ROOT).
+ *
+ * @param kind - The fin's kind.
+ * @param aim - Its aim.
+ * @param cut - Its cut.
+ * @returns The chord's direction.
+ */
 export function finChord(kind: FinKind, aim: THREE.Vector3, cut: FinCut = 'plain'): THREE.Vector3 {
   let chord = kind === 'caudal' ? v3(0, 1, 0) : kind === 'pectoral' && cut === 'fish' ? FISH_PECTORAL_ROOT.clone() : v3(0, 0, -1);
   chord.addScaledVector(aim, -chord.dot(aim));
@@ -927,6 +1121,17 @@ export function finChord(kind: FinKind, aim: THREE.Vector3, cut: FinCut = 'plain
  */
 export const SHARK_PECTORAL = { pitch: 0.2, thick: 0.08, tip: 0.25 } as const;
 
+/**
+ * A fin: a membrane along its chord with its rays, cut and sized by its gene.
+ *
+ * @param kind - The fin's kind.
+ * @param aimIn - Its aim.
+ * @param g - Its girth.
+ * @param gene - Its size gene.
+ * @param cut - Its cut.
+ * @param root - The skin's height under its chord.
+ * @returns The fin.
+ */
 export function buildFin(kind: FinKind, aimIn: THREE.Vector3, g: number, gene = 1, cut: FinCut = 'plain', root?: (along: number) => number): FinBuild {
   const aim = aimIn.clone().normalize();
   const chord = finChord(kind, aim, cut);
@@ -1128,7 +1333,12 @@ export function buildFin(kind: FinKind, aimIn: THREE.Vector3, g: number, gene = 
   return { membrane, rays };
 }
 
-/** The girth of a body's trunk: the radius of its stoutest trunk link. */
+/**
+ * The girth of a body's trunk: the radius of its stoutest trunk link.
+ *
+ * @param p - The grown body.
+ * @returns The girth.
+ */
 export function trunkGirth(p: Phenotype): number {
   let g = 0;
   for (const n of p.nodes) if (n.kind === 'spine' && (n.segment ?? 0) === 0) g = Math.max(g, n.radius);
@@ -1139,6 +1349,12 @@ export function trunkGirth(p: Phenotype): number {
  * The girth a fin is sized to: the radius of the body link it grows from (walking up past the fin's
  * own chain). A caudal fin grows at the tail's tip, where the body is thin, and is sized to the trunk.
  * `radius` is the fin node's own, for a fin that hangs from no body link at all.
+ *
+ * @param p - The grown body.
+ * @param idx - The fin's node.
+ * @param kind - The fin's kind.
+ * @param radius - The fin node's own radius.
+ * @returns The girth.
  */
 export function finGirth(p: Phenotype, idx: number, kind: FinKind, radius: number): number {
   const parent = new Int32Array(p.nodes.length).fill(-1);
@@ -1152,7 +1368,14 @@ export function finGirth(p: Phenotype, idx: number, kind: FinKind, radius: numbe
   return girth * Math.min(1, radius / leadFin(p, kind, radius));
 }
 
-/** the biggest fin of this kind on the body, by its node's radius (its gene's size) */
+/**
+ * the biggest fin of this kind on the body, by its node's radius (its gene's size)
+ *
+ * @param p - The grown body.
+ * @param kind - The fins' kind.
+ * @param radius - This fin's radius.
+ * @returns The radius.
+ */
 function leadFin(p: Phenotype, kind: FinKind, radius: number): number {
   let lead = radius;
   for (const n of p.nodes) {
@@ -1182,6 +1405,13 @@ export interface FinPart {
  * Where a fin is seated off its node: a bony fish's pectoral stands on the skin (its node sits on its own
  * link's ellipsoid, inside the blended flank — three paddles in four were half and more under the skin;
  * rooted on the back of the head, under the gill cover, some wholly); any other fin stands where it is.
+ *
+ * @param p - The grown body.
+ * @param idx - The fin's node.
+ * @param kind - The fin's kind.
+ * @param cut - Its cut.
+ * @param surface - The skin.
+ * @returns The seat, or null to leave it where it is.
  */
 export function finSeat(p: Phenotype, idx: number, kind: FinKind, cut: FinCut, surface: SkinSurface = 'hybrid'): THREE.Vector3 | null {
   if (cut !== 'fish' || kind !== 'pectoral') return null;
@@ -1190,6 +1420,13 @@ export function finSeat(p: Phenotype, idx: number, kind: FinKind, cut: FinCut, s
   return new THREE.Vector3(s[0] - o[0], s[1] - o[1], s[2] - o[2]);
 }
 
+/**
+ * How far a body's fins reach beyond its nodes: the box round them all.
+ *
+ * @param p - The grown body.
+ * @param fins - The fins.
+ * @returns The box, or null for none.
+ */
 export function finBounds(p: Phenotype, fins: readonly FinPart[]): { min: [number, number, number]; max: [number, number, number] } | null {
   const min: [number, number, number] = [Infinity, Infinity, Infinity];
   const max: [number, number, number] = [-Infinity, -Infinity, -Infinity];

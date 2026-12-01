@@ -81,8 +81,10 @@ class Engine {
     this.wind = { gain, filter };
   }
 
-  /** Rain: a broad high hiss (the shower on the leaves) over a softer low patter — two filtered
-   *  noise beds, silent until a shower turns them up. */
+  /**
+   * Rain: a broad high hiss (the shower on the leaves) over a softer low patter — two filtered
+   * noise beds, silent until a shower turns them up.
+   */
   private startRain(): void {
     const ctx = this.ctx!;
     const bed = (type: BiquadFilterType, f: number, q: number): GainNode => {
@@ -103,7 +105,14 @@ class Engine {
     this.rain = { hiss: bed('highpass', 2400, 0.4), patter: bed('bandpass', 700, 0.8) };
   }
 
-  /** Per-frame: move the listener with the camera, breathe the wind, sprinkle ambient voices. */
+  /**
+   * Per-frame: move the listener with the camera, breathe the wind, sprinkle ambient voices.
+   *
+   * @param cam - The camera's position and facing.
+   * @param night - Whether it is night.
+   * @param cold - How cold it is, 0 to 1.
+   * @param rain - How hard it rains, 0 to 1.
+   */
   tick(cam: { x: number; y: number; z: number; fx: number; fy: number; fz: number }, night: boolean, cold: number, rain = 0): void {
     const ctx = this.ctx;
     if (!ctx || ctx.state !== 'running') return;
@@ -185,7 +194,13 @@ class Engine {
   /** the calls rendered so far, by voice and call (each a few takes) */
   private calls = new Map<string, AudioBuffer[]>();
 
-  /** One take of a voice's call, rendered the first time it is wanted and kept. */
+  /**
+   * One take of a voice's call, rendered the first time it is wanted and kept.
+   *
+   * @param kind - The call.
+   * @param v - The voice.
+   * @returns The take.
+   */
   private take(kind: Call, v: Voice): AudioBuffer {
     const ctx = this.ctx!;
     const key = `${kind}:${v.f0.toFixed(1)}:${v.sections}:${v.mouth}:${v.snout}:${v.snoutWidth}:${v.rough}:${v.breath}:${v.click}`;
@@ -205,7 +220,13 @@ class Engine {
     return takes[i];
   }
 
-  /** A creature's call at a world position (respecting the per-second limiter). */
+  /**
+   * A creature's call at a world position (respecting the per-second limiter).
+   *
+   * @param kind - The call.
+   * @param v - The voice.
+   * @param pos - Where, in world space.
+   */
   call(kind: Call, v: Voice, pos: { x: number; y: number; z: number }): void {
     const ctx = this.ctx;
     if (!ctx || ctx.state !== 'running' || this.recent > 4) return;

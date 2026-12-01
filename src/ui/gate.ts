@@ -12,6 +12,9 @@
 import type { StageStatus } from '../viewer/pace';
 import type { GameView } from './store';
 
+/**
+ * One step of the loading screen: its label, whether it is done, under way or still to come, and a detail.
+ */
 export interface GateStep {
   label: string;
   state: 'done' | 'now' | 'next';
@@ -29,7 +32,13 @@ export interface GateReports {
 
 export const NO_REPORTS: GateReports = { hero: null, litter: { drawn: 0, total: 0 }, world: null, studio: null };
 
-/** The steps shown in front of `view`, and whether it is ready. */
+/**
+ * The steps shown in front of `view`, and whether it is ready.
+ *
+ * @param view - The screen.
+ * @param r - What the screen has reported.
+ * @returns The steps, and whether it is ready.
+ */
 export function gateSteps(view: GameView, r: GateReports): { steps: GateStep[]; ready: boolean } {
   const loaded: GateStep = { label: 'Loading the game', state: 'done' };
   const stage = (st: StageStatus | null): [GateStep, GateStep] => {
@@ -50,13 +59,23 @@ export function gateSteps(view: GameView, r: GateReports): { steps: GateStep[]; 
   };
 }
 
-/** The steps shown while the game's own code is still being fetched (before any screen can report). */
+/**
+ * The steps shown while the game's own code is still being fetched (before any screen can report).
+ *
+ * @param view - The screen.
+ * @returns The steps.
+ */
 export function fetchingSteps(view: GameView): GateStep[] {
   const rest: GateStep[] = view === 'studio' ? [{ label: 'Building the shaders', state: 'next' }] : [{ label: 'Building the shaders', state: 'next' }, ...(view === 'breed' ? [{ label: 'Drawing the litter', state: 'next' as const }] : []), { label: 'Checking the frame rate', state: 'next' }];
   return [{ label: 'Loading the game', state: 'now' }, ...rest];
 }
 
-/** Did the stage find the drawing slow (the loading screen then says what draws it)? */
+/**
+ * Did the stage find the drawing slow (the loading screen then says what draws it)?
+ *
+ * @param r - What the screen has reported.
+ * @returns True when it did.
+ */
 export function foundSlow(r: GateReports): boolean {
   return [r.hero, r.world].some((s) => !!s && (s.lowered || s.still || !!s.slow));
 }

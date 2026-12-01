@@ -9,6 +9,7 @@ import { CAPACITIES } from '../../sim/model';
 import { PLANET_CAPS } from '../../sim/planetDesign';
 import type { ViewName } from '../../world/planet/GlobeCamera';
 
+/** The planet lab's settings: the planet's making, and the view. */
 export interface LabState {
   /** the planet's radius (bu) */
   radius: number;

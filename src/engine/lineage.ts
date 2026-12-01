@@ -8,6 +8,7 @@
  */
 import type { Genome } from './genome';
 
+/** One creature in a lineage: its genome, its parent and its generation. */
 export interface LineageNode {
   id: string; // a session-unique counter string ("0", "1", …)
   genome: Genome;
@@ -15,9 +16,16 @@ export interface LineageNode {
   generation: number;
 }
 
+/** A lineage's nodes, by id. */
 export type LineageNodes = Record<string, LineageNode>;
 
-/** Direct children of `id`, ordered by creation (numeric id). */
+/**
+ * Direct children of `id`, ordered by creation (numeric id).
+ *
+ * @param nodes - The lineage.
+ * @param id - The parent's id.
+ * @returns The children's ids.
+ */
 export function childIdsOf(nodes: LineageNodes, id: string): string[] {
   return Object.values(nodes)
     .filter((n) => n.parentId === id)
@@ -25,8 +33,14 @@ export function childIdsOf(nodes: LineageNodes, id: string): string[] {
     .sort((a, b) => Number(a) - Number(b));
 }
 
-/** Path from a node up to its root, root-first. (A lineage is a tree; were it ever handed a ring of
- *  parents, the walk stops after one lap instead of never.) */
+/**
+ * Path from a node up to its root, root-first. (A lineage is a tree; were it ever handed a ring of
+ * parents, the walk stops after one lap instead of never.)
+ *
+ * @param nodes - The lineage.
+ * @param id - The node's id.
+ * @returns The ids, root first.
+ */
 export function pathToRoot(nodes: LineageNodes, id: string): string[] {
   const path: string[] = [];
   const seen = new Set<string>();
@@ -39,11 +53,18 @@ export function pathToRoot(nodes: LineageNodes, id: string): string[] {
   return path.reverse();
 }
 
+/**
+ * The lineage's root.
+ *
+ * @param nodes - The lineage.
+ * @returns The root's id, or null when there is none.
+ */
 export function rootId(nodes: LineageNodes): string | null {
   const root = Object.values(nodes).find((n) => n.parentId === null);
   return root ? root.id : null;
 }
 
+/** Where each node of a lineage tree is drawn, and the grid's size. */
 export interface TreeLayout {
   pos: Record<string, { x: number; y: number }>; // x = generation depth, y = row
   cols: number; // max depth (x extent)
@@ -54,6 +75,10 @@ export interface TreeLayout {
  * A simple tidy layout: leaves take successive rows; an internal node centers on its
  * children; x is the depth from the root. Good enough for the mostly-linear lineages
  * the breeder produces, with clean branches.
+ *
+ * @param nodes - The lineage.
+ * @param root - The root's id.
+ * @returns The layout.
  */
 export function layoutTree(nodes: LineageNodes, root: string): TreeLayout {
   const pos: Record<string, { x: number; y: number }> = {};

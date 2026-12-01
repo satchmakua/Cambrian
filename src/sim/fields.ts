@@ -4,6 +4,12 @@
  */
 import { climateOf, DROUGHT_FRUIT, DROUGHT_GRASS, DROUGHT_HOLD, DROUGHT_WITHER, dryNow, FRUIT_REGROW, GRASS_REGROW, skyNow, type World } from './model';
 
+/**
+ * Grows the world's grass and algae for one step, by its climate, its seasons and its rain.
+ *
+ * @param w - The world.
+ * @param dt - The step, in seconds.
+ */
 export function growFields(w: World, dt: number): void {
   const { grass, grassCap, algae, algaeCap } = w;
   const cl = climateOf(w);
@@ -41,6 +47,11 @@ export function growFields(w: World, dt: number): void {
   }
 }
 
+/**
+ * Adds this moment's populations and grass to the world's history, keeping its last 720 samples.
+ *
+ * @param w - The world.
+ */
 export function sampleHistory(w: World): void {
   const pops: Record<number, number> = {};
   for (const c of w.creatures) if (c.alive) pops[c.species] = (pops[c.species] ?? 0) + 1;

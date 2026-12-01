@@ -18,6 +18,10 @@ import { mouthVariant } from './partStyles';
 import { quillNodes } from './quills';
 import type { Vec3 } from '../engine/genome';
 
+/**
+ * A body's skin as primitives for its implicit field: round cones along its edges, ellipsoids for its shaped
+ * nodes, and the blend between them.
+ */
 export interface FieldPrims {
   /** capsules, one per included edge: a→b with radius pr (round caps — joints need no spheres) */
   ax: Float64Array;
@@ -27,20 +31,26 @@ export interface FieldPrims {
   by: Float64Array;
   bz: Float64Array;
   pr: Float64Array; // mean radius (legacy consumers: mean-girth measures, the grid floor)
-  /** per-end radii: each edge is a ROUND CONE a(ra) → b(rb), so a chain of tapering nodes reads as one
-   *  smooth tapered limb/trunk instead of a string of beads joined by constant-radius tubes */
+  /**
+   * per-end radii: each edge is a ROUND CONE a(ra) → b(rb), so a chain of tapering nodes reads as one
+   * smooth tapered limb/trunk instead of a string of beads joined by constant-radius tubes
+   */
   ra: Float64Array;
   rb: Float64Array;
-  /** per-cone bounding sphere: centre (cx,cy,cz) and half-length hl (radius = hl + max(ra, rb)) —
-   *  lets fieldAt skip any primitive that provably cannot change the smooth union at a point */
+  /**
+   * per-cone bounding sphere: centre (cx,cy,cz) and half-length hl (radius = hl + max(ra, rb)) —
+   * lets fieldAt skip any primitive that provably cannot change the smooth union at a point
+   */
   cx: Float64Array;
   cy: Float64Array;
   cz: Float64Array;
   hl: Float64Array;
-  /** ELLIPTICAL cones (spine chains with an anisotropic cross-section): a flag, the segment's local
-   *  frame (the start node's orientation — +Z along the chain), and the cross-section x/y scale at each
-   *  end, interpolated along the segment. A tall fish or a broad croc is then one smooth elliptical
-   *  tube, instead of round cones studded with a bulging ellipsoid at every node (the caterpillar). */
+  /**
+   * ELLIPTICAL cones (spine chains with an anisotropic cross-section): a flag, the segment's local
+   * frame (the start node's orientation — +Z along the chain), and the cross-section x/y scale at each
+   * end, interpolated along the segment. A tall fish or a broad croc is then one smooth elliptical
+   * tube, instead of round cones studded with a bulging ellipsoid at every node (the caterpillar).
+   */
   an: Uint8Array;
   aq: Float64Array; // 4·nc
   sx0: Float64Array;
@@ -48,31 +58,39 @@ export interface FieldPrims {
   sx1: Float64Array;
   sy1: Float64Array;
   nc: number;
-  /** each cone's edge: its parent node `ia` and child node `ib` (both the node itself in the one-prim-
-   *  per-node fallback) — what a vertex on that cone is skinned to */
+  /**
+   * each cone's edge: its parent node `ia` and child node `ib` (both the node itself in the one-prim-
+   * per-node fallback) — what a vertex on that cone is skinned to
+   */
   ia: Int32Array;
   ib: Int32Array;
   /** ellipsoid nodes (per-node anisotropy): centers ec (3·ne), orientations eq (4·ne), semi-axes er (3·ne) */
   ec: Float64Array;
   eq: Float64Array;
   er: Float64Array;
-  /** each ellipsoid's blend into the union, × k: 1, or its chain's own (CHAIN_BLEND) for a swimmer's snout
-   *  tip (absent: all 1) */
+  /**
+   * each ellipsoid's blend into the union, × k: 1, or its chain's own (CHAIN_BLEND) for a swimmer's snout
+   * tip (absent: all 1)
+   */
   eb?: Float64Array;
   ne: number;
-  /** CHAINS: each cone's chain id (the trunk, the neck, the head, each limb, the tail), and the cone
-   *  order fieldAt walks (chain by chain). Cones of one chain meet at shared nodes of equal radius and
-   *  need almost no blend; a full smooth-min there swelled every joint by up to k/4 and sagged the
-   *  span between — a roll at each spine node, the caterpillar trunk. Chains blend into each other. */
+  /**
+   * CHAINS: each cone's chain id (the trunk, the neck, the head, each limb, the tail), and the cone
+   * order fieldAt walks (chain by chain). Cones of one chain meet at shared nodes of equal radius and
+   * need almost no blend; a full smooth-min there swelled every joint by up to k/4 and sagged the
+   * span between — a roll at each spine node, the caterpillar trunk. Chains blend into each other.
+   */
   ch: Int32Array;
   ord: Int32Array;
   /** smooth-union blend radius; 0 → hard union (matches the capsule-kit surface) */
   k: number;
   /** how far an ellipsoid can overshoot its node's scalar radius (grid padding must cover this) */
   excess: number;
-  /** the mean radius of the skeleton's EDGES — what a blend radius is measured against. (Not of the
-   *  cones: a smoothed chain is several cones to an edge, and counting each would weigh a body's mean
-   *  girth toward its trunk.) */
+  /**
+   * the mean radius of the skeleton's EDGES — what a blend radius is measured against. (Not of the
+   * cones: a smoothed chain is several cones to an edge, and counting each would weigh a body's mean
+   * girth toward its trunk.)
+   */
   meanR: number;
 }
 
@@ -89,6 +107,12 @@ export interface Carve {
 // horns, wings, fins, ears, whiskers, etc. are drawn as solid features on top, so meshing them into
 // the field only made thin floating lumps + gaps (M24 fix).
 const BODY_PART_KINDS = new Set(['leg', 'tail', 'arm', 'tentacle', 'neck']);
+/**
+ * Whether a node is part of the body's own skin (a spine, or a part of a body kind).
+ *
+ * @param n - The node.
+ * @returns True when it is.
+ */
 export function isBodyNode(n: BodyNode): boolean {
   return n.kind === 'spine' || (n.part != null && BODY_PART_KINDS.has(n.part.kind));
 }
@@ -101,6 +125,13 @@ export function isBodyNode(n: BodyNode): boolean {
 // (…and a horn: its links meshed as skin stood a fat stub under the keratin sheath drawn from its last
 // node — a pencil, a fat cone with a needle on its point; the sheath is drawn whole from the skull)
 const FEATURE_ONLY_KINDS = new Set(['wing', 'fin', 'gill', 'frill', 'crest', 'whisker', 'ear', 'horn']);
+/**
+ * Whether the hybrid skin meshes a node: everything but the eyes, the mouth, a carapace and the parts drawn
+ * on their own.
+ *
+ * @param n - The node.
+ * @returns True when it does.
+ */
 export function isHybridNode(n: BodyNode): boolean {
   // the carapace stub is drawn as a conforming shell of its own (smoothSkin.buildShellGeometry)
   // wings are drawn whole from the shoulder (wings.ts); fins from their root (buildFin)
@@ -117,27 +148,42 @@ export const CHAIN_CUTS = 3;
 /** limb chains that are smooth curves (a spine's are too); a leg's or an arm's links meet at joints */
 const SMOOTH_LIMBS = new Set(['tail', 'tentacle']);
 
-/** An antenna's skin, ×its links' girth. No node grows thinner than R_MIN, so a feeler was as thick as
- *  a leg's tip — on an ant's or a centipede's small head, two pipes; drawn at its own fineness it is a
- *  feeler. */
+/**
+ * An antenna's skin, ×its links' girth. No node grows thinner than R_MIN, so a feeler was as thick as
+ * a leg's tip — on an ant's or a centipede's small head, two pipes; drawn at its own fineness it is a
+ * feeler.
+ */
 export const ANTENNA_SLIM = 0.4;
 
-/** A crab's CLAW (the `pincer` on a cheliped) draws its own side-flattened palm (claw.ts), so the arm's skin ends at
- *  its node no thicker than this × the claw's radius — inside the palm, whose half-width is 0.46 of it. (Run on to
- *  the claw node at the claw's own radius, like any other link, the skin hung a round ball as wide as the palm is
- *  deep on the wrist — twice the palm's width — and the flat palm only poked out of its front: a balloon.) */
+/**
+ * A crab's CLAW (the `pincer` on a cheliped) draws its own side-flattened palm (claw.ts), so the arm's skin
+ * ends at
+ * its node no thicker than this × the claw's radius — inside the palm, whose half-width is 0.46 of it. (Run
+ * on to
+ * the claw node at the claw's own radius, like any other link, the skin hung a round ball as wide as the palm
+ * is
+ * deep on the wrist — twice the palm's width — and the flat palm only poked out of its front: a balloon.)
+ */
 export const CLAW_WRIST = 0.36;
 const slimOf = (n: BodyNode): number => (n.kind !== 'spine' && n.part?.kind === 'antenna' ? ANTENNA_SLIM : 1);
 
-/** A CROCODILE's body — one that sculls with its tail (grow's isScullingTail) — is one low hull from the
- *  snout to the hips, flat throughout: its trunk, its neck and its head are skinned as ONE chain (blended
- *  link to link by CHAIN_BLEND, as a trunk's own links are), its snout's tip is blended as that chain is,
- *  and a leg's root sphere sits LEG_ROOT_SINK inside the flat flank it starts in. (Each section its own
- *  chain, smooth-unioned to the next at the full blend where the two overlap whole, and a leg's root
- *  sphere — the trunk's depth across — touching its back and its belly at the shoulder, every joint swelled
- *  a ring round the body: from the front a stack of bands under the chin and the belly, an onion; and the
- *  snout's last link, its ellipsoid swelled by the blend, ended in a knob a clown's nose.) */
+/**
+ * A CROCODILE's body — one that sculls with its tail (grow's isScullingTail) — is one low hull from the
+ * snout to the hips, flat throughout: its trunk, its neck and its head are skinned as ONE chain (blended
+ * link to link by CHAIN_BLEND, as a trunk's own links are), its snout's tip is blended as that chain is,
+ * and a leg's root sphere sits LEG_ROOT_SINK inside the flat flank it starts in. (Each section its own
+ * chain, smooth-unioned to the next at the full blend where the two overlap whole, and a leg's root
+ * sphere — the trunk's depth across — touching its back and its belly at the shoulder, every joint swelled
+ * a ring round the body: from the front a stack of bands under the chin and the belly, an onion; and the
+ * snout's last link, its ellipsoid swelled by the blend, ended in a knob a clown's nose.)
+ */
 export const LEG_ROOT_SINK = 0.75;
+/**
+ * Whether a body is skinned as a crocodile's hull (see `LEG_ROOT_SINK`).
+ *
+ * @param p - The grown body.
+ * @returns True when it is.
+ */
 export function hullBody(p: Phenotype): boolean {
   // (a walker's: a shark's tail links carry the same style, its last one a fin — see scutes.scullingTail)
   let legs = false, scull = false;
@@ -152,13 +198,20 @@ export function hullBody(p: Phenotype): boolean {
   return legs && scull;
 }
 
-/** how far below a stopped skull's axis its jaw runs (×the braincase's and the nose's radii), and its
- *  girth there (the same) — the chin a little fuller against a nose that narrows to it */
+/**
+ * how far below a stopped skull's axis its jaw runs (×the braincase's and the nose's radii), and its
+ * girth there (the same) — the chin a little fuller against a nose that narrows to it
+ */
 export const JAW_DROP: readonly [number, number] = [0.48, 0.42];
 export const JAW_GIRTH: readonly [number, number] = [0.58, 0.92];
 
-/** The bridge cone over a stopped skull's stop (see buildFieldPrims): from the brow, forward and up on
- *  the braincase, to the top of the muzzle's first link. */
+/**
+ * The bridge cone over a stopped skull's stop (see buildFieldPrims): from the brow, forward and up on
+ * the braincase, to the top of the muzzle's first link.
+ *
+ * @param p - The grown body.
+ * @returns The cone, or null.
+ */
 export function bridgeOf(p: Phenotype): { a: Vec3; b: Vec3; ra: number; rb: number } | null {
   const j = jawOf(p);
   if (!j) return null;
@@ -178,7 +231,12 @@ export function bridgeOf(p: Phenotype): { a: Vec3; b: Vec3; ra: number; rb: numb
   };
 }
 
-/** The jaw cone under a furred skull with a stop (see buildFieldPrims), or null. */
+/**
+ * The jaw cone under a furred skull with a stop (see buildFieldPrims), or null.
+ *
+ * @param p - The grown body.
+ * @returns The cone, or null.
+ */
 export function jawOf(p: Phenotype): { a: Vec3; b: Vec3; ra: number; rb: number; i0: number; i1: number; edge: number } | null {
   if (p.genomeRef.covering.type !== 'fur') return null;
   let last = -1;
@@ -208,12 +266,29 @@ export function jawOf(p: Phenotype): { a: Vec3; b: Vec3; ra: number; rb: number;
   };
 }
 
-/** Catmull–Rom through p1 → p2 (p0 and p3 the neighbours), at t in [0, 1]. */
+/**
+ * Catmull–Rom through p1 → p2 (p0 and p3 the neighbours), at t in [0, 1].
+ *
+ * @param p0 - The point before.
+ * @param p1 - The start.
+ * @param p2 - The end.
+ * @param p3 - The point after.
+ * @param t - How far between, 0 to 1.
+ * @returns The value.
+ */
 function catmullRom(p0: number, p1: number, p2: number, p3: number, t: number): number {
   const t2 = t * t;
   return 0.5 * (2 * p1 + (p2 - p0) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 + (3 * p1 - p0 - 3 * p2 + p3) * t2 * t);
 }
 
+/**
+ * A body's field primitives: its included edges as round cones, its shaped nodes as ellipsoids, and its
+ * stopped skull's bridge and jaw.
+ *
+ * @param p - The grown body.
+ * @param mode - The body alone, or the hybrid skin's parts too.
+ * @returns The primitives.
+ */
 export function buildFieldPrims(p: Phenotype, mode: 'body' | 'hybrid' = 'body'): FieldPrims {
   // (an urchin's quills are drawn root to point, each one cone: quills.ts)
   const quills = new Set(mode === 'hybrid' ? [...quillNodes(p)].map((i) => p.nodes[i]) : []);
@@ -489,8 +564,14 @@ export function buildFieldPrims(p: Phenotype, mode: 'body' | 'hybrid' = 'body'):
   };
 }
 
-/** A copy of the field with only the cones `keep` passes (the ellipsoids, the blend and the measures
- *  stay as they were) — the skin leaves its thin limbs out and draws them exact (limbTubes.ts). */
+/**
+ * A copy of the field with only the cones `keep` passes (the ellipsoids, the blend and the measures
+ * stay as they were) — the skin leaves its thin limbs out and draws them exact (limbTubes.ts).
+ *
+ * @param f - The primitives.
+ * @param keep - Whether to keep a cone.
+ * @returns The copy.
+ */
 export function withoutCones(f: FieldPrims, keep: (m: number) => boolean): FieldPrims {
   const idx: number[] = [];
   for (let m = 0; m < f.nc; m++) if (keep(m)) idx.push(m);
@@ -510,7 +591,16 @@ export function withoutCones(f: FieldPrims, keep: (m: number) => boolean): Field
   };
 }
 
-/** Move cone m's ends (and their radii), keeping its bounding sphere and mean radius in step. */
+/**
+ * Move cone m's ends (and their radii), keeping its bounding sphere and mean radius in step.
+ *
+ * @param f - The primitives.
+ * @param m - The cone.
+ * @param A - Its new start.
+ * @param B - Its new end.
+ * @param rA - The radius at the start.
+ * @param rB - The radius at the end.
+ */
 export function setCone(f: FieldPrims, m: number, A: readonly number[], B: readonly number[], rA: number, rB: number): void {
   f.ax[m] = A[0]; f.ay[m] = A[1]; f.az[m] = A[2];
   f.bx[m] = B[0]; f.by[m] = B[1]; f.bz[m] = B[2];
@@ -536,22 +626,48 @@ const SCRATCH: Vec3 = [0, 0, 0];
 
 // --- shared small vector math (the viewer's pure-math home, next to qRotateV/basisToQuat) ------
 
-/** Normalize, with an explicit degenerate fallback — callers pick the axis that is load-bearing
- *  for THEM (e.g. the jaw hinge falls back to the corner axis [1,0,0], aim-shaped code to [0,0,1]). */
+/**
+ * Normalize, with an explicit degenerate fallback — callers pick the axis that is load-bearing
+ * for THEM (e.g. the jaw hinge falls back to the corner axis [1,0,0], aim-shaped code to [0,0,1]).
+ *
+ * @param v - The vector.
+ * @param fallback - The axis for a zero vector.
+ * @returns The unit vector.
+ */
 export function norm3(v: Vec3, fallback: Vec3 = [0, 0, 1]): Vec3 {
   const l = Math.hypot(v[0], v[1], v[2]);
   return l > 1e-9 ? [v[0] / l, v[1] / l, v[2] / l] : [fallback[0], fallback[1], fallback[2]];
 }
 
+/**
+ * The cross product.
+ *
+ * @param a - One vector.
+ * @param b - The other.
+ * @returns The product.
+ */
 export function cross3(a: Vec3, b: Vec3): Vec3 {
   return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 }
 
+/**
+ * The dot product.
+ *
+ * @param a - One vector.
+ * @param b - The other.
+ * @returns The product.
+ */
 export function dot3(a: Vec3, b: Vec3): number {
   return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 }
 
-/** Rotate v by quaternion q (allocating — for the cold mouth-line paths, not the field hot loop). */
+/**
+ * Rotate v by quaternion q (allocating — for the cold mouth-line paths, not the field hot loop).
+ *
+ * @param q - The quaternion.
+ * @param v - The vector.
+ * @returns The rotated vector.
+ */
 export function qRotateV(q: readonly number[], v: readonly number[]): Vec3 {
   const [x, y, z, w] = q;
   const tx = w * v[0] + y * v[2] - z * v[1];
@@ -565,7 +681,14 @@ export function qRotateV(q: readonly number[], v: readonly number[]): Vec3 {
   ];
 }
 
-/** Quaternion from an orthonormal right-handed basis (columns X, Y, Z) — orients teeth/lips. */
+/**
+ * Quaternion from an orthonormal right-handed basis (columns X, Y, Z) — orients teeth/lips.
+ *
+ * @param X - The basis's x axis.
+ * @param Y - Its y axis.
+ * @param Z - Its z axis.
+ * @returns The quaternion.
+ */
 export function basisToQuat(X: readonly number[], Y: readonly number[], Z: readonly number[]): [number, number, number, number] {
   // standard rotation-matrix → quaternion (Shepperd), matrix columns = the basis vectors
   const m00 = X[0], m10 = X[1], m20 = X[2];
@@ -613,6 +736,19 @@ function smin(a: number, b: number, k: number): number {
  * Exact signed distance to a round cone — the convex hull of sphere(a, r1) and sphere(b, r2)
  * (Quilez). This is what makes a tapering chain read as ONE smooth limb: consecutive cones share the
  * joint sphere, so radius varies continuously along the skeleton instead of stepping per edge.
+ *
+ * @param px - The point's x.
+ * @param py - Its y.
+ * @param pz - Its z.
+ * @param ax - The first sphere's center, x.
+ * @param ay - Its y.
+ * @param az - Its z.
+ * @param bx - The second sphere's center, x.
+ * @param by - Its y.
+ * @param bz - Its z.
+ * @param r1 - The first sphere's radius.
+ * @param r2 - The second's.
+ * @returns The distance; negative inside.
  */
 export function roundConeDist(
   px: number, py: number, pz: number,
@@ -652,6 +788,13 @@ const ELL_B: Vec3 = [0, 0, 0];
  * cross-section by the scale interpolated at the point's position along the segment, measure the exact
  * round-cone distance there, and scale back by the smaller cross-section axis (conservative — the
  * union and the polygonizer only need a field that never overestimates).
+ *
+ * @param f - The primitives.
+ * @param m - The cone.
+ * @param x - The point's x.
+ * @param y - Its y.
+ * @param z - Its z.
+ * @returns The distance; negative inside.
  */
 function ellipticConeDist(f: FieldPrims, m: number, x: number, y: number, z: number): number {
   const qx = f.aq[m * 4], qy = f.aq[m * 4 + 1], qz = f.aq[m * 4 + 2], qw = f.aq[m * 4 + 3];
@@ -677,29 +820,48 @@ const CHAIN_BLEND = 0.15;
 
 // --- webs ----------------------------------------------------------------------------------------
 
-/** a web panel's thickness, as a share of its arms' radius where it meets them (the arms stand on it
- *  as ridges), and how far into each arm its sides reach (×that radius), so the two blend. (At 0.45 a
- *  panel was 1.3–1.9 cells of an octopus's skin grid thick — the grid spans its sprawled arms — and its
- *  rim, thinning to nothing, under one: drawn 7–74% as thick as it is, the web's margin broke into a
- *  ragged, lumpy shelf of beads and holes round the mantle's base.) */
+/**
+ * a web panel's thickness, as a share of its arms' radius where it meets them (the arms stand on it
+ * as ridges), and how far into each arm its sides reach (×that radius), so the two blend. (At 0.45 a
+ * panel was 1.3–1.9 cells of an octopus's skin grid thick — the grid spans its sprawled arms — and its
+ * rim, thinning to nothing, under one: drawn 7–74% as thick as it is, the web's margin broke into a
+ * ragged, lumpy shelf of beads and holes round the mantle's base.)
+ */
 const WEB_THICK = 0.6;
 const WEB_SINK = 0.5;
-/** how far out a panel runs toward its arms' web points (it stops short of their chord, so between
- *  two arms the web's margin falls back toward the body; at 0.85 it stood out to 2.3 mantle
- *  half-widths, a skirt) */
+/**
+ * how far out a panel runs toward its arms' web points (it stops short of their chord, so between
+ * two arms the web's margin falls back toward the body; at 0.85 it stood out to 2.3 mantle
+ * half-widths, a skirt)
+ */
 const WEB_OUT = 0.75;
-/** …a patagium runs all the way to its legs' web points: stretched from wrist to ankle, its margin is
- *  the line between them */
+/**
+ * …a patagium runs all the way to its legs' web points: stretched from wrist to ankle, its margin is
+ * the line between them
+ */
 const PATAGIUM_OUT = 1;
 
-/** the share of a limb chain's length its first link takes (from its root, inside the trunk) */
+/**
+ * the share of a limb chain's length its first link takes (from its root, inside the trunk)
+ *
+ * @param p - The grown body.
+ * @param chain - The chain's node indices.
+ * @returns The share.
+ */
 function firstLink(p: Phenotype, chain: number[]): number {
   let total = 0;
   for (let k = 1; k < chain.length; k++) total += dist3(p.nodes[chain[k - 1]].pos, p.nodes[chain[k]].pos);
   return total > 1e-9 ? dist3(p.nodes[chain[0]].pos, p.nodes[chain[1]].pos) / total : 0;
 }
 
-/** a point `s` of the way along a chain of nodes (by length), and the chain's radius there */
+/**
+ * a point `s` of the way along a chain of nodes (by length), and the chain's radius there
+ *
+ * @param p - The grown body.
+ * @param chain - The chain's node indices.
+ * @param s - How far along, 0 to 1.
+ * @returns The point and the radius.
+ */
 function alongChain(p: Phenotype, chain: number[], s: number): { at: Vec3; r: number } {
   let total = 0;
   for (let k = 1; k < chain.length; k++) total += dist3(p.nodes[chain[k - 1]].pos, p.nodes[chain[k]].pos);
@@ -721,7 +883,14 @@ function dist3(a: Vec3, b: Vec3): number {
   return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 }
 
-/** a rotation taking the local axes to the orthonormal columns X, Y, Z */
+/**
+ * a rotation taking the local axes to the orthonormal columns X, Y, Z
+ *
+ * @param X - The x axis.
+ * @param Y - The y axis.
+ * @param Z - The z axis.
+ * @returns The quaternion.
+ */
 function quatOfBasis(X: Vec3, Y: Vec3, Z: Vec3): [number, number, number, number] {
   const m00 = X[0], m11 = Y[1], m22 = Z[2];
   const tr = m00 + m11 + m22;
@@ -761,6 +930,12 @@ function quatOfBasis(X: Vec3, Y: Vec3, Z: Vec3): [number, number, number, number
  * radii (the grid's padding).
  */
 export const MANTLE = { from: 0.4, to: 0.84, wide: 1.0, high: 0.9, lift: 0.2, blend: 0.3 } as const;
+/**
+ * A slug's mantle: an ellipsoid over its back, flatter and wider than the body, with a crease round its edge.
+ *
+ * @param p - The grown body.
+ * @returns The ellipsoid and how far it reaches past its nodes, or null for anything but a slug.
+ */
 export function slugMantle(p: Phenotype): { c: Vec3; q: [number, number, number, number]; r: Vec3; over: number } | null {
   if (p.genomeRef.covering.type !== 'slime' || p.genomeRef.symmetry !== 'bilateral') return null;
   const feeler = p.nodes.some((n, i) => n.terminal === 'eye' && p.edges.some(([a, b]) => b === i && p.nodes[a].kind === 'limb' && p.nodes[a].part?.kind === 'eyestalk'));
@@ -794,6 +969,12 @@ export function slugMantle(p: Phenotype): { c: Vec3; q: [number, number, number,
  * cones, each barely longer than it was deep and blended smooth, were a string of soft beads: a caterpillar.)
  */
 export const TERGITE = { wide: 1.1, thick: 0.42, lift: 0.62, long: 0.84, back: 0.06 } as const;
+/**
+ * A myriapod's tergites: a plate over each ring of its trunk, lapping the joint behind it.
+ *
+ * @param p - The grown body.
+ * @returns The plates; none for anything but a myriapod.
+ */
 export function myriapodTergites(p: Phenotype): { ring: number; a: Vec3; b: Vec3; r: number; s: [number, number] }[] {
   const g = p.genomeRef;
   if (g.covering.type !== 'chitin' || !pointedLegs(g)) return [];
@@ -826,8 +1007,13 @@ export function myriapodTergites(p: Phenotype): { ring: number; a: Vec3; b: Vec3
   });
 }
 
-/** An APE: a furred body that walks on its arms — face.ts isApe's test (face.ts imports this module, so it is
- *  repeated here, not imported). */
+/**
+ * An APE: a furred body that walks on its arms — face.ts isApe's test (face.ts imports this module, so it is
+ * repeated here, not imported).
+ *
+ * @param p - The grown body.
+ * @returns True for an ape.
+ */
 function apeBody(p: Phenotype): boolean {
   return p.genomeRef.covering.type === 'fur' && p.nodes.some((n) => n.part?.kind === 'arm');
 }
@@ -845,6 +1031,12 @@ export const APE_SKULL = {
   face: { at: [0, -0.62, 0.84], r: [0.8, 0.52, 0.74] },
   crest: { at: [0, 0.6, -0.3], r: [0.5, 0.62, 0.78] },
 } as const;
+/**
+ * An ape's skull: a broad lower face jutting ahead of the eyes, and a crest over the back of the crown.
+ *
+ * @param p - The grown body.
+ * @returns The ellipsoids; none unless the head is a cranium with a smaller muzzle ahead of it.
+ */
 export function apeSkull(p: Phenotype): { c: Vec3; q: [number, number, number, number]; r: Vec3; over: number }[] {
   if (p.genomeRef.symmetry !== 'bilateral' || !apeBody(p)) return [];
   const mouth = p.nodes.findIndex((n) => n.terminal === 'mouth');
@@ -872,6 +1064,12 @@ export function apeSkull(p: Phenotype): { c: Vec3; q: [number, number, number, n
  * the wrist, `long` × the forearm's length from end to end.
  */
 export const APE_FOREARM = { at: 0.4, wide: 1.22, deep: 1.12, long: 0.44 } as const;
+/**
+ * An ape's forearms: each swelling below its elbow and narrowing to the wrist.
+ *
+ * @param p - The grown body.
+ * @returns The ellipsoids; none for anything but an ape.
+ */
 export function apeForearms(p: Phenotype): { c: Vec3; q: [number, number, number, number]; r: Vec3; over: number }[] {
   if (p.genomeRef.symmetry !== 'bilateral' || !apeBody(p)) return [];
   const out: { c: Vec3; q: [number, number, number, number]; r: Vec3; over: number }[] = [];
@@ -907,6 +1105,12 @@ export function apeForearms(p: Phenotype): { c: Vec3; q: [number, number, number
  */
 export const FISH_JAW = { ahead: 0.25, drop: 0.4, wide: 0.62, deep: 0.25, blend: 0.45 } as const;
 const FISH_JAWED: ReadonlySet<string> = new Set(['herbivore', 'maw', 'fanged']);
+/**
+ * A bony fish's lower jaw: an ellipsoid under the snout, blended in so a crease runs along the gape.
+ *
+ * @param p - The grown body.
+ * @returns The jaw; none for anything but a bony fish in scales.
+ */
 export function fishJaw(p: Phenotype): { c: Vec3; q: [number, number, number, number]; r: Vec3; over: number; blend: number }[] {
   // (the same body as the snout's point and the gape: a bony fish in scales with a jaw — a lamprey's funnel, a
   // sucker, a proboscis or a plated swimmer's mandibles grew a fish's chin under them, with no gape to it)
@@ -938,6 +1142,14 @@ export function fishJaw(p: Phenotype): { c: Vec3; q: [number, number, number, nu
   return [{ c, q: [T.quat[0], T.quat[1], T.quat[2], T.quat[3]], r, over: FISH_JAW.ahead * T.radius, blend: FISH_JAW.blend }];
 }
 
+/**
+ * The webs between limbs: round a radial body's ring of arms, and from each webbed leg of a bilateral body to
+ * the next behind it.
+ *
+ * @param p - The grown body.
+ * @param include - Whether a node is in the skin.
+ * @returns The panels, as ellipsoids.
+ */
 export function webPanels(p: Phenotype, include: (n: BodyNode) => boolean): { c: Vec3; q: [number, number, number, number]; r: Vec3 }[] {
   const out: { c: Vec3; q: [number, number, number, number]; r: Vec3 }[] = [];
   const kids: number[][] = p.nodes.map(() => []);
@@ -1005,9 +1217,18 @@ export function webPanels(p: Phenotype, include: (n: BodyNode) => boolean): { c:
   return out;
 }
 
-/** One panel of web between two limb chains (roots first), out to `web` of the way along each: an
- *  ellipsoid from the midpoint of their roots toward the midpoint of their web points, as wide as the
- *  gap between them (and a little into each), half as thick as they are. */
+/**
+ * One panel of web between two limb chains (roots first), out to `web` of the way along each: an
+ * ellipsoid from the midpoint of their roots toward the midpoint of their web points, as wide as the
+ * gap between them (and a little into each), half as thick as they are.
+ *
+ * @param p - The grown body.
+ * @param A - One chain's node indices, root first.
+ * @param B - The other's.
+ * @param web - How far along each the web reaches, 0 to 1.
+ * @param out - The list to add the panel to.
+ * @param reach - How far the panel runs into each chain.
+ */
 function panelBetween(p: Phenotype, A: number[], B: number[], web: number, out: { c: Vec3; q: [number, number, number, number]; r: Vec3 }[], reach = WEB_OUT): void {
   const a0 = p.nodes[A[0]], b0 = p.nodes[B[0]];
   const wa = alongChain(p, A, web);
@@ -1038,7 +1259,15 @@ function panelBetween(p: Phenotype, A: number[], B: number[], web: number, out: 
   });
 }
 
-/** The body field: < 0 inside the creature, 0 on the skin, > 0 outside. */
+/**
+ * The body field: < 0 inside the creature, 0 on the skin, > 0 outside.
+ *
+ * @param f - The primitives.
+ * @param x - The point's x.
+ * @param y - Its y.
+ * @param z - Its z.
+ * @returns The field's value.
+ */
 export function fieldAt(f: FieldPrims, x: number, y: number, z: number): number {
   let d = Infinity; // the smooth union of the finished chains
   let cd = Infinity; // the current chain's union
@@ -1094,14 +1323,31 @@ export function fieldAt(f: FieldPrims, x: number, y: number, z: number): number 
   return d;
 }
 
-/** Signed distance to a carve's cavity wall: < 0 inside the cavity, > 0 in solid flesh/air. */
+/**
+ * Signed distance to a carve's cavity wall: < 0 inside the cavity, > 0 in solid flesh/air.
+ *
+ * @param c - The carve.
+ * @param x - The point's x.
+ * @param y - Its y.
+ * @param z - Its z.
+ * @returns The distance.
+ */
 export function carveDist(c: Carve, x: number, y: number, z: number): number {
   rotConj(c.quat[0], c.quat[1], c.quat[2], c.quat[3], x - c.pos[0], y - c.pos[1], z - c.pos[2], SCRATCH);
   const qx = SCRATCH[0] / c.radii[0], qy = SCRATCH[1] / c.radii[1], qz = SCRATCH[2] / c.radii[2];
   return (Math.sqrt(qx * qx + qy * qy + qz * qz) - 1) * Math.min(c.radii[0], c.radii[1], c.radii[2]);
 }
 
-/** The body field with cavities subtracted: smax(body, −cavity) with a soft fleshy rim. */
+/**
+ * The body field with cavities subtracted: smax(body, −cavity) with a soft fleshy rim.
+ *
+ * @param f - The primitives.
+ * @param carves - The cavities.
+ * @param x - The point's x.
+ * @param y - Its y.
+ * @param z - Its z.
+ * @returns The field's value.
+ */
 export function fieldAtCarved(f: FieldPrims, carves: readonly Carve[], x: number, y: number, z: number): number {
   let d = fieldAt(f, x, y, z);
   for (let i = 0; i < carves.length; i++) {
@@ -1111,7 +1357,16 @@ export function fieldAtCarved(f: FieldPrims, carves: readonly Carve[], x: number
   return d;
 }
 
-/** Central-difference gradient of the carved field (≈ the outward surface normal on the skin). */
+/**
+ * Central-difference gradient of the carved field (≈ the outward surface normal on the skin).
+ *
+ * @param f - The primitives.
+ * @param carves - The cavities.
+ * @param x - The point's x.
+ * @param y - Its y.
+ * @param z - Its z.
+ * @param out - Filled with the gradient.
+ */
 export function fieldGrad(f: FieldPrims, carves: readonly Carve[], x: number, y: number, z: number, out: Vec3): void {
   const h = 1e-3;
   out[0] = fieldAtCarved(f, carves, x + h, y, z) - fieldAtCarved(f, carves, x - h, y, z);
@@ -1127,6 +1382,7 @@ export function fieldGrad(f: FieldPrims, carves: readonly Carve[], x: number, y:
   }
 }
 
+/** A point on the skin and its outward normal. */
 export interface SurfacePoint {
   p: Vec3;
   n: Vec3; // outward unit normal
@@ -1136,6 +1392,13 @@ export interface SurfacePoint {
  * March a ray from `origin` along unit `dir` to the first inside→outside zero crossing, then bisect.
  * Use with an origin inside the body (a head center) to find where a face ray exits the skin.
  * Returns null if the ray never exits within `maxT` (origin already outside marches forward first).
+ *
+ * @param f - The primitives.
+ * @param carves - The cavities.
+ * @param origin - The ray's start.
+ * @param dir - Its unit direction.
+ * @param maxT - How far to march.
+ * @returns The point, or null.
  */
 export function rayToSurface(f: FieldPrims, carves: readonly Carve[], origin: Vec3, dir: Vec3, maxT = 12): SurfacePoint | null {
   let t = 0;
@@ -1173,6 +1436,11 @@ export function rayToSurface(f: FieldPrims, carves: readonly Carve[], origin: Ve
  * Newton-walk a point onto the nearest surface (|field| → 0 along the gradient). For points already
  * near the skin (offset lip curves, tooth roots) this converges in a few steps; the field is not a
  * true SDF under soft blends, so steps are damped and capped for safety.
+ *
+ * @param f - The primitives.
+ * @param carves - The cavities.
+ * @param start - The point.
+ * @returns The point on the surface.
  */
 export function projectToSurface(f: FieldPrims, carves: readonly Carve[], start: Vec3): SurfacePoint {
   const p: Vec3 = [start[0], start[1], start[2]];

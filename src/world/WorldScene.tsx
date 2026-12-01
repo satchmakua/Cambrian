@@ -6,7 +6,7 @@
  * sun and sky follow the sim's day/night cycle — dawn, a high noon, a warm dusk, a blue night with
  * stars and a moon-light — and the shadow camera tracks the view so shadows stay crisp anywhere.
  */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { type ReactElement, useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { OrbitControls, Sky, Stars } from '@react-three/drei';
 import * as THREE from 'three';
@@ -131,15 +131,22 @@ function DayNight() {
   );
 }
 
-/** the valley's look, kept in step with its world each frame: its season's colours and its weather */
+/**
+ * the valley's look, kept in step with its world each frame: its season's colours and its weather
+ *
+ * @param w - The world.
+ * @param dt - The frame's time, in seconds.
+ */
 function valleyLook(w: World, dt: number): void {
   updateSeasonLook(w.time, dryNow(w), leverSnow(w));
   updateWeatherLook(w, dt);
 }
 
-/** Keeps the audio listener on the camera and the ambience in step with the day and the season (a valley's
- *  and a planet's alike). */
-export function SoundDriver() {
+/**
+ * Keeps the audio listener on the camera and the ambience in step with the day and the season (a valley's
+ * and a planet's alike).
+ */
+export function SoundDriver(): null {
   const camera = useThree((s) => s.camera);
   const fwd = useMemo(() => new THREE.Vector3(), []);
   // suspend the ambience (wind and rain beds) when the World is left — it played on in the breeder —
@@ -220,9 +227,16 @@ function keepViews(v: (View | null)[]): void {
   }
 }
 
-/** The still the photo mode saves: the scene drawn once more, read straight off the canvas (null until the
- *  valley is up). */
+/**
+ * The still the photo mode saves: the scene drawn once more, read straight off the canvas (null until the
+ * valley is up).
+ */
 let CAPTURE: (() => string) | null = null;
+/**
+ * The still the photo mode saves: the scene drawn once more and read off the canvas.
+ *
+ * @returns The image's data URL, or null until the valley is up.
+ */
 export function captureStill(): string | null {
   return CAPTURE ? CAPTURE() : null;
 }
@@ -233,7 +247,7 @@ export function captureStill(): string | null {
  * camera for it.
  */
 /** Lets the photo mode take a still of the scene this is in (a valley's or a planet's). */
-export function StillCapture() {
+export function StillCapture(): null {
   const camera = useThree((s) => s.camera);
   const gl = useThree((s) => s.gl);
   const scene = useThree((s) => s.scene);
@@ -355,22 +369,34 @@ function KeyPan() {
   return null;
 }
 
-/** Beyond this distance from the camera (bu, × the creature-detail option's scale) a creature is drawn
- *  as a marker — a small shape in its own colours — not as a body: a valley can then hold more animals
- *  than can be drawn whole. (The one selected is always drawn whole.) */
+/**
+ * Beyond this distance from the camera (bu, × the creature-detail option's scale) a creature is drawn
+ * as a marker — a small shape in its own colours — not as a body: a valley can then hold more animals
+ * than can be drawn whole. (The one selected is always drawn whole.)
+ */
 const MARKER_AT = 80;
-/** …and never more than this many bodies at once, the nearest: each body is posed and drawn every frame,
- *  and in a valley of six hundred, from the usual view, five hundred stood within the line (eight frames a
- *  second on a laptop's best graphics card; at most 140 of them whole, 26) */
+/**
+ * …and never more than this many bodies at once, the nearest: each body is posed and drawn every frame,
+ * and in a valley of six hundred, from the usual view, five hundred stood within the line (eight frames a
+ * second on a laptop's best graphics card; at most 140 of them whole, 26)
+ */
 const WHOLE_MAX = 90;
 /** how often (s) who is near enough is judged again, and how far past the line a body is kept (×) */
 const MARKER_JUDGE = 0.4;
 const MARKER_KEEP = 1.15;
 const NEAR_AT = new THREE.Vector3();
 
-/** Which living creatures are near enough to the camera to be drawn whole, nearest first, with the body each
- *  wears (`was`: those drawn whole now, kept until MARKER_KEEP past the line, so a body at the edge does not
- *  flicker). */
+/**
+ * Which living creatures are near enough to the camera to be drawn whole, nearest first, with the body each
+ * wears (`was`: those drawn whole now, kept until MARKER_KEEP past the line, so a body at the edge does not
+ * flicker).
+ *
+ * @param world - The world.
+ * @param cam - The camera's position.
+ * @param k - The detail option's scale.
+ * @param was - Those drawn whole now.
+ * @param selected - The selected creature's id, or null.
+ */
 function nearList(world: World, cam: THREE.Vector3, k: number, was: ReadonlySet<number>, selected: number | null): Near[] {
   const r = MARKER_AT * k;
   const within: { c: World['creatures'][number]; d: number }[] = [];
@@ -443,8 +469,10 @@ const MARKER_MAX = 1024;
 const MARKER_O = new THREE.Object3D();
 const MARKER_C = new THREE.Color();
 
-/** Every living creature not drawn whole, as one instanced shape each: a low, long body in its own
- *  colours, its size, on the ground or in the air where it is, facing the way it faces. */
+/**
+ * Every living creature not drawn whole, as one instanced shape each: a low, long body in its own
+ * colours, its size, on the ground or in the air where it is, facing the way it faces.
+ */
 function Markers({ world, near }: { world: World; near: { current: ReadonlySet<number> } }) {
   const ref = useRef<THREE.InstancedMesh>(null);
   const geo = useMemo(() => new THREE.SphereGeometry(1, 10, 6).scale(0.5, 0.4, 0.95), []);
@@ -489,8 +517,13 @@ function Markers({ world, near }: { world: World; near: { current: ReadonlySet<n
 
 let WORLD_IDS = 0;
 
-/** Where a ray from the camera first meets the ground (or the lake's surface): marched, then halved
- *  down to the crossing. Null when it meets none inside the valley. */
+/**
+ * Where a ray from the camera first meets the ground (or the lake's surface): marched, then halved
+ * down to the crossing. Null when it meets none inside the valley.
+ *
+ * @param t - The valley's terrain.
+ * @param ray - The ray.
+ */
 function groundHit(t: Terrain, ray: THREE.Ray): { x: number; z: number } | null {
   const o = ray.origin, d = ray.direction;
   const above = (s: number) => o.y + d.y * s - Math.max(heightAt(t, o.x + d.x * s, o.z + d.z * s), WATER_LEVEL);
@@ -511,8 +544,10 @@ function groundHit(t: Terrain, ray: THREE.Ray): { x: number; z: number } | null 
   return null;
 }
 
-/** While a release is being placed: a click on the ground (not a drag, which turns the view) lets the
- *  animals go there. */
+/**
+ * While a release is being placed: a click on the ground (not a drag, which turns the view) lets the
+ * animals go there.
+ */
 function GroundPicker({ world }: { world: World }) {
   const placing = useWorldUi((s) => s.placing);
   const camera = useThree((s) => s.camera);
@@ -554,7 +589,8 @@ function GroundPicker({ world }: { world: World }) {
   return null;
 }
 
-export function WorldScene() {
+/** The valley's 3D scene: its ground, water, plants and sky, its creatures, and the camera. */
+export function WorldScene(): ReactElement {
   const [world, setWorld] = useState(() => getWorld());
   // a reset swaps the world object — pick it up
   useFrame(() => {

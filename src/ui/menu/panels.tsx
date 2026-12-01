@@ -6,7 +6,7 @@
  *   NewGamePanel    the set-up for a fresh game: its name, the founder, the valley
  *   ControlsPanel   what the mouse and the keys do
  */
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { type ReactElement, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Genome } from '../../engine/genome';
 import { MORPHOTYPE_IDS, type SymmetryMode } from '../../engine/random';
 import { exportSave, founderFor, importSave, loadGame, saveGame, type NewGameOptions } from '../game';
@@ -26,7 +26,8 @@ import { isOpen, lockedName, useProfile } from '../profile';
 
 // --- small controls --------------------------------------------------------------------------------
 
-export function Row({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
+/** One option's row: its label and hint, and its control. */
+export function Row({ label, hint, children }: { label: string; hint?: string; children: ReactNode }): ReactElement {
   return (
     <div className="opt-row">
       <div className="opt-label">
@@ -39,7 +40,7 @@ export function Row({ label, hint, children }: { label: string; hint?: string; c
 }
 
 /** A row of mutually exclusive choices. */
-export function Choice<T extends string | number>({ value, options, onChange, label }: { value: T; options: readonly { v: T; label: string }[]; onChange: (v: T) => void; label: string }) {
+export function Choice<T extends string | number>({ value, options, onChange, label }: { value: T; options: readonly { v: T; label: string }[]; onChange: (v: T) => void; label: string }): ReactElement {
   return (
     <div className="seg" role="radiogroup" aria-label={label}>
       {options.map((o) => (
@@ -51,7 +52,8 @@ export function Choice<T extends string | number>({ value, options, onChange, la
   );
 }
 
-export function Toggle({ on, onChange, label }: { on: boolean; onChange: (v: boolean) => void; label: string }) {
+/** An on/off switch. */
+export function Toggle({ on, onChange, label }: { on: boolean; onChange: (v: boolean) => void; label: string }): ReactElement {
   return (
     <button className={`toggle${on ? ' on' : ''}`} role="switch" aria-checked={on} aria-label={label} onClick={() => onChange(!on)}>
       <i />
@@ -65,7 +67,8 @@ export function Toggle({ on, onChange, label }: { on: boolean; onChange: (v: boo
 const SCALE_WORDS: Record<number, string> = { 0.75: 'Low', 1: 'Standard', 1.5: 'High', 2: 'Full' };
 const DENSITY_WORDS: Record<number, string> = { 0.25: '¼', 0.5: '½', 0.75: '¾', 1: 'Full' };
 
-export function SettingsPanel() {
+/** The settings screen: graphics, sound and gameplay. */
+export function SettingsPanel(): ReactElement {
   const g = useSettings((s) => s.graphics);
   const a = useSettings((s) => s.audio);
   const p = useSettings((s) => s.gameplay);
@@ -215,7 +218,7 @@ function SlotPortrait({ genome, className = 'slot-portrait' }: { genome: Genome;
  * The save slots. `mode` 'load' offers to load each (and to import a file); 'save' offers a new slot
  * and to overwrite each. `onDone` is called after a load or a save that should close the menu.
  */
-export function SavesPanel({ mode, onLoaded, onSaved }: { mode: 'load' | 'save'; onLoaded?: () => void; onSaved?: () => void }) {
+export function SavesPanel({ mode, onLoaded, onSaved }: { mode: 'load' | 'save'; onLoaded?: () => void; onSaved?: () => void }): ReactElement {
   const store = useMemo(() => saveStore(), []);
   const game = useStore((s) => s.game);
   const hasGame = useStore((s) => s.hasGame);
@@ -238,7 +241,11 @@ export function SavesPanel({ mode, onLoaded, onSaved }: { mode: 'load' | 'save';
     void refresh();
   }, [refresh]);
 
-  /** run one action: one at a time, its failure shown rather than thrown */
+  /**
+   * run one action: one at a time, its failure shown rather than thrown
+   *
+   * @param work - The action.
+   */
   const act = async (work: () => Promise<string | void>) => {
     if (busy) return;
     setBusy(true);
@@ -348,8 +355,10 @@ const LOWERED = { software: 'this browser is drawing without a graphics card', s
 /** Said where the valley is offered, on a machine it would crawl on. */
 export const VALLEY_SLOW = 'The valley is the heaviest screen to draw: on this machine it may be very slow.';
 
-/** Is this a machine the game has reason to think draws slowly (safe mode, no graphics card, or
- *  graphics it lowered itself)? */
+/**
+ * Is this a machine the game has reason to think draws slowly (safe mode, no graphics card, or
+ * graphics it lowered itself)?
+ */
 export function useSlowMachine(): boolean {
   const lowered = useSettings((s) => s.notice.lowered);
   return lowered !== null || noGpu();
@@ -360,7 +369,7 @@ export function useSlowMachine(): boolean {
  * the options (`onSettings`). Shown on the main menu, and in the breeder — where the lowering may
  * have just happened under the player's eyes.
  */
-export function LoweredNotice({ onSettings }: { onSettings: () => void }) {
+export function LoweredNotice({ onSettings }: { onSettings: () => void }): ReactElement | null {
   const notice = useSettings((s) => s.notice);
   const dismissNotice = useSettings((s) => s.dismissNotice);
   if (SAFE || !notice.lowered || notice.seen) return null;
@@ -480,7 +489,7 @@ function CastEditor({ cast, worldSeed, room, onChange }: { cast: CastEntry[]; wo
  * where the menu has a stage (`staged`) — and `onStart` receives the finished options. `slow`: the
  * menu knows this machine draws slowly (the valley is then offered with a warning).
  */
-export function NewGamePanel({ onPreview, onStart, staged, slow }: { onPreview: (g: Genome) => void; onStart: (o: NewGameOptions) => void | Promise<void>; staged: boolean; slow: boolean }) {
+export function NewGamePanel({ onPreview, onStart, staged, slow }: { onPreview: (g: Genome) => void; onStart: (o: NewGameOptions) => void | Promise<void>; staged: boolean; slow: boolean }): ReactElement {
   const lowered = useSettings((s) => s.notice.lowered);
   const profile = useProfile();
   const store = useMemo(() => saveStore(), []);
@@ -704,7 +713,8 @@ const CONTROLS: { where: string; rows: [string, string][] }[] = [
   },
 ];
 
-export function ControlsPanel() {
+/** The controls screen: every key and gesture, by where it works. */
+export function ControlsPanel(): ReactElement {
   return (
     <div className="controls">
       {CONTROLS.map((c) => (

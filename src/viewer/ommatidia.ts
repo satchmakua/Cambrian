@@ -24,8 +24,15 @@ const smooth = (a: number, b: number, x: number) => {
   return t * t * (3 - 2 * t);
 };
 
-/** How far a point of the map (u, v in [0, 1)) is inside its facet: 0 on the wall between two facets,
- *  rising to ~1 at a facet's centre (the gap between its nearest and second-nearest lattice point). */
+/**
+ * How far a point of the map (u, v in [0, 1)) is inside its facet: 0 on the wall between two facets,
+ * rising to ~1 at a facet's centre (the gap between its nearest and second-nearest lattice point).
+ *
+ * @param u - The point's u, in [0, 1).
+ * @param v - Its v.
+ * @param cols - The lattice's columns.
+ * @returns The depth.
+ */
 export function facetDepth(u: number, v: number, cols = OMMA_COLS): number {
   // in units of one facet's width at the equator: U spans 2π, V spans π, so V runs half as many widths
   const x = u * cols;
@@ -50,7 +57,14 @@ export function facetDepth(u: number, v: number, cols = OMMA_COLS): number {
   return Math.min(1, d2 - d1);
 }
 
-/** The shade (RGB) and roughness (G) maps' texels, RGBA, row-major from V = 0. */
+/**
+ * The shade (RGB) and roughness (G) maps' texels, RGBA, row-major from V = 0.
+ *
+ * @param w - The width, in texels.
+ * @param h - The height.
+ * @param cols - The lattice's columns.
+ * @returns The shade and roughness texels.
+ */
 export function ommatidiaPixels(w = OMMA_SIZE[0], h = OMMA_SIZE[1], cols = OMMA_COLS): { shade: Uint8Array; rough: Uint8Array } {
   const shade = new Uint8Array(w * h * 4);
   const rough = new Uint8Array(w * h * 4);
@@ -70,7 +84,11 @@ export function ommatidiaPixels(w = OMMA_SIZE[0], h = OMMA_SIZE[1], cols = OMMA_
 }
 
 let maps: { shade: THREE.DataTexture; rough: THREE.DataTexture } | null = null;
-/** The compound eye's maps, built once and shared by every eye (never disposed). */
+/**
+ * The compound eye's maps, built once and shared by every eye (never disposed).
+ *
+ * @returns The maps.
+ */
 export function ommatidiaMaps(): { shade: THREE.DataTexture; rough: THREE.DataTexture } {
   if (maps) return maps;
   const [w, h] = OMMA_SIZE;

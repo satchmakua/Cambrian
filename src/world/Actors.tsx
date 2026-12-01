@@ -12,7 +12,7 @@
  * stalls the frame. The skin comes in three finenesses by distance (see "skins" below), and
  * same-genome creatures share each surface via the geometry cache.
  */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { type ReactElement, useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { Phenotype } from '../engine/grow';
@@ -56,8 +56,12 @@ import { lodAt, type Lod } from './lod';
 /** how long a fine skin outlives the camera's interest in it */
 const FINE_KEEP_MS = 20_000;
 
-/** The body a creature is drawn in: a youngster's proportions until it is well on its way to grown (see
- *  Actor). What the casts make ready before they let it in (admit.ts). */
+/**
+ * The body a creature is drawn in: a youngster's proportions until it is well on its way to grown (see
+ * Actor). What the casts make ready before they let it in (admit.ts).
+ *
+ * @param c - The creature.
+ */
 export function castBody(c: Creature): Phenotype {
   return bodyOf(c.age < c.traits.maturity * JUVENILE_UNTIL ? juvenileGenome(c.genome) : c.genome).phenotype;
 }
@@ -92,19 +96,36 @@ const SHADE_GEO = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
 const BUBBLE_NEAR = 0.06;
 const BUBBLE_AT = new THREE.Vector3();
 
-/** Count this body as a user of a skin it has built (and of that skin's shell, if it has one), so
- *  neither is swept while the body may wear it again. Returns the cache keys actually retained. */
+/**
+ * Count this body as a user of a skin it has built (and of that skin's shell, if it has one), so
+ * neither is swept while the body may wear it again. Returns the cache keys actually retained.
+ *
+ * @param p - The grown body.
+ * @param q - The skin.
+ */
 function hold(p: Phenotype, q: Skin): string[] {
   return [KEY[q], shellKey(q)].filter((k) => retainGeometry(p, k));
 }
 
-/** (dev: the bodies still in their capsule kit, and ?coarse=0 to ask for the wanted skin alone — to time
- *  the way into the valley with and without the coarse skin first) */
+/**
+ * (dev: the bodies still in their capsule kit, and ?coarse=0 to ask for the wanted skin alone — to time
+ * the way into the valley with and without the coarse skin first)
+ */
 const CAPSULED = new Set<object>();
+/**
+ * How many bodies are still drawn in the capsule kit (dev).
+ *
+ * @returns The count.
+ */
 export const capsuled = (): number => CAPSULED.size;
 const COARSE_FIRST = !(import.meta.env.DEV && typeof location !== 'undefined' && new URLSearchParams(location.search).get('coarse') === '0');
 
-/** The skin to wear now, while the wanted one is built in the background (null: the capsule kit). */
+/**
+ * The skin to wear now, while the wanted one is built in the background (null: the capsule kit).
+ *
+ * @param p - The grown body.
+ * @param want - The skin wanted.
+ */
 export function useSkin(p: Phenotype, want: Skin): Skin | null {
   const [state, setState] = useState<{ p: Phenotype; have: Skin | null }>(() => ({ p, have: bestBuilt(p, want) }));
   let have = state.have;
@@ -156,7 +177,12 @@ export function useSkin(p: Phenotype, want: Skin): Skin | null {
 
 const NEAR_FINE = 7; // bu from the camera: a creature this close wears its fine skin
 
-/** Is this actor within `radius` of the camera? (polled, with hysteresis; re-renders on a change) */
+/**
+ * Is this actor within `radius` of the camera? (polled, with hysteresis; re-renders on a change)
+ *
+ * @param get - The actor's position, or null.
+ * @param radius - The radius.
+ */
 function useNear(get: () => THREE.Vector3 | null, radius: number): boolean {
   const camera = useThree((s) => s.camera);
   const [near, setNear] = useState(false);
@@ -186,12 +212,19 @@ function useNear(get: () => THREE.Vector3 | null, radius: number): boolean {
 
 // --- placement -----------------------------------------------------------------------------------
 
+/** Where a body stands: its centre, the lift that sets its lowest point on the ground, and its height. */
 export interface Rig {
   center: [number, number, number];
   lift: number; // raise the body so its lowest point meets the ground
   height: number;
 }
 const RIGS = new WeakMap<Phenotype, Rig>();
+/**
+ * A body's stance, cached per body.
+ *
+ * @param p - The grown body.
+ * @returns The stance.
+ */
 export function rigOf(p: Phenotype): Rig {
   let r = RIGS.get(p);
   if (!r) {
@@ -202,8 +235,13 @@ export function rigOf(p: Phenotype): Rig {
   return r;
 }
 
-/** What a creature is paying attention to, if anything: the creature it hunts, flees, courts, or that
- *  just bit it (for a moment). Returns that creature's position (y at its mid-height). */
+/**
+ * What a creature is paying attention to, if anything: the creature it hunts, flees, courts, or that
+ * just bit it (for a moment). Returns that creature's position (y at its mid-height).
+ *
+ * @param w - The world.
+ * @param c - The creature.
+ */
 function lookTarget(w: World, c: Creature): { x: number; y: number; z: number } | null {
   let id = -1;
   if (c.action === 'hunt' || c.action === 'flee' || c.action === 'mate') id = c.target;
@@ -232,6 +270,10 @@ const HERE = new THREE.Vector3();
  * whatever its distance, every far-off birth and death ordered a plain skin it threw away at its
  * first poll). `force`: the selected creature is drawn in full wherever it is (its true level is
  * still tracked underneath, so it is right the moment the selection moves on).
+ *
+ * @param get - The actor's position, or null.
+ * @param force - Whether to draw it in full wherever it is.
+ * @param start - Where the actor is as it mounts.
  */
 export function useLod(get: () => THREE.Vector3 | null, force: boolean, start: (v: THREE.Vector3) => THREE.Vector3): Lod {
   const camera = useThree((s) => s.camera);
@@ -254,7 +296,12 @@ export function useLod(get: () => THREE.Vector3 | null, force: boolean, start: (
   return force ? { detail: 'full', distant: lod.distant } : lod;
 }
 
-/** Shadows are for near things: features cast only at full detail, bodies until the far band. */
+/**
+ * Shadows are for near things: features cast only at full detail, bodies until the far band.
+ *
+ * @param root - The actor's root.
+ * @param detail - Its level of detail.
+ */
 function applyShadows(root: THREE.Object3D | null, detail: Detail): void {
   if (!root) return;
   root.traverse((o) => {
@@ -268,7 +315,11 @@ function applyShadows(root: THREE.Object3D | null, detail: Detail): void {
   });
 }
 
-export function Actor({ c, world, onPick, selected }: { c: Creature; world: World; onPick: (id: number) => void; selected: boolean }) {
+/**
+ * One creature in the world, drawn at its level of detail, posed by its rig and following the sim; a click
+ * picks it.
+ */
+export function Actor({ c, world, onPick, selected }: { c: Creature; world: World; onPick: (id: number) => void; selected: boolean }): ReactElement {
   // the young wear a youngster's proportions — a big head, big eyes, short legs — until they are well
   // on their way to grown (scaled-down adults at their mothers' heels read as miniatures, not young)
   const youngNow = () => c.age < c.traits.maturity * JUVENILE_UNTIL;
@@ -567,7 +618,8 @@ export function Actor({ c, world, onPick, selected }: { c: Creature; world: Worl
   );
 }
 
-export function Carcass({ k, world }: { k: Corpse; world: World }) {
+/** A carcass where a creature fell, limp, until the scavengers are done with it. */
+export function Carcass({ k, world }: { k: Corpse; world: World }): ReactElement {
   const { phenotype } = bodyOf(k.genome);
   const rig = rigOf(phenotype);
   const ref = useRef<THREE.Group>(null);

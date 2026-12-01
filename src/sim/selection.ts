@@ -32,7 +32,14 @@ function hex(h: number): RGB {
   return [((h >> 16) & 255) / 255, ((h >> 8) & 255) / 255, (h & 255) / 255];
 }
 
-/** HSL (each 0..1) to RGB, as three.js's Color.setHSL does it */
+/**
+ * HSL (each 0..1) to RGB, as three.js's Color.setHSL does it
+ *
+ * @param h - The hue.
+ * @param s - The saturation.
+ * @param l - The lightness.
+ * @returns The color.
+ */
 function hsl(h: number, s: number, l: number): RGB {
   const f = (n: number) => {
     const k = (n + h * 12) % 12;
@@ -43,7 +50,12 @@ function hsl(h: number, s: number, l: number): RGB {
 }
 
 const COAT = new WeakMap<Genome, RGB>();
-/** a body's coat colour (its first hue, at its saturation and lightness) */
+/**
+ * a body's coat colour (its first hue, at its saturation and lightness)
+ *
+ * @param g - The genome.
+ * @returns The color.
+ */
 function coatOf(g: Genome): RGB {
   let c = COAT.get(g);
   if (!c) COAT.set(g, (c = hsl(((g.palette.hueA % 1) + 1) % 1, Math.min(1, g.palette.sat), Math.min(1, Math.max(0, g.palette.light)))));
@@ -53,7 +65,13 @@ function coatOf(g: Genome): RGB {
 /** a bold, broken pattern (stripes, spots, a mottle) breaks an outline up: it shows a little less */
 const DISRUPTIVE = new Set(['stripes', 'bands', 'spots', 'mottle', 'reticulate']);
 
-/** 0 (melts into the ground under it) … 1 (stands out against it): a creature's coat, now. */
+/**
+ * 0 (melts into the ground under it) … 1 (stands out against it): a creature's coat, now.
+ *
+ * @param w - The world.
+ * @param c - The creature.
+ * @returns The conspicuity, 0 to 1.
+ */
 export function conspicuity(w: World, c: Creature): number {
   const b = w.surface.biome(c);
   let g = GROUND[b];
@@ -81,7 +99,12 @@ function snowNow(w: World): number {
 }
 
 const SHOW = new WeakMap<Genome, number>();
-/** 0 … 1: how showy a body is — its crests and frills, how bright its coat, how bold its pattern. */
+/**
+ * 0 … 1: how showy a body is — its crests and frills, how bright its coat, how bold its pattern.
+ *
+ * @param g - The genome.
+ * @returns The showiness, 0 to 1.
+ */
 export function showiness(g: Genome): number {
   let v = SHOW.get(g);
   if (v !== undefined) return v;
@@ -101,6 +124,11 @@ export function showiness(g: Genome): number {
  * mouse, the rodents starved out of a valley a winter at a time); and a summer's heat, a little, under the
  * coat of a big one. Nothing for the cold-blooded (they slow in the cold instead: motion.ts). On a planet,
  * the cold and the heat where the body is (`at`): its hemisphere's season, and its latitude's climate.
+ *
+ * @param t - The body's traits.
+ * @param w - The world.
+ * @param at - The creature, on a planet, for where it is.
+ * @returns The cost, as a share of its resting burn.
  */
 export function weatherCost(t: Traits, w: World, at?: Creature): number {
   if (!t.endotherm) return 0;

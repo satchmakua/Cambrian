@@ -3,7 +3,7 @@
  * founder (in portraits, words and trait trends), where it lives, what it eats and what eats it, and
  * what its members die of, over time.
  */
-import { useMemo } from 'react';
+import { type ReactElement, useMemo } from 'react';
 import { speciesProfile, type Relation, type SpeciesProfile } from '../sim/evolution';
 import { dayNumber, type TrendSample, type FilmFrame } from '../sim/world';
 import { TEMPER_KEYS, type Temper } from '../engine/genome';
@@ -87,8 +87,10 @@ function TrendRow({ row, trend, color }: { row: Row; trend: TrendSample[]; color
 const TW = 92, TH = 12;
 const tx = (v: number) => ((v + 1) / 2) * TW;
 
-/** One tendency: its two ends, its members' mean (the dot) and their spread (the band), and a tick where it
- *  stood when its trends began. */
+/**
+ * One tendency: its two ends, its members' mean (the dot) and their spread (the band), and a tick where it
+ * stood when its trends began.
+ */
 function TemperRow({ k, now, sd, at }: { k: keyof Temper; now: number; sd: number | null; at: number }) {
   const [lo, hi] = ENDS[k];
   const moved = Math.abs(now - at) >= 0.08;
@@ -107,7 +109,11 @@ function TemperRow({ k, now, sd, at }: { k: keyof Temper; now: number; sd: numbe
   );
 }
 
-/** "a, b and c" */
+/**
+ * "a, b and c"
+ *
+ * @param xs - The items.
+ */
 const listed = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
 
 /** Its temperament: each tendency its members share, and how it has moved since its trends began. */
@@ -213,7 +219,8 @@ function FilmFrameView({ f }: { f: FilmFrame }) {
   );
 }
 
-export function SpeciesCard({ id, at, onClose, onPick, onFollow, onBoost, onAdopt, onPlague, onRange, onSpread }: { id: number; at: number; onClose: () => void; onPick: (id: number) => void; onFollow: (id: number) => void; onBoost?: (id: number, n: number) => void; onAdopt?: (id: number, on: boolean) => void; onPlague?: (id: number) => void; onRange?: (id: number) => void; onSpread?: (id: number) => void }) {
+/** A species' card: its portrait, its numbers, its line, its temperament, and what can be done with it. */
+export function SpeciesCard({ id, at, onClose, onPick, onFollow, onBoost, onAdopt, onPlague, onRange, onSpread }: { id: number; at: number; onClose: () => void; onPick: (id: number) => void; onFollow: (id: number) => void; onBoost?: (id: number, n: number) => void; onAdopt?: (id: number, on: boolean) => void; onPlague?: (id: number) => void; onRange?: (id: number) => void; onSpread?: (id: number) => void }): ReactElement | null {
   // (moved and folded at will, like the census)
   const panel = usePanel('species-card');
   // (read again on every snapshot of the world: `at` is its clock)

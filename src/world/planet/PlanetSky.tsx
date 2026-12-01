@@ -7,7 +7,7 @@
  * the valley's do. The ground is drawn in its season where each hemisphere is, and the studio light that
  * gives the bodies their sheen is turned up the planet's up where the camera looks.
  */
-import { useEffect, useMemo, useRef } from 'react';
+import { type ReactElement, useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { Stars } from '@react-three/drei';
 import * as THREE from 'three';
@@ -28,7 +28,8 @@ const FILL = 0.1;
 const TURN = new THREE.Quaternion();
 const TURNED = new THREE.Euler();
 
-export function PlanetSky({ world, S }: { world: World; S: PlanetSurface }) {
+/** A planet's sea, air, clouds and sun. */
+export function PlanetSky({ world, S }: { world: World; S: PlanetSurface }): ReactElement {
   const g = S.ground;
   const R = g.radius;
   const sea = useMemo(() => seaGeometry(g), [g]);

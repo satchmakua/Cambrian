@@ -68,7 +68,12 @@ interface SavedWorld {
   found?: World['found'];
 }
 
-/** Serialise a world to a JSON string. */
+/**
+ * Serialise a world to a JSON string.
+ *
+ * @param w - The world.
+ * @returns The JSON.
+ */
 export function saveWorld(w: World): string {
   const index = new Map<Genome, number>();
   const genomes: string[] = [];
@@ -120,7 +125,12 @@ export function saveWorld(w: World): string {
   return JSON.stringify(out);
 }
 
-/** Rebuild a world from `saveWorld`'s output. Throws a readable error on anything that isn't one. */
+/**
+ * Rebuild a world from `saveWorld`'s output. Throws a readable error on anything that isn't one.
+ *
+ * @param json - The JSON.
+ * @returns The world.
+ */
 export function loadWorld(json: string): World {
   let s: SavedWorld;
   try {
@@ -204,7 +214,12 @@ export function loadWorld(json: string): World {
   return w;
 }
 
-/** What a save holds of a world's planet (null: a valley). */
+/**
+ * What a save holds of a world's planet (null: a valley).
+ *
+ * @param w - The world.
+ * @returns The saved planet, or null.
+ */
 function planetOf(w: World): SavedPlanet | null {
   const S = w.surface as Partial<PlanetSurface>;
   if (S.kind !== 'planet' || !S.ground) return null;
@@ -216,7 +231,12 @@ function planetOf(w: World): SavedPlanet | null {
   };
 }
 
-/** A saved planet, checked: every number of its spec finite and in reason (or a readable error). */
+/**
+ * A saved planet, checked: every number of its spec finite and in reason (or a readable error).
+ *
+ * @param v - The saved value.
+ * @returns The planet.
+ */
 function checkPlanet(v: unknown): SavedPlanet {
   const bad = () => new Error('Saved world is corrupt (its planet is unreadable).');
   if (!v || typeof v !== 'object') throw bad();
@@ -242,8 +262,13 @@ function checkPlanet(v: unknown): SavedPlanet {
   return { spec, bake: typeof p.bake === 'number' ? p.bake : 0, checksum: typeof p.checksum === 'string' ? p.checksum : '' };
 }
 
-/** The planet a save is of, read without loading it (null: a valley's, or no saved world at all) — so a
- *  page can have its ground baked off its own thread first. */
+/**
+ * The planet a save is of, read without loading it (null: a valley's, or no saved world at all) — so a
+ * page can have its ground baked off its own thread first.
+ *
+ * @param json - The save's JSON.
+ * @returns The planet's spec, or null.
+ */
 export function savedPlanetSpec(json: string): Required<PlanetSpec> | null {
   try {
     const s = JSON.parse(json) as Partial<SavedWorld>;

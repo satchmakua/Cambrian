@@ -16,7 +16,7 @@
  * Geometry is authored NODE-RELATIVE (world minus the mouth node's rest position, no rotation), so
  * the feature group's per-frame translation carries the whole mouth with the animated head.
  */
-import { useEffect, useMemo } from 'react';
+import { type ReactElement, useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import type { Phenotype } from '../../engine/grow';
 import type { Vec3 } from '../../engine/genome';
@@ -29,6 +29,7 @@ import { fangGeometry, setToothInstances, toothRing, type ToothXform } from '../
 import { GUM, INTERIOR, KERATIN, TONGUE } from './palette';
 import { bakeBodySpace, relRow } from './shared';
 
+/** A ring mouth's variant. */
 export type RingVariant = 'sucker' | 'lamprey';
 
 const SAMPLES = 20; // ring resolution — even, so exact mirror pairs exist: i ↔ (n/2 − i) mod n
@@ -46,18 +47,23 @@ const LAMPREY_RINGS = [
 // pucker ridge ring indices — chosen in mirror pairs under i ↦ (n/2 − i) mod n (0↔10, 3↔7,
 // 13↔17), so a midline sucker stays bilaterally exact (M18) while the spacing stays organic
 const PUCKERS = [0, 3, 7, 10, 13, 17] as const;
-/** the lip's girth (× the mouth's radius): a full fleshy roll over the rim of the cavity. (At 0.14 the lip
- *  was a thin cord laid along the cut the cavity makes in the skin, and the cut showed past it: on a
- *  horror's crown, seen from the side, a ragged rim round a red hole — a broken eggshell.) */
+/**
+ * the lip's girth (× the mouth's radius): a full fleshy roll over the rim of the cavity. (At 0.14 the lip
+ * was a thin cord laid along the cut the cavity makes in the skin, and the cut showed past it: on a
+ * horror's crown, seen from the side, a ragged rim round a red hole — a broken eggshell.)
+ */
 export const RING_LIP = 0.17;
 /** how far past a carved cavity's wall the lip's line runs (× the mouth's radius): just over the cut */
 const LIP_PAST_RIM = 0.06;
-/** how far up its normal a lip seated on the carved rim rides (× the lip's girth: about half its flattened
- *  half-girth, so it rolls over the cut rather than floating on it or sinking into it) */
+/**
+ * how far up its normal a lip seated on the carved rim rides (× the lip's girth: about half its flattened
+ * half-girth, so it rolls over the cut rather than floating on it or sinking into it)
+ */
 export const LIP_SEAT = 0.3;
 /** a sucker's rasp: how many keratin knobs ring it (odd, so the ring never reads as a machined part) */
 const RASP_KNOBS = 15;
 
+/** Everything a ring mouth draws, node-relative: its lip, its funnel and its teeth. */
 export interface RingBuild {
   variant: RingVariant;
   r: number;
@@ -74,6 +80,12 @@ export interface RingBuild {
 /**
  * Pure builder — everything the ring mouth renders, or null if the node isn't a mouth.
  * `recessed` says the smooth skin carved the real funnel cavity behind this mouth.
+ *
+ * @param phenotype - The grown body.
+ * @param idx - The mouth's node.
+ * @param carves - The cavities.
+ * @param recessed - Whether the skin carved the mouth's cavity.
+ * @param surface - The skin.
  */
 export function buildRing(
   phenotype: Phenotype,
@@ -204,6 +216,7 @@ export function buildRing(
   return { variant, r, lip, funnel, teeth, rasp, ridges, disc, lipSamples, levels };
 }
 
+/** A ring mouth: a sucker or a lamprey's funnel. */
 export function RingMouth({
   f,
   phenotype,
@@ -220,7 +233,7 @@ export function RingMouth({
   dark: number;
   surface?: SkinSurface; // which rendered skin to trace the ring onto (kit vs blended smooth/hybrid)
   skin?: THREE.Material; // the body's covering: the lip is its own skin rolled over the rim
-}) {
+}): ReactElement | null {
   const built = useMemo(
     () => buildRing(phenotype, f.idx, carves, recessed, surface),
     [phenotype, f.idx, carves, recessed, surface],
@@ -291,6 +304,9 @@ export function RingMouth({
  * Loft the concentric shell rings into one funnel surface, closed at the throat by an apex fan.
  * Rings share a sample grid (same fan, same count), so quads connect index-to-index — exactly
  * radial. Normals via computeVertexNormals; drawn DoubleSide.
+ *
+ * @param shell - The rings, rim first.
+ * @param apex - The throat's apex.
  */
 function funnelShell(shell: readonly MouthSample[][], apex: Vec3): THREE.BufferGeometry {
   const K = shell.length;
@@ -334,7 +350,12 @@ const FUNNEL_RIM = new THREE.Color(TONGUE);
 const GUM_C = new THREE.Color(GUM);
 const INTERIOR_C = new THREE.Color(INTERIOR);
 
-/** a closed ring of samples, resampled to `m` evenly along its length (position and normal lerped) */
+/**
+ * a closed ring of samples, resampled to `m` evenly along its length (position and normal lerped)
+ *
+ * @param ring - The ring.
+ * @param m - How many samples.
+ */
 function resampleClosed(ring: readonly MouthSample[], m: number): MouthSample[] {
   const n = ring.length;
   const cum = [0];

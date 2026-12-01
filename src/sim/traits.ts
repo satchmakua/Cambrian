@@ -22,6 +22,9 @@ const PATAGIUM_MAX = 0.75;
  * A glider's patagium as an area (body units²): on a bilateral body, the skin from each webbed leg to the
  * next leg behind it on the same side (AppendageGene.web) — as long as the gap between their roots, as
  * deep as the web's share of the two legs' mean length. Both flanks, summed. 0 on a radial body.
+ *
+ * @param p - The grown body.
+ * @returns The area, in bu².
  */
 export function patagiumArea(p: Phenotype): number {
   if (p.genomeRef.symmetry === 'radial') return 0;
@@ -51,25 +54,36 @@ export function patagiumArea(p: Phenotype): number {
 import { isScullingTail, type Phenotype } from '../engine/grow';
 import { mouthVariant, eyeVariant, type MouthVariant } from '../viewer/partStyles';
 
+/** What a creature eats. */
 export type Diet = 'herbivore' | 'omnivore' | 'carnivore' | 'filter' | 'nectar';
+/** How a creature moves. */
 export type Locomotion = 'walk' | 'slither' | 'swim' | 'ooze' | 'drift';
+/** Where a creature lives: on land, in the water, or both. */
 export type Habitat = 'land' | 'water' | 'amphibious';
 
+/**
+ * A creature's ecological traits, derived from its grown body: its size, how it moves, eats and senses, where
+ * it lives, and how it breeds.
+ */
 export interface Traits {
   mass: number; // bu³ (body volume, ~ mass)
   length: number; // body length (bu)
   height: number; // standing height (bu)
   radius: number; // a body "footprint" radius for contact (bu)
   locomotion: Locomotion;
-  /** where it can live: a summary of the capacities below — 'water' if it cannot walk, 'amphibious' if
-   *  it walks and swims, 'land' if it walks but swims poorly */
+  /**
+   * where it can live: a summary of the capacities below — 'water' if it cannot walk, 'amphibious' if
+   * it walks and swims, 'land' if it walks but swims poorly
+   */
   habitat: Habitat;
   /** 0..1: how well it moves through water (a tail fin, paired fins, gills, a sculling tail, paddles) */
   swim: number;
   /** 0..1: how well it moves on land (legs that carry it; a lobe-finned fish crawls a little) */
   walk: number;
-  /** seconds it can stay out of water (a gilled body's breath; BREATHES_AIR for an air-breather): longer
-   *  as its limbs carry it — a lobe-finned fish makes short trips ashore, a walking one long ones */
+  /**
+   * seconds it can stay out of water (a gilled body's breath; BREATHES_AIR for an air-breather): longer
+   * as its limbs carry it — a lobe-finned fish makes short trips ashore, a walking one long ones
+   */
   ashore: number;
   diet: Diet;
   mouth: MouthVariant;
@@ -89,28 +103,44 @@ export interface Traits {
   herding: number; // 0..1 how strongly it keeps with its own kind
   legs: number;
   winged: boolean;
-  /** wing against weight: the open span its wings draw (the same sizing the viewer uses), squared, over
-   *  its mass — a songbird ~2, a hawk ~0.9, a flap of skin on a heavy body near 0. By degrees: */
+  /**
+   * wing against weight: the open span its wings draw (the same sizing the viewer uses), squared, over
+   * its mass — a songbird ~2, a hawk ~0.9, a flap of skin on a heavy body near 0. By degrees:
+   */
   lift: number;
-  /** lift ≥ 0.8 on legs: powered flight — it takes off, climbs, crosses water and terrain, and escapes
-   *  anything that can't follow it up, at an energy price the steeper the less lift it has */
+  /**
+   * lift ≥ 0.8 on legs: powered flight — it takes off, climbs, crosses water and terrain, and escapes
+   * anything that can't follow it up, at an energy price the steeper the less lift it has
+   */
   flies: boolean;
-  /** 0.4 ≤ lift < 0.8 on legs: it glides — leaps (or drops from a height) and can only come down, the
-   *  further the more lift it has and the more the ground falls away below it */
+  /**
+   * 0.4 ≤ lift < 0.8 on legs: it glides — leaps (or drops from a height) and can only come down, the
+   * further the more lift it has and the more the ground falls away below it
+   */
   glides: boolean;
   flySpeed: number; // airspeed (bu/s)
-  /** warm-blooded (fur / feathers): a high, steady burn, active in the cold of night. Everything else
-   *  is cold-blooded — a fraction of the running cost, but sluggish after dark. */
+  /**
+   * warm-blooded (fur / feathers): a high, steady burn, active in the cold of night. Everything else
+   * is cold-blooded — a fraction of the running cost, but sluggish after dark.
+   */
   endotherm: boolean;
   /** lays eggs (everything but the furred, which bear live young; the budding kinds bud) */
   oviparous: boolean;
 }
 
-/** How far a wing opens, × the trunk's own span, from the wing's own size gene (its tip's thickness over
- *  the trunk's girth: ~0.2–1 across every winged plan). The viewer draws the wing by it (wingOpenSpan) and
- *  flight is reckoned from it, so what a wing looks like and what it carries agree. Below WING_FLAP it
- *  shrinks toward a flap of skin — the first step of a wing a line grows from nothing. */
+/**
+ * How far a wing opens, × the trunk's own span, from the wing's own size gene (its tip's thickness over
+ * the trunk's girth: ~0.2–1 across every winged plan). The viewer draws the wing by it (wingOpenSpan) and
+ * flight is reckoned from it, so what a wing looks like and what it carries agree. Below WING_FLAP it
+ * shrinks toward a flap of skin — the first step of a wing a line grows from nothing.
+ */
 export const WING_FLAP = 0.15;
+/**
+ * How far a wing opens, as a multiple of the trunk's span (see `WING_FLAP`).
+ *
+ * @param gene - The wing's size gene.
+ * @returns The factor.
+ */
 export function wingSpanFactor(gene: number): number {
   return gene < WING_FLAP ? gene * ((0.55 + WING_FLAP) / WING_FLAP) : 0.55 + gene;
 }
@@ -145,7 +175,12 @@ const MOUTH_BITE: Record<MouthVariant, number> = {
   trunk: 0.5,
 };
 
-/** Derive the ecological traits of a grown creature. */
+/**
+ * Derive the ecological traits of a grown creature.
+ *
+ * @param p - The grown body.
+ * @returns The traits.
+ */
 export function traitsOf(p: Phenotype): Traits {
   const g: Genome = p.genomeRef;
   const parent = new Int32Array(p.nodes.length).fill(-1);

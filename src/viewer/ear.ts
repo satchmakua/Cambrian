@@ -6,35 +6,54 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { Phenotype } from '../engine/grow';
 import { earVariant } from './partStyles';
 
-/** how deep an ear's hollow is (× its half-width there): a cat's ear is a rolled half-cone, a bear's
- *  or a mouse's a cup. (At 0.42 every ear was a shallow dish a fifth to a third as deep as it was wide:
- *  seen edge-on in a three-quarter view, the far one was a thin horn.) */
+/**
+ * how deep an ear's hollow is (× its half-width there): a cat's ear is a rolled half-cone, a bear's
+ * or a mouse's a cup. (At 0.42 every ear was a shallow dish a fifth to a third as deep as it was wide:
+ * seen edge-on in a three-quarter view, the far one was a thin horn.)
+ */
 export const EAR_CUP: Record<ReturnType<typeof earVariant>, number> = { pointed: 0.9, round: 0.72, leaf: 0.78 };
 
-/** A POINTED ear's (a cat's, a dog's) outline narrows to its tip as (1 − t)^POINTED_EDGE: its sides bowed out and
- *  its tip blunted, a rounded triangle. (At 0.85 its edges ran dead straight to a needle point: a card cut
- *  out with scissors.) */
+/**
+ * A POINTED ear's (a cat's, a dog's) outline narrows to its tip as (1 − t)^POINTED_EDGE: its sides bowed out
+ * and
+ * its tip blunted, a rounded triangle. (At 0.85 its edges ran dead straight to a needle point: a card cut
+ * out with scissors.)
+ */
 export const POINTED_EDGE = 0.6;
-/** …and it rises EAR_UPRIGHT of the way from its seat's outward aim toward straight up. (Aimed along the skull's
- *  normal at the corner it was set on, a cat's ear leaned out 40–54° from upright, a dog's 32–44°: two
- *  cards splayed off the sides of the head.) */
+/**
+ * …and it rises EAR_UPRIGHT of the way from its seat's outward aim toward straight up. (Aimed along the
+ * skull's
+ * normal at the corner it was set on, a cat's ear leaned out 40–54° from upright, a dog's 32–44°: two
+ * cards splayed off the sides of the head.)
+ */
 export const EAR_UPRIGHT = 0.35;
-/** A SMALL round ear — under LOW_EAR × the radius of the skull it stands on: a weasel's, a bear's — is a
- *  low rounded flap half hidden in the coat: LOW_EAR_H × a round ear's height, its root sunk to
- *  LOW_EAR_BASE (× its size), its hollow furred in the coat's own tone. (Drawn as a mouse's, a cup as
- *  tall as it was wide standing clear of the skull with a pink hollow, it gave a weasel a hamster's
- *  ears.) A mouse's big ears are not small: they keep their cups. */
+/**
+ * A SMALL round ear — under LOW_EAR × the radius of the skull it stands on: a weasel's, a bear's — is a
+ * low rounded flap half hidden in the coat: LOW_EAR_H × a round ear's height, its root sunk to
+ * LOW_EAR_BASE (× its size), its hollow furred in the coat's own tone. (Drawn as a mouse's, a cup as
+ * tall as it was wide standing clear of the skull with a pink hollow, it gave a weasel a hamster's
+ * ears.) A mouse's big ears are not small: they keep their cups.
+ */
 export const LOW_EAR = 0.36;
 export const LOW_EAR_H = 0.66;
 export const LOW_EAR_BASE = -0.8;
-/** A mouse's big BARE ear (feet.ts ratLike) is a thin leaf of pink skin, an open spoon: its hollow
- *  BARE_EAR_CUP × a furred round cup's, its leaf BARE_EAR_THICK × as thick, and its pink hollow running
- *  out to BARE_EAR_INNER (× the half-width across; from and to, up the ear) — a hair of coat at the rim.
- *  (A furred cup, deep and thick, its hollow inset a third of its width: every mouse wore two satellite
- *  dishes, a broad hard brown rim round a pink centre.) */
+/**
+ * A mouse's big BARE ear (feet.ts ratLike) is a thin leaf of pink skin, an open spoon: its hollow
+ * BARE_EAR_CUP × a furred round cup's, its leaf BARE_EAR_THICK × as thick, and its pink hollow running
+ * out to BARE_EAR_INNER (× the half-width across; from and to, up the ear) — a hair of coat at the rim.
+ * (A furred cup, deep and thick, its hollow inset a third of its width: every mouse wore two satellite
+ * dishes, a broad hard brown rim round a pink centre.)
+ */
 export const BARE_EAR_CUP = 0.7;
 export const BARE_EAR_THICK = 0.35;
 export const BARE_EAR_INNER: readonly [number, number, number] = [0.9, 0.05, 0.92];
+/**
+ * Whether an ear is a low round one, set small against its head (see `LOW_EAR`).
+ *
+ * @param p - The grown body.
+ * @param idx - The ear's node.
+ * @returns True when it is.
+ */
 export function lowEar(p: Phenotype, idx: number): boolean {
   const n = p.nodes[idx];
   if (n?.terminal !== 'ear' || earVariant(n.part?.style ?? 0.5) !== 'round') return false;
@@ -51,6 +70,13 @@ export function lowEar(p: Phenotype, idx: number): boolean {
  * the front pushed back into a hollow, the back bowed out, the tip curling back a touch, the base
  * sunk into the head. (A flat cone or a squashed sphere with a disc on its face read as cardboard.)
  *   pointed — a cat/fox triangle · round — a bear/mouse cup · leaf — a long rabbit/deer blade
+ *
+ * @param v - The ear's variant.
+ * @param r - Its node's radius.
+ * @param quat - Its node's orientation.
+ * @param low - Whether it is a low ear.
+ * @param bare - Whether it is bare.
+ * @returns The ear's surfaces.
  */
 export function earGeometry(v: ReturnType<typeof earVariant>, r: number, quat: readonly number[], low = false, bare = false): { outer: THREE.BufferGeometry; inner: THREE.BufferGeometry } {
   const out = new THREE.Vector3(0, 0, 1).applyQuaternion(new THREE.Quaternion(quat[0], quat[1], quat[2], quat[3])).normalize();

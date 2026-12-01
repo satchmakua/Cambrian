@@ -31,7 +31,14 @@ const B = GENE_BOUNDS.segment;
 const A = GENE_BOUNDS.appendage;
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
-/** a scale gene steps by a share of itself, so it is drawn in proportion, not in body units */
+/**
+ * a scale gene steps by a share of itself, so it is drawn in proportion, not in body units
+ *
+ * @param a - The start.
+ * @param b - The end.
+ * @param t - How far between, 0 to 1.
+ * @returns The value.
+ */
 const logLerp = (a: number, b: number, t: number) => Math.exp(lerp(Math.log(a), Math.log(b), t));
 
 function sections(g: Genome): SegmentGene[] {
@@ -40,8 +47,14 @@ function sections(g: Genome): SegmentGene[] {
   return out;
 }
 
-/** Which of the founder's sections each of the child's is drawn toward: first to first, last to
- *  last, and those between in order (or the founder's last but one, when it has fewer). */
+/**
+ * Which of the founder's sections each of the child's is drawn toward: first to first, last to
+ * last, and those between in order (or the founder's last but one, when it has fewer).
+ *
+ * @param n - How many sections the child has.
+ * @param m - How many the founder has.
+ * @returns For each child section, the founder's section it is drawn toward.
+ */
 function sectionMatch(n: number, m: number): number[] {
   return Array.from({ length: n }, (_, i) => (i === 0 ? 0 : i === n - 1 ? m - 1 : Math.min(i, Math.max(0, m - 2))));
 }
@@ -89,6 +102,10 @@ function symmetryOf(id: string): Genome['symmetry'] {
  * radial body: flipped radial, a cat was its legs splayed round a disc, a hawk a heap of feathers —
  * one saltation child in twelve, near no plan at all. As a basin hop should, it now comes down in a
  * basin: a sea urchin, an octopus, in the cat's coat colours.
+ *
+ * @param child - The child.
+ * @param body - Its grown body.
+ * @returns The founder it lands as.
  */
 function hopAcross(child: Genome, body: ReturnType<typeof grow>): Genome {
   const there = nearestKinds(body, MORPHOTYPE_IDS.length).find((k) => symmetryOf(k.id) === child.symmetry);
@@ -97,14 +114,25 @@ function hopAcross(child: Genome, body: ReturnType<typeof grow>): Genome {
   return { ...founder, seed: child.seed, palette: structuredClone(child.palette) };
 }
 
-/** The plan a lineage belongs to: the one its parent is nearest. */
+/**
+ * The plan a lineage belongs to: the one its parent is nearest.
+ *
+ * @param parent - The parent.
+ * @returns The plan's id.
+ */
 export function lineagePlan(parent: Genome): string {
   return coherence(grow(parent)).nearest;
 }
 
-/** Land a basin hop: the child as it is if it is near a plan, else drawn back toward its lineage's
- *  plan's proportions (`home`, or the parent's nearest plan, found when needed) — or, if it hopped to
- *  the other symmetry, landed whole in that symmetry's nearest plan (see hopAcross). */
+/**
+ * Land a basin hop: the child as it is if it is near a plan, else drawn back toward its lineage's
+ * plan's proportions (`home`, or the parent's nearest plan, found when needed) — or, if it hopped to
+ * the other symmetry, landed whole in that symmetry's nearest plan (see hopAcross).
+ *
+ * @param child - The child.
+ * @param home - The lineage's plan, or a function that finds it.
+ * @returns The landed child.
+ */
 export function land(child: Genome, home: string | (() => string)): Genome {
   const body = grow(child);
   if (coherence(body).score >= LAND_BELOW) return child;

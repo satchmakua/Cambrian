@@ -6,7 +6,7 @@
  * kept in REPLAY for the HUD). Seen from orbit and over a region; it fades out as the camera comes down to
  * the ground.
  */
-import { useEffect, useMemo, useRef } from 'react';
+import { type ReactElement, useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { World } from '../../sim/world';
@@ -37,7 +37,8 @@ void main() {
   gl_FragColor = vec4(c.rgb, c.a * uFade);
 }`;
 
-export function Ranges({ world, R, relief }: { world: World; R: number; relief: number }) {
+/** The species' ranges, drawn as a shell over the planet when the ranges are on. */
+export function Ranges({ world, R, relief }: { world: World; R: number; relief: number }): ReactElement | null {
   const on = useWorldUi((s) => s.ranges);
   const data = useMemo(() => new Uint8Array(MAP_W * MAP_H * 4), []);
   const tex = useMemo(() => {

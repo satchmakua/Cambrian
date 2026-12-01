@@ -11,6 +11,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { Vec3 } from '../engine/genome';
 import { sweepTube, type SweepPoint } from './sweep';
 
+/** A ruff's shape: its ribs' angles and its inner and outer radii. */
 export interface FrillPlan {
   /** rib angles (rad in the cross-section plane: 0 = out to the side, π/2 = straight up) */
   ribs: number[];
@@ -20,7 +21,14 @@ export interface FrillPlan {
   side: 1 | -1;
 }
 
-/** The ruff's shape for a neck of radius `neckR` and a frill gene `length` (pure). */
+/**
+ * The ruff's shape for a neck of radius `neckR` and a frill gene `length` (pure).
+ *
+ * @param neckR - The neck's radius.
+ * @param length - The frill gene.
+ * @param side - The side, +1 or -1.
+ * @returns The plan.
+ */
 export function frillPlan(neckR: number, length: number, side: 1 | -1): FrillPlan {
   const ribs: number[] = [];
   const N = 7;
@@ -31,12 +39,25 @@ export function frillPlan(neckR: number, length: number, side: 1 | -1): FrillPla
   return { ribs, inner: neckR * 0.85, outer: neckR * 0.85 + length * 1.25, rake: 0.32, side };
 }
 
-/** A point of the ruff at angle `a`, radius `r`, relative to the neck node's centre. */
+/**
+ * A point of the ruff at angle `a`, radius `r`, relative to the neck node's centre.
+ *
+ * @param p - The plan.
+ * @param a - The angle, in radians.
+ * @param r - The radius.
+ * @returns The point.
+ */
 export function frillPoint(p: FrillPlan, a: number, r: number): Vec3 {
   return [p.side * Math.cos(a) * r, Math.sin(a) * r, -p.rake * (r - p.inner)];
 }
 
-/** The rim's radius at angle `a`: full at a rib, dipping between ribs (the scallop). */
+/**
+ * The rim's radius at angle `a`: full at a rib, dipping between ribs (the scallop).
+ *
+ * @param p - The plan.
+ * @param a - The angle, in radians.
+ * @returns The radius.
+ */
 export function frillRim(p: FrillPlan, a: number): number {
   const step = (p.ribs[0] - p.ribs[p.ribs.length - 1]) / (p.ribs.length - 1);
   const u = ((p.ribs[0] - a) / step) % 1; // 0 at a rib, 0.5 mid-gap
@@ -46,6 +67,12 @@ export function frillRim(p: FrillPlan, a: number): number {
 /**
  * Geometry relative to the frill's own node (`offset` = the neck centre minus that node): the
  * membrane (vertex-coloured from `base` at the neck to `rim` at the edge) and the ribs.
+ *
+ * @param p - The plan.
+ * @param offset - The neck's centre, less the frill's node.
+ * @param base - The membrane's color at the neck.
+ * @param rim - Its color at the edge.
+ * @returns The geometry.
  */
 export function frillGeometry(p: FrillPlan, offset: Vec3, base: THREE.Color, rim: THREE.Color): THREE.BufferGeometry {
   const K = 5; // samples per gap between ribs

@@ -48,20 +48,34 @@ import { spreadDaily } from './ranges';
 
 // --- construction --------------------------------------------------------------------------------
 
-/** A new valley, from its seed. */
+/**
+ * A new valley, from its seed.
+ *
+ * @param seed - The valley's seed.
+ * @param cap - Its population cap.
+ * @returns The world.
+ */
 export function createWorld(seed: number, cap: number = MAX_POP): World {
   return worldOn(seed, cap, makeValley(seed));
 }
 
-/** A new planet, from its spec (its seed, size, relief and land): the same life on a ball of ground. Not
- *  saved yet, and stepped on the page (the planet's later steps bring both). */
+/**
+ * A new planet, from its spec (its seed, size, relief and land): the same life on a ball of ground. Not
+ * saved yet, and stepped on the page (the planet's later steps bring both).
+ *
+ * @param spec - The planet's spec.
+ * @param cap - Its population cap.
+ * @returns The world.
+ */
 export function createPlanet(spec: PlanetSpec, cap: number = MAX_POP): World {
   return worldOn(spec.seed, cap, makePlanet(spec, cap));
 }
 
-/** where fruit bushes grow: the share of the throws landing on each ground that take (every one in a wood
- *  or a jungle, a quarter on a meadow, fewer in the boreal forest, the marshes and the savanna; and the
- *  valley's woods and meadows as they always were) */
+/**
+ * where fruit bushes grow: the share of the throws landing on each ground that take (every one in a wood
+ * or a jungle, a quarter on a meadow, fewer in the boreal forest, the marshes and the savanna; and the
+ * valley's woods and meadows as they always were)
+ */
 const BUSH_TAKES: Partial<Record<Biome, number>> = { wood: 1, jungle: 1, meadow: 0.25, taiga: 0.3, marsh: 0.15, savanna: 0.12 };
 
 function worldOn(seed: number, cap: number, ground: Ground): World {
@@ -144,6 +158,13 @@ function worldOn(seed: number, cap: number, ground: Ground): World {
  */
 export const CLOSE = { fine: true };
 
+/**
+ * Steps the world on by `dt`: each dawn's passes (speciation, immigration, ranges, the scenario,
+ * discoveries), then the weather, the fields, the levers and every creature's life.
+ *
+ * @param w - The world.
+ * @param dt - The step, in seconds.
+ */
 export function stepWorld(w: World, dt = STEP): void {
   const day = Math.floor(w.time / DAY_LENGTH);
   w.time += dt;
@@ -191,7 +212,12 @@ export function stepWorld(w: World, dt = STEP): void {
   }
 }
 
-/** The animals in close quarters: each hunter on the hunt, the one it is after, and each one fleeing. */
+/**
+ * The animals in close quarters: each hunter on the hunt, the one it is after, and each one fleeing.
+ *
+ * @param w - The world.
+ * @returns The animals.
+ */
 function closeQuarters(w: World): Set<Creature> {
   const hunted = new Set<number>();
   for (const c of w.creatures) if (c.alive && c.action === 'hunt') hunted.add(c.target);
@@ -200,7 +226,12 @@ function closeQuarters(w: World): Set<Creature> {
   return out;
 }
 
-/** A cheap deterministic fingerprint of the world state (for replay tests). */
+/**
+ * A cheap deterministic fingerprint of the world state (for replay tests).
+ *
+ * @param w - The world.
+ * @returns The fingerprint.
+ */
 export function worldHash(w: World): number {
   let h = mix32(w.stepCount, w.creatures.length, w.corpses.length, w.species.length, w.eggs.length);
   for (const c of w.creatures) h = mix32(h, c.id, ...w.surface.key(c), Math.round(c.energy * 10));

@@ -7,7 +7,7 @@
  * leaves cropped, straw-coloured stubble behind it and the meadow greens and grows tall again as it
  * recovers — the same field the grazers actually eat. Wildflowers dot the meadows on the same wind.
  */
-import { useEffect, useMemo, useRef } from 'react';
+import { type ReactElement, useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { mulberry32 } from '../engine/rng';
@@ -21,13 +21,19 @@ import { cellMeshes, cellPrint, cellsOf, keepAt } from './cells';
 export const GRASS_CELLS = 5;
 /** every square of grass is looked at again this often (s) — and re-posed only if its grass changed */
 const GRASS_LOOK = 0.5;
-/** a square of meadow is drawn in full within this distance of the camera, thinning to GRASS_LEAST of
- *  its tufts at GRASS_FAR and beyond (a tuft that far off is a pixel or two of a green ground) */
+/**
+ * a square of meadow is drawn in full within this distance of the camera, thinning to GRASS_LEAST of
+ * its tufts at GRASS_FAR and beyond (a tuft that far off is a pixel or two of a green ground)
+ */
 export const GRASS_FULL = 45;
 export const GRASS_FAR = 150;
 export const GRASS_LEAST = 0.35;
 
-/** One tuft: `n` blades fanned around the base, each a 2-segment tapering strip (uv.y = 0 root … 1 tip). */
+/**
+ * One tuft: `n` blades fanned around the base, each a 2-segment tapering strip (uv.y = 0 root … 1 tip).
+ *
+ * @param n - How many blades.
+ */
 function tuftGeometry(n = 6): THREE.BufferGeometry {
   const pos: number[] = [];
   const uv: number[] = [];
@@ -80,9 +86,16 @@ function tuftGeometry(n = 6): THREE.BufferGeometry {
   return g;
 }
 
-/** Patch a material so instanced geometry sways in a travelling wind, bending more toward uv.y = 1.
- *  `keepNormals`: a double-sided blade keeps its (upward) normal on its back face too — three flips
- *  it for back faces, which turned every blade seen from behind black. */
+/**
+ * Patch a material so instanced geometry sways in a travelling wind, bending more toward uv.y = 1.
+ * `keepNormals`: a double-sided blade keeps its (upward) normal on its back face too — three flips
+ * it for back faces, which turned every blade seen from behind black.
+ *
+ * @param m - The material.
+ * @param time - The wind's clock, shared with the shader.
+ * @param amp - How far it sways.
+ * @param keepNormals - Whether a back face keeps its front's normal.
+ */
 function windy<T extends THREE.Material>(m: T, time: { value: number }, amp: number, keepNormals = false): T {
   m.onBeforeCompile = (shader) => {
     shader.uniforms.uTime = time;
@@ -122,8 +135,15 @@ interface Tuft {
   wood: boolean;
 }
 
-/** Scatter up to `maxTufts` tufts and `maxFlowers` flowers. One seeded stream decides every site, so
- *  a lower budget keeps a subset of the same meadow (the first sites drawn), not a different one. */
+/**
+ * Scatter up to `maxTufts` tufts and `maxFlowers` flowers. One seeded stream decides every site, so
+ * a lower budget keeps a subset of the same meadow (the first sites drawn), not a different one.
+ *
+ * @param terrain - The valley's terrain.
+ * @param gridN - The fields' cells along a side.
+ * @param maxTufts - The most tufts.
+ * @param maxFlowers - The most flowers.
+ */
 function scatter(terrain: Terrain, gridN: number, maxTufts: number, maxFlowers: number) {
   const rng = mulberry32(terrain.seed ^ 0x6a55);
   const tufts: Tuft[] = [];
@@ -154,7 +174,8 @@ const SHADE = new THREE.Color(0x4f7a32);
 const STRAW = new THREE.Color(0xc0ad62);
 const PETALS = [0xf4f1e6, 0xf2c94c, 0xb48be6, 0xe98bb0, 0x8fb8f0].map((c) => new THREE.Color(c));
 
-export function Grass({ world }: { world: World }) {
+/** The valley's grass and flowers, swaying in the wind and following the grass field. */
+export function Grass({ world }: { world: World }): ReactElement {
   // (how much is drawn is a graphics option: the meshes are rebuilt when it changes)
   const q = useQuality();
   const { tufts, flowers } = useMemo(() => scatter(world.terrain, world.gridN, q.grass, q.flowers), [world, q.grass, q.flowers]);

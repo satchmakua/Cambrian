@@ -39,6 +39,7 @@ interface Foot {
   lifted: number;
 }
 
+/** A rig's planted feet: each foot's state, whether planting was on last frame, and each foot's target. */
 export interface FootPlant {
   feet: Foot[];
   /** planting was on last frame (switched on, every foot starts from where the gait has it) */
@@ -49,15 +50,25 @@ export interface FootPlant {
   dip: number;
 }
 
+/**
+ * A rig's feet, none planted yet.
+ *
+ * @param r - The rig.
+ * @returns The feet.
+ */
 export function createPlant(r: RigInstance): FootPlant {
   return { feet: r.template.legs.map(() => ({ down: false, lock: new THREE.Vector3(), from: new THREE.Vector3(), t: 0, lifted: 0.5 })), on: false, aim: [], dip: 0 };
 }
 
-/** how far through the swing the foot takes to leave where it lifted for where the gait carries it (a
- *  sprawler's gait may have carried it well away meanwhile, and a quick stepper's swing is short) */
+/**
+ * how far through the swing the foot takes to leave where it lifted for where the gait carries it (a
+ * sprawler's gait may have carried it well away meanwhile, and a quick stepper's swing is short)
+ */
 const LIFT_EASE = 0.65;
-/** a pinned foot this far (× its leg) from where the gait would have it slides after it (a sprawler's gait
- *  carries its foot well away from where it came down: its legs reach for it) */
+/**
+ * a pinned foot this far (× its leg) from where the gait would have it slides after it (a sprawler's gait
+ * carries its foot well away from where it came down: its legs reach for it)
+ */
 const LET_GO = 0.75;
 /** at a run, how high (× its leg) a foot that leaves the ground early is lifted, over its longer swing */
 const RUN_LIFT = 0.9;
@@ -97,6 +108,16 @@ const smooth01 = (x: number) => {
  * atan2(z, y) by +a): the pitches (a, b) of the first link and the second (relative to the first) that put
  * the second's end at `d` — or as near as the two reach. Of the two bends that do, the one nearer the pose
  * the gait gave (`a0`, `b0`), so the knee never flips.
+ *
+ * @param uy - The first link's y.
+ * @param uz - Its z.
+ * @param vy - The second link's y.
+ * @param vz - Its z.
+ * @param dy - The target's y.
+ * @param dz - Its z.
+ * @param a0 - The gait's first pitch.
+ * @param b0 - The gait's second pitch.
+ * @returns The two pitches.
  */
 export function twoBone(uy: number, uz: number, vy: number, vz: number, dy: number, dz: number, a0: number, b0: number): [number, number] {
   const L1 = Math.hypot(uy, uz), L2 = Math.hypot(vy, vz);
@@ -126,6 +147,12 @@ export function twoBone(uy: number, uz: number, vy: number, vz: number, dy: numb
  * caller's own say (0 where it knows better: a walker wading out of its depth). The rig must be in the scene
  * (its root under the creature's placed body). Three passes: each foot pinned, held or lifted; the body
  * lowered as far as the feet that are down need; each leg bent to its foot.
+ *
+ * @param r - The rig.
+ * @param fp - Its feet.
+ * @param dt - The frame's time, in seconds.
+ * @param ground - The ground's height under a point.
+ * @param weight - How much planting applies, 0 to 1.
  */
 export function plantFeet(r: RigInstance, fp: FootPlant, dt: number, ground: GroundFn, weight = 1): void {
   const W = r.plantW * weight;
@@ -230,9 +257,14 @@ export function plantFeet(r: RigInstance, fp: FootPlant, dt: number, ground: Gro
   fp.on = true;
 }
 
-/** The bones' world matrices, and nothing else's: the eyes, teeth, claws and coats hung on them are the render's
- *  to place (updating the whole tree under the root, as three's own update does, cost a crowded valley a frame
- *  in seven). The bones come parent before child (a node grows off one before it). */
+/**
+ * The bones' world matrices, and nothing else's: the eyes, teeth, claws and coats hung on them are the
+ * render's
+ * to place (updating the whole tree under the root, as three's own update does, cost a crowded valley a frame
+ * in seven). The bones come parent before child (a node grows off one before it).
+ *
+ * @param r - The rig.
+ */
 function updateBones(r: RigInstance): void {
   const root = r.root;
   root.updateMatrix();
@@ -243,7 +275,15 @@ function updateBones(r: RigInstance): void {
   }
 }
 
-/** Draw a point in toward the ground under the hip `hip` until it is within `reach` of it. */
+/**
+ * Draw a point in toward the ground under the hip `hip` until it is within `reach` of it.
+ *
+ * @param p - The point, moved in place.
+ * @param hip - The hip.
+ * @param reach - The leg's reach.
+ * @param up - The hip's height over the ground.
+ * @param ground - The ground's height under a point.
+ */
 function within(p: THREE.Vector3, hip: THREE.Vector3, reach: number, up: number, ground: GroundFn): void {
   if (p.distanceTo(hip) <= reach) return;
   HG.copy(hip);
@@ -272,7 +312,13 @@ function reachOf(r: RigInstance, li: number): number {
   return a[li];
 }
 
-/** Bend one leg so its foot reaches `target` (world). */
+/**
+ * Bend one leg so its foot reaches `target` (world).
+ *
+ * @param r - The rig.
+ * @param li - The leg.
+ * @param target - Where its foot must reach.
+ */
 function solveLeg(r: RigInstance, li: number, target: THREE.Vector3): void {
   const leg = r.template.legs[li];
   const nodes = leg.nodes;
@@ -332,7 +378,12 @@ function solveLeg(r: RigInstance, li: number, target: THREE.Vector3): void {
     roll = Math.abs(wrap(ra - roll)) <= Math.abs(wrap(rb - roll)) ? ra : rb;
   }
   const cr = Math.cos(roll), sr = Math.sin(roll);
-  /** a rest offset's height once rolled (its forward reach is not changed by a roll) */
+  /**
+   * a rest offset's height once rolled (its forward reach is not changed by a roll)
+   *
+   * @param o - The rest offset.
+   * @returns The height.
+   */
   const upOf = (o: THREE.Vector3) => o.x * sr + o.y * cr;
   const setHip = (a: number) => {
     hip.quaternion.setFromAxisAngle(Y, r.legYaw[li]).multiply(QX.setFromAxisAngle(X, a));

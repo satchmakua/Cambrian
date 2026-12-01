@@ -14,8 +14,10 @@ import type { Vec3 } from '../engine/genome';
 import type { Phenotype } from '../engine/grow';
 import { sweepTube } from './sweep';
 
-/** each whisker of a pad: how far it swings forward (+) or back (rad, off square to the side), how far
- *  up (+) or down from level, and its length (× the part's radius) */
+/**
+ * each whisker of a pad: how far it swings forward (+) or back (rad, off square to the side), how far
+ * up (+) or down from level, and its length (× the part's radius)
+ */
 export const WHISKER_FAN: readonly (readonly [number, number, number])[] = [
   [0.42, 0.14, 3.1],
   [0.12, 0.08, 3.6],
@@ -26,14 +28,25 @@ export const WHISKER_FAN: readonly (readonly [number, number, number])[] = [
 ];
 /** WHISKER_FAN's mean length (× the pad's radius) */
 const FAN_MEAN = WHISKER_FAN.reduce((t, w) => t + w[2], 0) / WHISKER_FAN.length;
-/** A whisker's mean length against the half-width of the skull it grows on: a cat's reach out past its cheeks.
- *  (At WHISKER_FAN's lengths on a pad's radius alone — a fifth of a unit on a cat's skull a unit wide — they ended
- *  inside its cheeks' outline: a short white scribble at the corner of the jaw.) */
+/**
+ * A whisker's mean length against the half-width of the skull it grows on: a cat's reach out past its cheeks.
+ * (At WHISKER_FAN's lengths on a pad's radius alone — a fifth of a unit on a cat's skull a unit wide — they
+ * ended
+ * inside its cheeks' outline: a short white scribble at the corner of the jaw.)
+ */
 export const WHISKER_REACH = 1.0;
 /** …and never more than this many times the lengths the pad alone gives them */
 const WHISKER_STRETCH_MAX = 4;
 
-/** How far a pad's whiskers are stretched past WHISKER_FAN's lengths (≥ 1), from the skull the pad's muzzle hangs on. */
+/**
+ * How far a pad's whiskers are stretched past WHISKER_FAN's lengths (≥ 1), from the skull the pad's muzzle
+ * hangs on.
+ *
+ * @param p - The grown body.
+ * @param idx - The pad's node.
+ * @param r - The pad's radius.
+ * @returns The stretch.
+ */
 export function whiskerStretch(p: Phenotype, idx: number, r: number): number {
   const parent = p.edges.find(([, b]) => b === idx)?.[0];
   const seg = parent === undefined ? undefined : p.nodes[parent].segment;
@@ -64,6 +77,11 @@ const unit = (v: readonly number[]): Vec3 => {
  * One pad's whiskers, in the part's own frame (`quat`: its orientation in the body; the body's up is +Y
  * and its front +Z), from a pad of radius `r`, each whisker `stretch` × its WHISKER_FAN length. Returns the merged filaments and their directions (body
  * frame, for tests).
+ *
+ * @param quat - The pad's orientation.
+ * @param r - The pad's radius.
+ * @param stretch - How far the whiskers are stretched.
+ * @returns The filaments and their directions.
  */
 export function whiskerFan(quat: readonly number[], r: number, stretch = 1): { geometry: THREE.BufferGeometry; dirs: Vec3[] } {
   // the body's up and front, and this pad's side, in the part's frame

@@ -17,7 +17,13 @@ export interface ScissorRect {
 
 type Rect = Pick<DOMRect, 'left' | 'top' | 'right' | 'bottom' | 'width' | 'height'>;
 
-/** The element's rectangle within the canvas, or null when it is empty or wholly outside it. */
+/**
+ * The element's rectangle within the canvas, or null when it is empty or wholly outside it.
+ *
+ * @param el - The element's rectangle.
+ * @param canvas - The canvas's rectangle.
+ * @returns The rectangle, or null.
+ */
 export function scissorRect(el: Rect, canvas: Rect): ScissorRect | null {
   if (el.width < 1 || el.height < 1) return null;
   if (el.right <= canvas.left || el.left >= canvas.right || el.bottom <= canvas.top || el.top >= canvas.bottom) return null;

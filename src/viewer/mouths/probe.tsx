@@ -19,7 +19,7 @@
  * Geometry is authored NODE-RELATIVE (world minus the mouth node's rest position, no rotation),
  * so the feature group's per-frame translation carries the tube with the animated head.
  */
-import { useEffect, useMemo } from 'react';
+import { type ReactElement, useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import type { Phenotype } from '../../engine/grow';
 import type { Vec3 } from '../../engine/genome';
@@ -30,6 +30,7 @@ import { buildMouthRing, hash01, mouthSpec, type MouthSample, type SkinSurface }
 import { sweepTube } from '../sweep';
 import { INTERIOR, LIP } from './palette';
 
+/** Everything a probe mouth draws, node-relative: its collar, its tube and their accents. */
 export interface ProbeBuild {
   variant: 'proboscis' | 'trunk';
   r: number;
@@ -46,6 +47,12 @@ export interface ProbeBuild {
  * Pure build — all geometry + accent placements for one probe mouth, or null if the node isn't a
  * mouth. `_recessed` is accepted for dispatcher parity only: probe mouths carve nothing, so the
  * build is identical whether the smooth skin recessed a cavity or not.
+ *
+ * @param phenotype - The grown body.
+ * @param idx - The mouth's node.
+ * @param carves - The cavities.
+ * @param _recessed - Unused (see above).
+ * @param surface - The skin.
  */
 export function buildProbe(
   phenotype: Phenotype,
@@ -167,6 +174,7 @@ export function buildProbe(
   return { variant, r, collar, tube, ring, path, tipCap, tipFace, nostrils };
 }
 
+/** A probe mouth: a proboscis or a trunk. */
 export function ProbeMouth({
   f,
   phenotype,
@@ -181,7 +189,7 @@ export function ProbeMouth({
   recessed: boolean; // accepted for API parity — probe mouths carve nothing (see buildProbe)
   dark: number;
   surface?: SkinSurface; // which rendered skin to trace the collar onto (kit vs blended smooth/hybrid)
-}) {
+}): ReactElement | null {
   const built = useMemo(
     () => buildProbe(phenotype, f.idx, carves, recessed, surface),
     [phenotype, f.idx, carves, recessed, surface],
