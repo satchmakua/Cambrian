@@ -1886,7 +1886,7 @@ deep, but hard to read and without a pull onward. In order:
   - Once done, New game no longer offers it. A browser holding a game but no profile is not offered it either.
   - Left at its first card, it was gone for good. Turned off on New game, it counted as turned down.
   - No console errors.
-- [ ] **G6 — Speed.**
+- [x] **G6 — Speed (2026-11-30).**
   - [x] **Fur in one pass (2026-11-28).** Fur was twelve shells: the body drawn twelve times over, each
     pixel of each working out the coat and the light wherever a strand was cut. It is now one layer at the
     pile's top, each of its pixels marching down the same twelve heights along its line of sight to the
@@ -1941,8 +1941,53 @@ deep, but hard to read and without a pull onward. In order:
     - the detail row appears only for a year or more;
     - the trade text, both estimates, the pill and the chronicle's mark all show;
     - no new console errors (the WebGL program warnings are there on a fresh load without any pass).
-  - [ ] **Fewer stalls on arrival:** shaders and skins built before they are needed (the first seconds at
+  - [x] **Fewer stalls on arrival (2026-11-30):** shaders and skins built before they are needed (the first seconds at
     the ground stall to 13–16 fps).
+    - **What stalled:** measured coming down from orbit to the ground on an Earthlike planet (headless Chrome
+      on each GPU, every frame timed, the main thread profiled). It was not the shaders: those were already
+      built off the page's thread and never waited for. Every body that came near was let in the frame it
+      did, and built in its first render. Of the 1.35 s that filled the worst frames, 650 ms was its wings
+      laid to its flank point by point through the body's field, 250 ms skins, and 130 ms rigs and skin
+      weights.
+    - **Bodies made ready first** (`world/admit.ts`, `skinQueue.ts`):
+      - A body coming near stays a marker until it is ready: its rig's template made, its wings built, a skin
+        to wear.
+      - The build queue makes it ready meanwhile, nearest first, within its frame budget (10 ms while bodies
+        wait, 6 otherwise), and lets in at most three a frame.
+      - The valley's opening bodies still come in at once, behind its loading screen.
+      - On a planet, a flight down starts making ready the bodies about where it will land.
+    - **Wings:**
+      - Wings are shared by every body of a phenotype and kept 20 s, like skins.
+      - Laying a wing to its flank pauses every 48 vertices (`conformSteps`), so the queue builds one over
+        several frames. Built in slices, it is the very wing built at once.
+      - The slope is now taken one-sided, four looks at the field a pass rather than seven.
+    - **Ground chunks** are made against a 6 ms budget rather than three a frame: three of the finest were
+      150 ms on the laptop.
+    - **Found on the way:** the page's copy of a planet worked every place's seasons out again for every
+      frame from the worker, because it was given a fresh copy of the levers' events each time and the
+      seasons' cache compared them by identity. It now compares them by content, which comes to the same
+      thing in the worker. That was a 12–35 ms hitch several times a second, in orbit too.
+    - **Measured,** each arrival before and after on the same planet:
+
+      | GPU | | worst frame | frames over 100 ms | mean fps | worst second | bodies in |
+      |---|---|---|---|---|---|---|
+      | RTX 5070 Ti | before | 965 ms | 8 | 51 | 3 fps | at once, after the stall |
+      | | after | 57–65 ms | 0 | 59 | 53 fps | within 2 s |
+      | Radeon 610M | before | 630–837 ms | 28–30 | 25–28 | 4–6 fps | at once, after the stall |
+      | | after | 106–118 ms | 2–3 | 33–34 | 28 fps | 9 of 10 within 4 s, the last by 8 |
+
+      The Radeon's remaining long frames are the browser waiting on the chip as the ground view brings in
+      more trees and ground: 631 ms of one stretch was native, with no script under it. Once in four climbs
+      back to orbit, frames of up to 994 ms came and were not seen again.
+    **Test:** `tests/world/arrival.test.ts`, 5:
+    - a body is ready once its template, wings and skin are made, a step at a time, nearest first;
+    - a wing laid in slices is the very wing laid at once;
+    - a wingless body is ready without wings;
+    - who is let in: those drawn whole stay, the selected at once, the ready three a call, the rest queued;
+    - a planet's seasons are worked out again for a change in the levers, not for a copy of them.
+
+    The skin queue's own tests hold its budget. The valley fingerprint is unchanged, and the valley still
+    runs at 60 fps following a canid on the RTX.
 - [ ] **G7 — Presentation.** Rain and snow near the camera; a real atmosphere on a planet (see the tools
   below); music and ambience that follow the biome and the season; one look across the menus and panels.
 - [ ] **G8 — Sharing.** A world or a scenario as a link (the seed and the design), a postcard (a still and

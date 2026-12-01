@@ -739,6 +739,11 @@ function quatMul(a: Quat4, b: Quat4): Quat4 {
   ];
 }
 
+/** Is this body's rig template made (so a rig for it costs little)? */
+export function hasRigTemplate(p: Phenotype): boolean {
+  return TEMPLATES.has(p);
+}
+
 export function rigTemplate(p: Phenotype): RigTemplate {
   const hit = TEMPLATES.get(p);
   if (hit) return hit;

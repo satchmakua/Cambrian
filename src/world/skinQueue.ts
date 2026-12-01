@@ -6,8 +6,9 @@
  * asked for, a few milliseconds' worth each frame.
  */
 import type { Phenotype } from '../engine/grow';
-import { prebuildSkin, skinKey } from '../viewer/CreatureMesh';
-import { hasGeometry } from '../viewer/geometryCache';
+import { prebuildSkin, prebuildWing, skinKey, wingsBuilt } from '../viewer/CreatureMesh';
+import { hasGeometry, keepUnused } from '../viewer/geometryCache';
+import { hasRigTemplate, rigTemplate } from '../viewer/rig';
 
 export type Skin = 'far' | 'low' | 'high';
 
@@ -51,18 +52,64 @@ export function buildNext(q: Skin): boolean {
   return false;
 }
 
+// --- bodies made ready before they are drawn whole ---------------------------------------------------
+
+/** how long a skin made ahead of its body's first render is kept for it */
+const AHEAD_KEEP_MS = 10_000;
+/** a frame's budget for building while bodies near the camera wait to be let in (ms) */
+const WAITING_MS = 10;
+
+/** Is a body ready to be drawn whole with nothing heavy built in its first render: its rig's template made,
+ *  its wings built, and a skin of some fineness to wear? (See admit.ts.) */
+export function bodyReady(p: Phenotype): boolean {
+  return hasRigTemplate(p) && wingsBuilt(p) && bestBuilt(p, 'far') !== null;
+}
+
+const AHEAD: Record<'near' | 'next', Phenotype[]> = { near: [], next: [] };
+
+/** The bodies to make ready, nearest first: `near`, those the camera has come up to (markers until they are
+ *  ready), and `next`, those it is on its way to. Each call replaces that list. */
+export function prepareBodies(which: 'near' | 'next', ps: Phenotype[]): void {
+  AHEAD[which] = ps;
+}
+
+/** One step toward making the first body not yet ready ready: its rig's template, some of one of its wings
+ *  (laid to the flank a few dozen vertices at a time, until `over()`), or its distant skin. Returns whether a
+ *  step was taken. */
+export function prepareNext(over: () => boolean = () => true): boolean {
+  for (const list of [AHEAD.near, AHEAD.next]) {
+    while (list.length) {
+      const p = list[0];
+      if (!hasRigTemplate(p)) {
+        rigTemplate(p);
+        return true;
+      }
+      if (prebuildWing(p, over)) return true;
+      if (bestBuilt(p, 'far') === null) {
+        prebuildSkin(p, 'hybrid', 'far', false, true);
+        keepUnused(p, SKIN_KEY.far, AHEAD_KEEP_MS);
+        return true;
+      }
+      list.shift(); // (ready)
+    }
+  }
+  return false;
+}
+
 /**
  * One frame's builds: a time budget (always at least one build), so a burst of new genomes drains
- * quickly on a fast machine without ever stalling a frame for long on a slow one. The distant skin
- * goes first: it is the cheapest, and it gets a newcomer out of its capsule kit. Then, on a frame
- * with nothing else to build, at most one fine skin (3–4x a plain one's cost).
+ * quickly on a fast machine without ever stalling a frame for long on a slow one. Bodies waiting to be let
+ * in go first (see prepareNext); then the distant skins: the cheapest, and they get a newcomer out of its
+ * capsule kit. Then, on a frame with nothing else to build, at most one fine skin (3–4x a plain one's cost).
  */
 export function buildSkins(budgetMs = 6, clock: () => number = () => performance.now()): void {
   const t0 = clock();
   let built = false;
-  for (const q of ['far', 'low'] as const) {
-    while (clock() - t0 < budgetMs && buildNext(q)) built = true;
-  }
+  // (more of the frame while bodies near the camera wait as markers: on a laptop's built-in graphics, at 30
+  // frames a second, ten bodies came in over eight seconds at the plain budget)
+  const budget = AHEAD.near.length ? Math.max(budgetMs, WAITING_MS) : budgetMs;
+  const over = () => clock() - t0 >= budget;
+  while (!over() && (prepareNext(over) || buildNext('far') || buildNext('low'))) built = true;
   if (!built) buildNext('high');
 }
 

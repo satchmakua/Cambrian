@@ -82,6 +82,12 @@ function spinShare(range: number, R: number): number {
 /** A view asked for from outside the camera (the HUD: a species' range, seen from orbit), taken up on its next
  *  frame: one of the four views, over a place (a unit vector; null: where the camera is). */
 const ASKED: { view: ViewName | null; at: Vec3 | null } = { view: null, at: null };
+
+/** Where the camera's latest flight is going: the place under its end (a unit vector) and the range it ends
+ *  at, counted by `seq` so the cast can tell a new flight (it makes ready the bodies about where one lands:
+ *  PlanetCast.tsx). */
+const FLIGHT_TO: { at: Vec3 | null; range: number; seq: number } = { at: null, range: 0, seq: 0 };
+export const flightTo = (): Readonly<typeof FLIGHT_TO> => FLIGHT_TO;
 export function askView(view: ViewName, at: Vec3 | null = null): void {
   ASKED.view = view;
   ASKED.at = at;
@@ -165,6 +171,9 @@ export function GlobeCamera({ ground, world, home, follow, onLetGo, keysOn, star
   const flyTo = useRef<(q: Vec3, to: { range: number; tilt: number }) => void>(() => {});
   flyTo.current = (q, to) => {
     const v = view.current!;
+    FLIGHT_TO.at = q;
+    FLIGHT_TO.range = to.range;
+    FLIGHT_TO.seq++;
     const total = arc(v.T, q);
     const Rn = sized.current;
     flight.current = {

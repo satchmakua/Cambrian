@@ -21,7 +21,8 @@ import { Ambient } from './Ambient';
 import { FOLIAGE_CUT } from './foliage';
 import { Precipitation, WEATHER_LOOK, setPrecipDaylight, updateWeatherLook } from './Weather';
 import { Director } from './Director';
-import { Actor, Carcass, useSkinScheduler } from './Actors';
+import { Actor, Carcass, castBody, useSkinScheduler } from './Actors';
+import { admit, type Near } from './admit';
 import { getWorld, useWorldUi, worldVersion, worldSceneLive } from './worldStore';
 import { SimDriver } from './SimDriver';
 import { carry } from '../sim/god';
@@ -367,43 +368,58 @@ const MARKER_JUDGE = 0.4;
 const MARKER_KEEP = 1.15;
 const NEAR_AT = new THREE.Vector3();
 
-/** Which living creatures are near enough to the camera to be drawn whole (`was`: those drawn whole
- *  now, kept until MARKER_KEEP past the line, so a body at the edge does not flicker). */
-function nearSet(world: World, cam: THREE.Vector3, k: number, was: Set<number>, selected: number | null): Set<number> {
+/** Which living creatures are near enough to the camera to be drawn whole, nearest first, with the body each
+ *  wears (`was`: those drawn whole now, kept until MARKER_KEEP past the line, so a body at the edge does not
+ *  flicker). */
+function nearList(world: World, cam: THREE.Vector3, k: number, was: ReadonlySet<number>, selected: number | null): Near[] {
   const r = MARKER_AT * k;
-  const within: { id: number; d: number }[] = [];
+  const within: { c: World['creatures'][number]; d: number }[] = [];
   for (const c of world.creatures) {
     if (!c.alive) continue;
     const d = cam.distanceTo(NEAR_AT.set(c.x, c.y + c.alt, c.z));
     // (one drawn whole now is judged a little nearer than it is: it holds its body past the line)
     const held = was.has(c.id) ? d / MARKER_KEEP : d;
-    if (c.id === selected || held < r) within.push({ id: c.id, d: c.id === selected ? -1 : held });
+    if (c.id === selected || held < r) within.push({ c, d: c.id === selected ? -1 : held });
   }
-  if (within.length > WHOLE_MAX) within.sort((a, b) => a.d - b.d || a.id - b.id).length = WHOLE_MAX;
-  return new Set(within.map((x) => x.id));
+  within.sort((a, b) => a.d - b.d || a.c.id - b.c.id);
+  if (within.length > WHOLE_MAX) within.length = WHOLE_MAX;
+  return within.map(({ c }) => ({ id: c.id, p: castBody(c) }));
 }
 
 function Cast({ world }: { world: World }) {
   const camera = useThree((s) => s.camera);
   const selected = useWorldUi((s) => s.selected);
-  // who is drawn whole: judged when the cast changes, and every MARKER_JUDGE s as the camera moves
-  const near = useRef<Set<number>>(null!);
-  if (near.current === null) near.current = nearSet(world, camera.position, getQuality().lod, new Set(), selected);
+  // who is near enough to be drawn whole: judged when the cast changes, and every MARKER_JUDGE s as the camera
+  // moves; and who of them is drawn whole: each, once its body is ready (admit.ts), judged every frame
+  const near = useRef<Near[]>(null!);
+  const shown = useRef<ReadonlySet<number>>(null!);
+  if (near.current === null) {
+    near.current = nearList(world, camera.position, getQuality().lod, new Set(), selected);
+    // (the valley's first bodies are let in at once: they are built behind its loading screen)
+    shown.current = new Set(near.current.map((x) => x.id));
+  }
   const [, setV] = useState(0);
   const seen = useRef(-1);
   const judged = useRef(0);
   useFrame((_, dt) => {
     const v = worldVersion();
+    const sel = useWorldUi.getState().selected;
     judged.current -= dt;
-    if (v === seen.current && judged.current > 0) return;
-    judged.current = MARKER_JUDGE;
-    const next = nearSet(world, camera.position, getQuality().lod, near.current, useWorldUi.getState().selected);
-    const same = next.size === near.current.size && [...next].every((id) => near.current.has(id));
-    near.current = next;
-    if (v !== seen.current || !same) {
-      seen.current = v;
-      setV((x) => x + 1);
+    let redraw = false;
+    if (v !== seen.current || judged.current <= 0) {
+      judged.current = MARKER_JUDGE;
+      near.current = nearList(world, camera.position, getQuality().lod, shown.current, sel);
+      if (v !== seen.current) {
+        seen.current = v;
+        redraw = true;
+      }
     }
+    const next = admit(near.current, shown.current, sel);
+    if (next !== shown.current) {
+      shown.current = next;
+      redraw = true;
+    }
+    if (redraw) setV((x) => x + 1);
   });
   useSkinScheduler();
   // (a creature clicked is picked by hand: its panel opens, even if it had been closed)
@@ -411,9 +427,9 @@ function Cast({ world }: { world: World }) {
   return (
     <>
       {world.creatures.map((c) =>
-        near.current.has(c.id) || c.id === selected ? <Actor key={c.id} c={c} world={world} onPick={pick} selected={c.id === selected} /> : null,
+        shown.current.has(c.id) || c.id === selected ? <Actor key={c.id} c={c} world={world} onPick={pick} selected={c.id === selected} /> : null,
       )}
-      <Markers world={world} near={near} />
+      <Markers world={world} near={shown} />
       <Nests world={world} />
       {world.corpses.map((k) => (
         <Carcass key={k.id} k={k} world={world} />
@@ -429,7 +445,7 @@ const MARKER_C = new THREE.Color();
 
 /** Every living creature not drawn whole, as one instanced shape each: a low, long body in its own
  *  colours, its size, on the ground or in the air where it is, facing the way it faces. */
-function Markers({ world, near }: { world: World; near: { current: Set<number> } }) {
+function Markers({ world, near }: { world: World; near: { current: ReadonlySet<number> } }) {
   const ref = useRef<THREE.InstancedMesh>(null);
   const geo = useMemo(() => new THREE.SphereGeometry(1, 10, 6).scale(0.5, 0.4, 0.95), []);
   const mat = useMemo(() => new THREE.MeshLambertMaterial(), []);

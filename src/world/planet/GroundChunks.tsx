@@ -13,8 +13,9 @@ import type { PlanetGround } from '../../sim/planetGround';
 
 /** how near (bu, from the camera to a chunk's nearest ground) its finer levels come in */
 const NEAR = [170, 1100];
-/** the most chunks made in a frame */
-const MAKE_EACH_FRAME = 3;
+/** how long a frame may spend making chunks (ms; always at least one). Three a frame, as it was, is 150 ms on a
+ *  laptop for the finest, and the camera coming down to the ground asks for several at once. */
+const MAKE_MS = 6;
 /** how often (s) the levels are judged again */
 const JUDGE = 0.15;
 
@@ -76,7 +77,8 @@ export function GroundChunks({ ground, material }: { ground: PlanetGround; mater
     const cx = p.x / rc, cy = p.y / rc, cz = p.z / rc;
     // (the horizon from the camera, and as far again as the highest ground can be seen over it)
     const horizon = Math.acos(Math.min(1, R / rc)) + Math.acos(Math.min(1, R / (R + ground.relief * 1.2)));
-    let made = 0, drawn = 0, cells = 0;
+    let made = 0, owed = false, drawn = 0, cells = 0;
+    const t0 = performance.now();
     for (const c of chunks) {
       if (!c.mesh) continue;
       const ang = Math.acos(Math.max(-1, Math.min(1, cx * c.at[0] + cy * c.at[1] + cz * c.at[2])));
@@ -87,9 +89,11 @@ export function GroundChunks({ ground, material }: { ground: PlanetGround; mater
       const near = Math.max(0, ang - c.reach);
       const d = Math.sqrt(Math.max(0, rc * rc + R * R - 2 * rc * R * Math.cos(near)));
       const want = d < NEAR[0] ? 0 : d < NEAR[1] ? 1 : 2;
-      if (!c.geos[want] && made < MAKE_EACH_FRAME) {
-        c.geos[want] = chunkGeometry(ground, c.face, c.ci, c.cj, CHUNK_CELLS[want]);
-        made++;
+      if (!c.geos[want]) {
+        if (made === 0 || performance.now() - t0 < MAKE_MS) {
+          c.geos[want] = chunkGeometry(ground, c.face, c.ci, c.cj, CHUNK_CELLS[want]);
+          made++;
+        } else owed = true;
       }
       let level = want;
       while (!c.geos[level]) level++;
@@ -101,7 +105,7 @@ export function GroundChunks({ ground, material }: { ground: PlanetGround; mater
       cells += CHUNK_CELLS[level] * CHUNK_CELLS[level];
     }
     // (a finer level still owed: judged again next frame, not in a sixth of a second)
-    if (made === MAKE_EACH_FRAME) judged.current = 0;
+    if (owed) judged.current = 0;
     GROUND_DRAWN.chunks = drawn;
     GROUND_DRAWN.cells = cells;
   });

@@ -16,14 +16,17 @@ import { FlightContext, wingbeat, type FlightControl } from '../../viewer/flight
 import { LidContext, type LidControl } from '../../viewer/eyelids';
 import { JawContext, type JawControl } from '../../viewer/mouths/jaw';
 import { juvenileGenome, JUVENILE_UNTIL } from '../../engine/juvenile';
-import { rigOf, useLod, useSkin, useSkinScheduler } from '../../world/Actors';
-import { plainSkin, type Skin } from '../../world/skinQueue';
+import { castBody, rigOf, useLod, useSkin, useSkinScheduler } from '../../world/Actors';
+import { admit, type Near } from '../admit';
+import { flightTo } from './GlobeCamera';
+import { plainSkin, prepareBodies, type Skin } from '../../world/skinQueue';
 import { getQuality } from '../../ui/settings';
 import { AIRBORNE, bodyOf, COURT_TIME, growthOf, type Creature, type World } from '../../sim/world';
 import { cross, dot, normalize, tangent, type Vec3 } from '../../sim/sphere';
 
-/** how many are drawn whole and how many as markers, this moment (for the HUD) */
-export const CAST = { bodies: 0, markers: 0 };
+/** how many are drawn whole and how many as markers, this moment (for the HUD), and how many are near enough to
+ *  be drawn whole (some of them markers while their bodies are made ready: admit.ts) */
+export const CAST = { bodies: 0, markers: 0, near: 0 };
 
 /** the valley's lines: bodies within 80 bu (× the creature-detail option), 90 at most, judged every 0.4 s,
  *  and kept 15% past the line (world/WorldScene.tsx) */
@@ -62,20 +65,24 @@ export function inSight(R: number, at: THREE.Vector3, cam: THREE.Vector3): boole
   return between < Math.acos(Math.min(1, R / rc)) + Math.acos(Math.min(1, R / Math.max(R, ra + 1))) + 0.002;
 }
 
-/** Who is drawn whole: near enough, in sight, the nearest 90 (and the one followed, wherever it is). */
-function nearSet(w: World, R: number, cam: THREE.Vector3, was: Set<number>, follow: number | null): Set<number> {
+/** Who is near enough to be drawn whole: in sight, the nearest 90 (and the one followed, wherever it is),
+ *  nearest first, with the body each wears. */
+function nearList(w: World, R: number, cam: THREE.Vector3, was: ReadonlySet<number>, follow: number | null): Near[] {
   const r = MARKER_AT * getQuality().lod;
-  const within: { id: number; d: number }[] = [];
+  const within: { c: Creature; d: number }[] = [];
   for (const c of w.creatures) {
     if (!c.alive) continue;
     AT.set(c.x, c.y, c.z).multiplyScalar((R + Math.max(w.surface.level(c), c.ground ?? 0) + c.alt) / R);
     const d = cam.distanceTo(AT);
     const held = was.has(c.id) ? d / KEEP : d;
-    if (c.id === follow || (held < r && inSight(R, AT, cam))) within.push({ id: c.id, d: c.id === follow ? -1 : held });
+    if (c.id === follow || (held < r && inSight(R, AT, cam))) within.push({ c, d: c.id === follow ? -1 : held });
   }
-  if (within.length > WHOLE_MAX) within.sort((a, b) => a.d - b.d || a.id - b.id).length = WHOLE_MAX;
-  return new Set(within.map((x) => x.id));
+  within.sort((a, b) => a.d - b.d || a.c.id - b.c.id);
+  if (within.length > WHOLE_MAX) within.length = WHOLE_MAX;
+  return within.map(({ c }) => ({ id: c.id, p: castBody(c) }));
 }
+
+const AHEAD_AT = new THREE.Vector3();
 
 const youngOf = (c: Creature) => c.age < c.traits.maturity * JUVENILE_UNTIL;
 
@@ -85,29 +92,52 @@ export function PlanetCast({ world, R, selected, onPick }: { world: World; R: nu
   const camera = useThree((st) => st.camera);
   const sel = useRef(selected);
   sel.current = selected;
-  const near = useRef<Set<number>>(new Set());
+  // who is near enough to be drawn whole (judged every JUDGE s), and who of them is (each once its body is
+  // ready: admit.ts, judged every frame)
+  const near = useRef<Near[]>([]);
+  const shown = useRef<ReadonlySet<number>>(new Set());
   const [, redraw] = useState(0);
   const judged = useRef(0);
+  const flying = useRef(-1);
   useEffect(() => {
-    near.current = new Set();
+    near.current = [];
+    shown.current = new Set();
     judged.current = 0;
   }, [world]);
   useSkinScheduler();
   useFrame((_, dt) => {
     judged.current -= dt;
-    if (judged.current > 0) return;
-    judged.current = JUDGE;
-    near.current = nearSet(world, R, camera.position, near.current, sel.current);
-    CAST.bodies = near.current.size;
-    // (re-drawn each judgement: the cast changes as they are born and die, and the young grow up)
-    redraw((x) => x + 1);
+    let again = false;
+    if (judged.current <= 0) {
+      judged.current = JUDGE;
+      near.current = nearList(world, R, camera.position, shown.current, sel.current);
+      // (re-drawn each judgement: the cast changes as they are born and die, and the young grow up)
+      again = true;
+    }
+    // a flight under way down toward the ground: the bodies about where it lands are made ready on the way
+    const to = flightTo();
+    if (to.seq !== flying.current) {
+      flying.current = to.seq;
+      if (to.at && to.range < MARKER_AT) {
+        AHEAD_AT.set(to.at[0], to.at[1], to.at[2]).multiplyScalar(R + to.range);
+        prepareBodies('next', nearList(world, R, AHEAD_AT, new Set(), null).map((x) => x.p));
+      } else prepareBodies('next', []); // (up and away: nothing to make ready ahead)
+    }
+    const next = admit(near.current, shown.current, sel.current);
+    if (next !== shown.current) {
+      shown.current = next;
+      again = true;
+    }
+    CAST.bodies = shown.current.size;
+    CAST.near = near.current.length;
+    if (again) redraw((x) => x + 1);
   });
   return (
     <>
       {world.creatures.map((c) =>
-        c.alive && (near.current.has(c.id) || c.id === selected) ? <Body key={`${c.id}:${youngOf(c) ? 'y' : 'a'}`} c={c} world={world} R={R} selected={c.id === selected} onPick={onPick} /> : null,
+        c.alive && (shown.current.has(c.id) || c.id === selected) ? <Body key={`${c.id}:${youngOf(c) ? 'y' : 'a'}`} c={c} world={world} R={R} selected={c.id === selected} onPick={onPick} /> : null,
       )}
-      <Markers world={world} R={R} near={near} />
+      <Markers world={world} R={R} near={shown} />
     </>
   );
 }
@@ -254,7 +284,7 @@ const MARK_C = new THREE.Color();
 
 /** Every living creature not drawn whole and in sight, as the valley's marker: a low, long shape in its own
  *  colours, its size, on the ground or in the air where it is, facing the way it faces. */
-function Markers({ world, R, near }: { world: World; R: number; near: { current: Set<number> } }) {
+function Markers({ world, R, near }: { world: World; R: number; near: { current: ReadonlySet<number> } }) {
   const ref = useRef<THREE.InstancedMesh>(null);
   const camera = useThree((st) => st.camera);
   const geo = useMemo(() => new THREE.SphereGeometry(1, 10, 6).scale(0.5, 0.4, 0.95), []);

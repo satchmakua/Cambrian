@@ -27,7 +27,7 @@ import { makeCreatureMaterial } from './creatureMaterial';
 import { bareOf, clawedHandGeometry, footPlanOf, hoofGeometry, isHindFoot, isTheropod, lastLinkOf, ratLike, shaggyPlumage, skinPartWeights, toedFootGeometry, TALONED, type FootPlan } from './feet';
 import { shankColor } from './keratin';
 import { buildSmoothGeometry, buildShellGeometry, shellScutes, type SkinQuality } from './smoothSkin';
-import { buildFeatheredWing, buildFoldedMembraneWing, buildMembraneWing, buildSpreadFeatheredWing, buildTailFan, conformToSurface, shortWingLie, WING_BONE_SHADE, MEMBRANE_SHADE, buildFin, finChord, finCutOf, finGirth, finKindOf, finScaleOf, finSeat, longWingFold, trunkGirth, wingCarriage, wingOpenSpan, wingShoulder, LONG_WING, MEMBRANE_FOLD, foldedSpan, restingFold, tailFanDroop, type FinBuild, type TailRump, type TailPart } from './wings';
+import { buildFeatheredWing, buildFoldedMembraneWing, buildMembraneWing, buildSpreadFeatheredWing, buildTailFan, conformSteps, conformToSurface, shortWingLie, WING_BONE_SHADE, MEMBRANE_SHADE, buildFin, finChord, finCutOf, finGirth, finKindOf, finScaleOf, finSeat, longWingFold, trunkGirth, wingCarriage, wingOpenSpan, wingShoulder, LONG_WING, MEMBRANE_FOLD, foldedSpan, restingFold, tailFanDroop, type FinBuild, type TailRump, type TailPart } from './wings';
 import { ensureSkinWeights, flightLevel, type RigInstance } from './rig';
 import { fieldAt, projectToSurface, qRotateV } from './bodyField';
 import { ommatidiaMaps } from './ommatidia';
@@ -1839,11 +1839,135 @@ function Frill({ f, color, phenotype }: { f: MeshFeature; color: number; phenoty
 // feathered creature on two legs, the same plumage held raised and open on four (a griffin's), a
 // spread membrane (arm + finger bones + scalloped billowing skin) otherwise.
 // The feature group sits at the wing's tip node, so the build is offset back to the shoulder.
+//
+// The build is shared by every body of the phenotype and kept a while after the last lets it go, like a skin
+// (geometryCache.ts): a folded wing is laid to the flank point by point through the body's field, tens of
+// milliseconds a wing, and a flock coming into view built all of theirs in one frame (650 ms of the second it
+// took to come down to the ground on a planet). The World's build queue makes them ahead (prebuildWing).
+
+type WingBuild = ReturnType<typeof wingSteps> extends Generator<unknown, infer B> ? B : never;
+const WINGS = new WeakMap<Phenotype, Map<number, { b: WingBuild; refs: number; timer: ReturnType<typeof setTimeout> | null }>>();
+/** how long a wing nobody wears is kept: one made ready ahead of its body's first render waits to be let in,
+ *  and one just let go is often worn again a moment later */
+const WING_KEEP_MS = 20_000;
+
+function sweepWing(p: Phenotype, idx: number, ms = WING_KEEP_MS): void {
+  const e = WINGS.get(p)?.get(idx);
+  if (!e) return;
+  if (e.timer) clearTimeout(e.timer);
+  e.timer = setTimeout(() => {
+    e.timer = null;
+    if (e.refs > 0) return;
+    e.b.w.surface.dispose();
+    e.b.spread?.dispose();
+    e.b.open?.surface.dispose();
+    WINGS.get(p)?.delete(idx);
+  }, ms);
+}
+
+/** wings begun ahead of their bodies' first render and not yet finished (prebuildWing) */
+const BEGUN = new WeakMap<Phenotype, Map<number, ReturnType<typeof wingSteps>>>();
+
+function keepWing(p: Phenotype, idx: number, b: WingBuild): WingBuild {
+  let byIdx = WINGS.get(p);
+  if (!byIdx) WINGS.set(p, (byIdx = new Map()));
+  byIdx.set(idx, { b, refs: 0, timer: null });
+  sweepWing(p, idx); // (never worn: still let go in time)
+  return b;
+}
+
+/** The shared build of a phenotype's wing (the feature at its tip), made now if it is not yet (finishing one
+ *  begun ahead, rather than starting it again). */
+function wingFor(p: Phenotype, f: MeshFeature): WingBuild {
+  const e = WINGS.get(p)?.get(f.idx);
+  if (e) return e.b;
+  const begun = BEGUN.get(p)?.get(f.idx);
+  if (begun) {
+    BEGUN.get(p)!.delete(f.idx);
+    for (;;) {
+      const r = begun.next();
+      if (r.done) return keepWing(p, f.idx, r.value);
+    }
+  }
+  return keepWing(p, f.idx, makeWing(p, f));
+}
+
+/** A body's wings (the features drawn as wings). */
+function wingFeatures(p: Phenotype): MeshFeature[] {
+  return buildMeshData(p).features.filter((f) => f.type === 'fin' && f.kind === 'wing');
+}
+
+/** Has this body every wing built? (A wingless body has.) */
+export function wingsBuilt(p: Phenotype): boolean {
+  if (!p.nodes.some((n) => n.part?.kind === 'wing')) return true;
+  const byIdx = WINGS.get(p);
+  return wingFeatures(p).every((f) => byIdx?.has(f.idx));
+}
+
+/** The surfaces of a body's wings built so far, in the order its features list them (for the tests). */
+export function builtWings(p: Phenotype): THREE.BufferGeometry[] {
+  const byIdx = WINGS.get(p);
+  return wingFeatures(p).flatMap((f) => {
+    const e = byIdx?.get(f.idx);
+    return e ? [e.b.w.surface] : [];
+  });
+}
+
+/** Build some of a body's first wing not yet built, ahead of its first render: until `over()` says the time
+ *  is up (at least a few vertices of it), the rest at the next call. False if there was none to build. */
+export function prebuildWing(p: Phenotype, over: () => boolean = () => false): boolean {
+  if (!p.nodes.some((n) => n.part?.kind === 'wing')) return false;
+  const byIdx = WINGS.get(p);
+  const f = wingFeatures(p).find((x) => !byIdx?.has(x.idx));
+  if (!f) return false;
+  let begun = BEGUN.get(p);
+  if (!begun) BEGUN.set(p, (begun = new Map()));
+  let steps = begun.get(f.idx);
+  if (!steps) begun.set(f.idx, (steps = wingSteps(p, f)));
+  do {
+    const r = steps.next();
+    if (r.done) {
+      begun.delete(f.idx);
+      keepWing(p, f.idx, r.value);
+      return true;
+    }
+  } while (!over());
+  return true;
+}
+
 function Wing({ f, color, phenotype, lite = false }: { f: MeshFeature; color: number; phenotype: Phenotype; lite?: boolean }) {
+  const build = useMemo(() => wingFor(phenotype, f), [phenotype, f]);
+  useEffect(() => {
+    const e = WINGS.get(phenotype)?.get(f.idx);
+    if (!e) return;
+    e.refs++;
+    if (e.timer) {
+      clearTimeout(e.timer);
+      e.timer = null;
+    }
+    return () => {
+      e.refs = Math.max(0, e.refs - 1);
+      if (e.refs === 0) sweepWing(phenotype, f.idx);
+    };
+  }, [phenotype, f, build]);
+  return <WingDrawn build={build} color={color} lite={lite} />;
+}
+
+/** The wing's geometry, laid out from its shoulder (pure but for three's objects: shared, see wingFor). */
+function makeWing(phenotype: Phenotype, f: MeshFeature): WingBuild {
+  const steps = wingSteps(phenotype, f);
+  for (;;) {
+    const r = steps.next();
+    if (r.done) return r.value;
+  }
+}
+
+/** makeWing a little at a time: it pauses while laying the folded wing to the flank (see conformSteps). */
+function* wingSteps(phenotype: Phenotype, f: MeshFeature) {
   const g = phenotype.genomeRef;
   const feathered = g.covering.type === 'feathers';
   const raised = wingCarriage(feathered, legBearer(g).appendages.filter((a) => a.kind === 'leg').length) === 'raised';
-  const build = useMemo(() => {
+  {
     // walk back from the tip to the shoulder (the first wing node off the body)
     const parent = new Int32Array(phenotype.nodes.length).fill(-1);
     for (const [a, b] of phenotype.edges) parent[b] = a;
@@ -1903,7 +2027,7 @@ function Wing({ f, color, phenotype, lite = false }: { f: MeshFeature; color: nu
       // folded membrane wing's bones with it, joint by joint, so the arm lies on the skin, not in it
       const prims = surfacePrims(phenotype, 'hybrid');
       const field = (x: number, y: number, z: number) => fieldAt(prims, x, y, z);
-      conformToSurface(w.surface, field, anchor, girth * 0.04, w.lift);
+      yield* conformSteps(w.surface, field, anchor, girth * 0.04, w.lift);
       if (!feathered) {
         const joints: THREE.Vector3[] = [];
         for (const b of w.bones) joints.push(b.a, b.b);
@@ -1924,13 +2048,12 @@ function Wing({ f, color, phenotype, lite = false }: { f: MeshFeature; color: nu
     };
     const openBones = open ? open.bones.map(boneOf) : [];
     const bones = w.bones.map(boneOf);
-    return { w, off, bones, side, spread, open, openBones };
-  }, [phenotype, f.idx, f.radius, f.style, feathered, raised, g]);
-  useEffect(() => () => {
-    build.w.surface.dispose();
-    build.spread?.dispose();
-    build.open?.surface.dispose();
-  }, [build]);
+    return { w, off, bones, side, spread, open, openBones, feathered };
+  }
+}
+
+/** A wing as drawn: folded or spread with the body's flight, beating at the shoulder. */
+function WingDrawn({ build, color, lite }: { build: WingBuild; color: number; lite: boolean }) {
   // flight: fold ↔ spread, and the wingbeat as a roll about the body axis at the shoulder
   const flight = useContext(FlightContext);
   const flapRef = useRef<THREE.Group>(null);
@@ -1956,6 +2079,7 @@ function Wing({ f, color, phenotype, lite = false }: { f: MeshFeature; color: nu
   // folded wing was a flat green triangle with no arm in it)
   const bone = useMemo(() => new THREE.Color(color).multiplyScalar(WING_BONE_SHADE).getHex(), [color]);
   const skin = useMemo(() => new THREE.Color(color).multiplyScalar(MEMBRANE_SHADE).getHex(), [color]);
+  const feathered = build.feathered;
   return (
     <group position={build.off}>
      <group ref={flapRef}>

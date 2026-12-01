@@ -810,18 +810,36 @@ export function conformToSurface(
   margin: number,
   lift?: ArrayLike<number>,
 ): void {
+  const steps = conformSteps(geo, field, origin, margin, lift);
+  while (!steps.next().done);
+}
+
+/** conformToSurface a few vertices at a time: it pauses every `every` vertices, so a caller with a frame's
+ *  budget to spend (the World's build queue) can lay a wing to its body over several frames. Run to its end,
+ *  it is conformToSurface exactly. */
+export function* conformSteps(
+  geo: THREE.BufferGeometry,
+  field: (x: number, y: number, z: number) => number,
+  origin: readonly number[],
+  margin: number,
+  lift?: ArrayLike<number>,
+  every = 48,
+): Generator<void, void> {
   const pos = geo.getAttribute('position') as THREE.BufferAttribute;
   const h = 1e-3;
   for (let i = 0; i < pos.count; i++) {
+    if (i > 0 && i % every === 0) yield;
     let x = pos.getX(i) + origin[0], y = pos.getY(i) + origin[1], z = pos.getZ(i) + origin[2];
     // a vertex built `lift` off its sheet's plane rides that much higher than the margin
     const m = margin + (lift ? lift[i] : 0);
     for (let it = 0; it < 4; it++) {
       const d = field(x, y, z);
       if (d >= m) break;
-      let gx = field(x + h, y, z) - field(x - h, y, z);
-      let gy = field(x, y + h, z) - field(x, y - h, z);
-      let gz = field(x, y, z + h) - field(x, y, z - h);
+      // (the slope one-sided, from the value already in hand: four looks at the field a pass, not seven, and a
+      // direction off by a few parts in ten thousand)
+      let gx = field(x + h, y, z) - d;
+      let gy = field(x, y + h, z) - d;
+      let gz = field(x, y, z + h) - d;
       const gl = Math.hypot(gx, gy, gz);
       if (gl < 1e-12) break;
       gx /= gl; gy /= gl; gz /= gl;

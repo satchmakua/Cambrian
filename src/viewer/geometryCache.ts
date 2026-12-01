@@ -71,6 +71,13 @@ export function releaseGeometry(p: Phenotype, key: string, graceMs = GRACE_MS): 
   if (e.refs === 0) scheduleSweep(p, key, e, graceMs);
 }
 
+/** Keep a built surface nobody uses yet for `ms` (one made ready ahead of its body's first render: the
+ *  World's build queue), rather than the moment a surface never used is kept. */
+export function keepUnused(p: Phenotype, key: string, ms: number): void {
+  const e = entry(p, key);
+  if (e && e.refs === 0) scheduleSweep(p, key, e, ms);
+}
+
 function scheduleSweep(p: Phenotype, key: string, e: Entry, graceMs = GRACE_MS): void {
   if (e.timer) clearTimeout(e.timer);
   e.timer = setTimeout(() => {

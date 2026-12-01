@@ -56,6 +56,12 @@ import { lodAt, type Lod } from './lod';
 /** how long a fine skin outlives the camera's interest in it */
 const FINE_KEEP_MS = 20_000;
 
+/** The body a creature is drawn in: a youngster's proportions until it is well on its way to grown (see
+ *  Actor). What the casts make ready before they let it in (admit.ts). */
+export function castBody(c: Creature): Phenotype {
+  return bodyOf(c.age < c.traits.maturity * JUVENILE_UNTIL ? juvenileGenome(c.genome) : c.genome).phenotype;
+}
+
 /** Build queued surfaces each frame (call from a useFrame): see skinQueue's `buildSkins`. */
 export function useSkinScheduler(): void {
   useFrame(() => buildSkins());

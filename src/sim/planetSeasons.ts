@@ -136,15 +136,19 @@ export function planetSeasons(g: PlanetGround, tilt: number, N: number, cellOf: 
   const p: Vec3 = [0, 0, 0];
   // (with the sea moved: which cells stand above it now — worked out once for each level it stands at)
   let dry = land, dryFor = 0;
-  // (what they were last worked out for: the time, the levers, the bushes, the sea)
-  let madeWarmth = NaN, madeEvents: unknown = null, madeEventCount = -1, madePlants = -1, madeSea = 0;
+  // (what they were last worked out for: the time, the levers, the bushes, the sea. The levers' events by what
+  // they are, not which array holds them: the page's mirror of the world takes a fresh copy of them with each
+  // frame from the worker, and every place's seasons were worked out again for every frame, 12 ms each)
+  let madeWarmth = NaN, madeEvents = '', madePlants = -1, madeSea = 0;
+  const eventsKey = (es: World['levers']['events']) => (es.length === 0 ? '' : es.map((e) => `${e.kind}:${e.from}:${e.until}:${e.species ?? ''}`).join('|'));
   return {
     now(w: World): SeasonsNow {
       const at = Math.floor(w.time / SEASON_EVERY) * SEASON_EVERY;
       const lv = w.levers;
       const sea = seaOf();
-      if (at === now.at && lv.warmth === madeWarmth && lv.events === madeEvents && lv.events.length === madeEventCount && w.plants.length === madePlants && sea === madeSea) return now;
-      [madeWarmth, madeEvents, madeEventCount, madePlants, madeSea] = [lv.warmth, lv.events, lv.events.length, w.plants.length, sea];
+      const events = eventsKey(lv.events);
+      if (at === now.at && lv.warmth === madeWarmth && events === madeEvents && w.plants.length === madePlants && sea === madeSea) return now;
+      [madeWarmth, madeEvents, madePlants, madeSea] = [lv.warmth, events, w.plants.length, sea];
       if (sea !== dryFor) {
         dryFor = sea;
         dry = sea === 0 ? land : new Uint8Array(n);
