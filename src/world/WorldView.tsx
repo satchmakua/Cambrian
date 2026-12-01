@@ -47,6 +47,8 @@ const SPEEDS = [1, 4, 16, 48];
 type PassUnit = 'days' | 'seasons' | 'years';
 const UNIT_DAYS: Record<PassUnit, number> = { days: 1, seasons: 3, years: YEAR_DAYS };
 const PASS_MAX: Record<PassUnit, number> = { days: 100 * YEAR_DAYS, seasons: 400, years: 100 };
+/** the shortest pass offered at the fast step: a year (shorter ones are quick at full detail anyway) */
+const FAST_FROM = YEAR_DAYS * DAY_LENGTH;
 const PASS_PICKS: { n: number; unit: PassUnit; label: string }[] = [
   { n: 1, unit: 'days', label: 'a day' },
   { n: 1, unit: 'seasons', label: 'a season' },
@@ -214,10 +216,15 @@ export function WorldView({ founder, lineageRoot = null, onExit, onAdopt, onMenu
   const [passN, setPassN] = useState(1);
   const [passUnit, setPassUnit] = useState<PassUnit>('years');
   const passSeconds = Math.max(1, Math.min(PASS_MAX[passUnit], Math.floor(passN) || 1)) * UNIT_DAYS[passUnit] * DAY_LENGTH;
-  const passRate = passOpen ? simRate() : null;
+  // …at full detail, or (for a year and more) fast: four times as coarse a step (sim/fastForward.ts FAST_STEP)
+  const [passFast, setPassFast] = useState(false);
+  const fastOffered = passSeconds >= FAST_FROM;
+  const fast = fastOffered && passFast;
+  const fullRate = passOpen ? simRate(false) : null;
+  const fastRate = passOpen && fastOffered ? simRate(true) : null;
   const pass = () => {
     setPassOpen(false);
-    fastForward(passSeconds, spanWords(passSeconds).toLowerCase());
+    fastForward(passSeconds, spanWords(passSeconds).toLowerCase(), fast);
   };
   const fileRef = useRef<HTMLInputElement>(null);
   const quality = useQuality();
@@ -827,15 +834,33 @@ export function WorldView({ founder, lineageRoot = null, onExit, onAdopt, onMenu
               <option value="seasons">seasons</option>
               <option value="years">years</option>
             </select>
-            <button className="primary" onClick={pass} data-guide="pass">pass {spanWords(passSeconds).toLowerCase()}</button>
+            <button className="primary" onClick={pass} data-guide="pass">pass {spanWords(passSeconds).toLowerCase()}{fast ? ', fast' : ''}</button>
           </div>
-          <small className="pass-eta">{passRate ? `About ${realWords(passSeconds / passRate)} here, at the pace the world runs now (it slows as it fills).` : 'How long it takes here depends on how many live in it: it says as it goes.'}</small>
+          {fastOffered && (
+            <div className="pass-detail" role="radiogroup" aria-label="Detail">
+              <span>detail</span>
+              <button role="radio" aria-checked={!passFast} className={!passFast ? 'active' : ''} onClick={() => setPassFast(false)} title="every step the world takes when you watch it">full</button>
+              <button role="radio" aria-checked={passFast} className={passFast ? 'active' : ''} onClick={() => setPassFast(true)} title="steps four times as coarse: about 2½× as quick, and less exact">fast</button>
+            </div>
+          )}
+          {fast && (
+            <p className="pass-trade">
+              Fast steps the world four times as coarsely: about 2½× as quick, and less exact. Measured over years of valleys and planets, about as many are born and live, and hunters kill about as many; but a quarter fewer starve, more live to old age, and the lines run a little shallower. And the years will not match the same pass at full detail.
+            </p>
+          )}
+          <small className="pass-eta">
+            {fullRate === null
+              ? 'How long it takes here depends on how many live in it: it says as it goes.'
+              : fastOffered && fastRate !== null
+                ? `About ${realWords(passSeconds / fullRate)} here at full detail, ${realWords(passSeconds / fastRate)} fast, at the pace the world runs now (it slows as it fills).`
+                : `About ${realWords(passSeconds / fullRate)} here, at the pace the world runs now (it slows as it fills).`}
+          </small>
         </div>
       )}
 
       {ff && (
         <div className="ff-pill">
-          <b>Passing {spanWords(ff.seconds).toLowerCase()}…</b>
+          <b>Passing {spanWords(ff.seconds).toLowerCase()}{ff.fast ? ', fast' : ''}…</b>
           <div className="ff-bar">
             <i style={{ width: `${Math.round(ff.f * 100)}%` }} />
           </div>
@@ -849,7 +874,9 @@ export function WorldView({ founder, lineageRoot = null, onExit, onAdopt, onMenu
       {chron && !ff && (
         <div className="chronicle" data-guide="chronicle">
           <button className="close" onClick={dismissChronicle} title="dismiss">✕</button>
-          <h3>{spanWords(chron.seconds)} went by</h3>
+          <h3>
+            {spanWords(chron.seconds)} went by{chron.fast && <small title="passed at the fast step: less exact"> · passed fast</small>}
+          </h3>
           <p>
             <b>{chron.born}</b> born · <b>{chron.died}</b> died ({chron.killed} to hunters, {chron.starved} starved, {chron.aged} of old age)
           </p>

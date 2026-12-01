@@ -70,7 +70,9 @@ warier, and its species card shows how far it has moved. The screens:
   one, or boost a species. Levers on the climate (a colder or warmer age, drier or wetter, an ice age,
   an ash winter, a meteor, a plague), an optional god mode (heal, carry, smite, cull, make breed, a
   bloom, a glut, rain or drought), and three scenarios with goals. The valley is stepped in a worker;
-  far animals are drawn as markers, so a valley can hold 165, 330 or 600. `F` frames the valley,
+  far animals are drawn as markers, so a valley can hold 165, 330 or 600. **⏩ pass time** runs it on
+  for a day or a century and tells what happened; a year or more can be passed **fast**, about 2½× as
+  quick and less exact, and the card says what that trades before it starts. `F` frames the valley,
   `Shift+1…4` saves a view (`1…4` returns), `P` is a photo mode.
 - **A planet.** The same life on a world made to your design: one of seven planet types (earthlike,
   an archipelago, one great continent, a desert world, an ice world, a hothouse, highlands) moved on
@@ -121,6 +123,9 @@ and the ecosystem; `Esc` (or ☰) opens the menu.
 
 How temperaments move over the years, each starter valley beside itself without its hunters:
 `npx vite-node scripts/temper-report.ts -- --seeds 1,2,3 --years 6`.
+
+What a fast pass of time trades, the same worlds at full detail and fast: `npx vite-node
+scripts/fast-report.ts -- --seeds 1,2,3,4 --years 5` (`--planet earthlike --cap 600` for a planet).
 
 A valley run on for years with no browser, and what evolution did in it (species that last, bodies
 that hold together, the lines' depth in generations): `npx vite-node scripts/valley-report.ts -- --seeds

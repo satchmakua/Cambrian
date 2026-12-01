@@ -5,11 +5,12 @@
  * back as a save. A 'stop' message ends the run early at a clean step.
  */
 import { loadWorld, saveWorld } from '../sim/persist';
-import { runFor } from '../sim/fastForward';
+import { FAST_STEP, runFor } from '../sim/fastForward';
+import { STEP } from '../sim/world';
 
 let stopping = false;
 
-self.onmessage = (e: MessageEvent<{ type: 'run'; json: string; seconds: number } | { type: 'stop' }>) => {
+self.onmessage = (e: MessageEvent<{ type: 'run'; json: string; seconds: number; fast?: boolean } | { type: 'stop' }>) => {
   const msg = e.data;
   if (msg.type === 'stop') {
     stopping = true;
@@ -23,10 +24,12 @@ self.onmessage = (e: MessageEvent<{ type: 'run'; json: string; seconds: number }
     // the run yields to the event loop every chunk
     const total = msg.seconds;
     const CHUNK = 60; // sim seconds per task
+    // (a fast pass steps four times as coarsely: see FAST_STEP)
+    const dt = msg.fast ? FAST_STEP : STEP;
     let done = 0;
     const step = () => {
       const span = Math.min(CHUNK, total - done);
-      runFor(w, span);
+      runFor(w, span, undefined, undefined, undefined, dt);
       done += span;
       (self as DedicatedWorkerGlobalScope).postMessage({ type: 'progress', f: done / total, time: w.time, species: w.species.filter((s) => s.alive > 0).length, pop: w.creatures.length });
       if (done < total - 1e-6 && !stopping) setTimeout(step, 0);

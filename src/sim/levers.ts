@@ -113,8 +113,8 @@ export function applySea(w: World, flood: boolean): void {
   if (flood) for (const b of w.plants) if (b.fruit > 0 && P.height(b) < P.level(b)) b.fruit = 0;
 }
 
-/** Each step: a planet's sea a little nearer where it is going, and the ground following it. */
-function moveSea(w: World): void {
+/** Each step (of `dt`): a planet's sea a little nearer where it is going, and the ground following it. */
+function moveSea(w: World, dt: number): void {
   const now = w.levers.seaNow;
   // (a sea never moved has nowhere to go but where an ice age would take it)
   if (now === undefined && !w.levers.events.some((e) => e.kind === 'ice-age')) return;
@@ -122,7 +122,7 @@ function moveSea(w: World): void {
   if (!P) return;
   const at = now ?? 0, target = seaTarget(w);
   if (at === target) return;
-  const step = (P.ground.relief / SEA_DAYS / DAY_LENGTH) * STEP;
+  const step = (P.ground.relief / SEA_DAYS / DAY_LENGTH) * dt;
   const next = at < target ? Math.min(target, at + step) : Math.max(target, at - step);
   w.levers.seaNow = next;
   if (seaShown(w) !== P.seaLevel()) applySea(w, true);
@@ -155,11 +155,11 @@ export function startEvent(w: World, kind: LeverEventKind, species?: number): bo
   return true;
 }
 
-/** Each step: a plague takes its victims (each of those it will take, at a moment of its own within its
- *  days), and an event that has run its course ends — told in the journal. */
-export function runLevers(w: World): void {
+/** Each step (of `dt`): a plague takes its victims (each of those it will take, at a moment of its own within
+ *  its days), and an event that has run its course ends — told in the journal. */
+export function runLevers(w: World, dt = STEP): void {
   const L = w.levers;
-  moveSea(w);
+  moveSea(w, dt);
   if (L.events.length === 0) return;
   for (const e of L.events) {
     if (e.kind !== 'plague' || w.time < e.from || w.time >= e.until) continue;

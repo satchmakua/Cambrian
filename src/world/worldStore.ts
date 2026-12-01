@@ -12,7 +12,7 @@ import { SOUND } from './audio';
 import { NARRATOR } from './narrator';
 import { loadWorld, savedPlanetSpec, saveWorld } from '../sim/persist';
 import { weatherWord } from '../sim/weather';
-import { adoptWorld, chronicle, snapshotForChronicle, type Chronicle } from '../sim/fastForward';
+import { adoptWorld, chronicle, snapshotForChronicle, FAST_GAIN, type Chronicle } from '../sim/fastForward';
 import type { Genome } from '../engine/genome';
 import { randomGenome } from '../engine/random';
 import { populateCast } from '../sim/cast';
@@ -45,14 +45,20 @@ export function setHost(h: SimHost | null): void {
 export function changed(): void {
   HOST?.invalidate();
 }
-/** How fast the world runs flat out, lately (sim seconds a real second; null: not yet measured): the last pass
- *  of time's own pace, where this world has had one, else its steps as it runs. */
-export function simRate(): number | null {
-  if (PASS_PACE && PASS_PACE.world === WORLD) return PASS_PACE.rate;
-  return HOST?.rate() ?? null;
+/** How fast the world runs flat out, lately (sim seconds a real second; null: not yet measured), at full detail
+ *  or `fast`: the last pass of time's own pace in that mode, where this world has had one, else the other
+ *  mode's (or its steps as it runs) by the gain a fast pass is measured to make. */
+export function simRate(fast = false): number | null {
+  const mine = (p: { world: World; rate: number } | null) => (p && p.world === WORLD ? p.rate : null);
+  const full = mine(PASS_PACE.full), quick = mine(PASS_PACE.fast);
+  const live = HOST?.rate() ?? null;
+  if (!fast) return full ?? (quick !== null ? quick / FAST_GAIN : live);
+  if (quick !== null) return quick;
+  const base = full ?? live;
+  return base === null ? null : base * FAST_GAIN;
 }
-/** the pace the last pass of time went at, and the world it ran */
-let PASS_PACE: { world: World; rate: number } | null = null;
+/** the pace the last pass of time went at in each mode, and the world it ran */
+const PASS_PACE: { full: { world: World; rate: number } | null; fast: { world: World; rate: number } | null } = { full: null, fast: null };
 
 export function getWorld(): World {
   if (!WORLD) WORLD = resumeWorld() ?? worldFromSetup(SETUP);
@@ -398,11 +404,12 @@ interface WorldUi {
   open: (json: string) => void;
   /** a fast-forward in progress (run in a worker): how far through, a line of news, how long it was asked
    *  to run (sim s), and how long it has left to run here (real s; null: not yet known) */
-  ff: { f: number; label: string; seconds: number; left: number | null } | null;
+  ff: { f: number; label: string; seconds: number; left: number | null; fast: boolean } | null;
   /** what happened over the last fast-forward (shown until dismissed) */
   chronicle: (Chronicle & { span: string }) | null;
-  /** run the world on `seconds` of sim time in a worker (a day, or a century), then show what happened */
-  fastForward: (seconds: number, span: string) => void;
+  /** run the world on `seconds` of sim time in a worker (a day, or a century), then show what happened; `fast`:
+   *  at the coarser step (FAST_STEP, about 2½× as quick and less exact) */
+  fastForward: (seconds: number, span: string, fast?: boolean) => void;
   stopFastForward: () => void;
   dismissChronicle: () => void;
   /** Release `count` of a genome: at `at` (else where its kind can live), and — where `root`, the first
@@ -650,7 +657,7 @@ export const useWorldUi = create<WorldUi>((set, get) => ({
   },
   ff: null,
   chronicle: null,
-  fastForward: (seconds, span) => {
+  fastForward: (seconds, span, fast = false) => {
     if (get().ff) return;
     const w = getWorld();
     const before = snapshotForChronicle(w);
@@ -659,7 +666,7 @@ export const useWorldUi = create<WorldUi>((set, get) => ({
     const started = performance.now();
     changed(); // (a frame on its way would change the valley the run set out from)
     // (nothing placed meanwhile: whatever the live world is given now, the run's result replaces)
-    set({ ff: { f: 0, label: '', seconds, left: null }, running: false, chronicle: null, placing: null });
+    set({ ff: { f: 0, label: '', seconds, left: null, fast }, running: false, chronicle: null, placing: null });
     const worker = new Worker(new URL('./ffWorker.ts', import.meta.url), { type: 'module' });
     FF = { worker, wasRunning };
     /** The run is over (done, failed or refused): stop the worker and hand the valley back. */
@@ -676,10 +683,10 @@ export const useWorldUi = create<WorldUi>((set, get) => ({
         // how long it has to go, at the pace it has gone so far (after a moment: the first steps carry the start)
         const done = (m.time ?? t0) - t0, took = (performance.now() - started) / 1000;
         const left = done > 0 && took > 2 ? ((seconds - done) * took) / done : null;
-        if (done > 0 && took > 2) PASS_PACE = { world: w, rate: done / took };
+        if (done > 0 && took > 2) PASS_PACE[fast ? 'fast' : 'full'] = { world: w, rate: done / took };
         const day = dayNumber(m.time ?? 0);
         const where = seconds >= DAY_LENGTH * YEAR_DAYS ? `year ${yearNumber(m.time ?? 0)}, day ${((day - 1) % YEAR_DAYS) + 1}` : `day ${day}`;
-        set({ ff: { f: m.f ?? 0, label: `${where} · ${m.pop} alive · ${m.species} species`, seconds, left } });
+        set({ ff: { f: m.f ?? 0, label: `${where} · ${m.pop} alive · ${m.species} species`, seconds, left, fast } });
       } else if (m.type === 'done' && m.json) {
         if (WORLD !== w) return end();
         try {
@@ -691,7 +698,7 @@ export const useWorldUi = create<WorldUi>((set, get) => ({
         bumpVersion();
         const sel = get().selected;
         const keep = sel !== null && w.creatures.some((c) => c.id === sel) ? sel : null;
-        end({ selected: keep, follow: keep !== null && get().follow, chronicle: { ...chronicle(before, w), span }, snapshot: snapshotOf(w, keep) });
+        end({ selected: keep, follow: keep !== null && get().follow, chronicle: { ...chronicle(before, w), span, ...(fast ? { fast: true } : {}) }, snapshot: snapshotOf(w, keep) });
       } else if (m.type === 'error' || m.type === 'done') {
         end();
       }
@@ -701,7 +708,7 @@ export const useWorldUi = create<WorldUi>((set, get) => ({
     worker.onerror = () => {
       if (FF?.worker === worker) end();
     };
-    worker.postMessage({ type: 'run', json: saveWorld(w), seconds });
+    worker.postMessage({ type: 'run', json: saveWorld(w), seconds, fast });
   },
   stopFastForward: () => FF?.worker.postMessage({ type: 'stop' }),
   dismissChronicle: () => set({ chronicle: null }),

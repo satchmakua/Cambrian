@@ -6,7 +6,7 @@
 import type { Traits } from './traits';
 import { perchHeight } from './stands';
 import type { Place } from './surface';
-import { climateOf, AIRBORNE, ALGAE_ENERGY, aName, canStand, cellOf, CLIMB, COURT_TIME, EGG_ENERGY, FRUIT_ENERGY, GRASS_ENERGY, growthOf, INTAKE, log, MEAT_ENERGY, SINK, SOAR_BANK, speciesById, type Creature, type World } from './model';
+import { climateOf, AIRBORNE, ALGAE_ENERGY, aName, canStand, cellOf, CLIMB, COURT_TIME, EGG_ENERGY, FRUIT_ENERGY, GRASS_ENERGY, growthOf, INTAKE, log, MEAT_ENERGY, SINK, SOAR_BANK, speciesById, STEP, type Creature, type World } from './model';
 import { breed, die } from './population';
 import { COVER_MASS, hidden, nearestBush } from './behaviour';
 import { BLOWN, heedOf, temperOf } from './temper';
@@ -387,9 +387,9 @@ function steer(w: World, c: Creature, goal: Place | null, pace: number, dt: numb
       ? t.flySpeed * airPace
       : t.speed * pace * terrainMul * chill * (0.75 + 0.25 * g)
     : 0;
-  c.speed += (targetSpeed - c.speed) * Math.min(1, dt * 3);
+  c.speed += (targetSpeed - c.speed) * eased(Math.min(1, STEP * 3), dt);
   if (!goal || c.speed < 0.01) {
-    if (!goal) c.speed *= Math.max(0, 1 - dt * 4);
+    if (!goal) c.speed *= 1 - eased(Math.min(1, STEP * 4), dt);
     return;
   }
   const maxTurn = t.turnRate * dt * (pace > 1 ? 1.3 : 1) * (aloft ? 0.7 : 1); // a wide banking turn aloft
@@ -433,6 +433,14 @@ function glideRatio(t: Traits): number {
 
 /** Bodies on the ground ease apart where their footprints overlap: the lighter giving way, never where
  *  the one moved couldn't stand (the surface's own pass: see the valley's in valley.ts). */
+/** The share of the way a smoothing that goes `share` of it each of the world's own steps goes in a step of `dt`:
+ *  `share` itself at the world's own step, and at a coarser one (a fast pass: fastForward.ts) as the world's own
+ *  steps would go one after another, rather than `dt` times the rate at once (four times as far into a turn of
+ *  speed, and a stop twice as sudden). */
+export function eased(share: number, dt: number): number {
+  return dt === STEP ? share : 1 - (1 - share) ** (dt / STEP);
+}
+
 export function keepRoom(w: World, dt: number): void {
   w.surface.keepRoom(w, dt);
 }

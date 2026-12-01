@@ -4152,3 +4152,40 @@ body,
   font-size: 12.5px;
   line-height: 1.45;
 }
+
+/* --- a pass of time at full detail or fast --- */
+
+.pass-detail {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.pass-detail span {
+  margin-right: 4px;
+}
+
+.pass-detail button.active {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.pass-card .pass-trade {
+  margin: 0 0 8px;
+  padding: 7px 9px;
+  border-radius: 8px;
+  border: 1px solid rgba(240, 180, 90, 0.35);
+  background: rgba(240, 180, 90, 0.08);
+  color: #f1d3a6;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.chronicle h3 small {
+  color: #f1c98a;
+  font-weight: 400;
+  font-size: 12px;
+}

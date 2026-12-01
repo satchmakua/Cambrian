@@ -35,7 +35,7 @@ import type { Ground } from './surface';
 import type { Biome } from './terrain';
 import { droughtOf } from './weather';
 import { mix32, mulberry32State } from '../engine/rng';
-import { DAY_LENGTH, log, MAX_POP, rebuildBuckets, STEP, YEAR_DAYS, type World } from './model';
+import { DAY_LENGTH, log, MAX_POP, rebuildBuckets, STEP, YEAR_DAYS, type Creature, type World } from './model';
 import { immigrate, sampleTrends, speciateDaily, TREND_EVERY } from './species';
 import { hatch } from './population';
 import { live } from './behaviour';
@@ -133,6 +133,17 @@ function worldOn(seed: number, cap: number, ground: Ground): World {
 
 // --- the step ------------------------------------------------------------------------------------
 
+/**
+ * A step coarser than the world's own (a fast pass of time: fastForward.ts FAST_STEP) still steps the animals in
+ * close quarters at the world's own, as many times over: a hunter on the hunt, the one it is after, and whatever
+ * is fleeing. Reckoned coarsely, a chase goes wrong both ways: a brief touch at the throat counts as a whole
+ * coarse step's biting, and a lunge carries the hunter past. A hungry cat among rodents made its first kill a
+ * third later by the median of thirty valleys (21.2 s against 16.1); with the chase stepped finely, 16.6 s. It
+ * costs a fast pass about a twentieth of its speed. `CLOSE.fine` false steps them coarsely with the rest (to
+ * measure what it changes).
+ */
+export const CLOSE = { fine: true };
+
 export function stepWorld(w: World, dt = STEP): void {
   const day = Math.floor(w.time / DAY_LENGTH);
   w.time += dt;
@@ -151,9 +162,13 @@ export function stepWorld(w: World, dt = STEP): void {
   }
   // the species' trends, every quarter day (before the step: a new species' first sample is its founders)
   if (Math.floor(w.time / TREND_EVERY) !== Math.floor((w.time - dt) / TREND_EVERY)) sampleTrends(w);
-  runLevers(w);
+  runLevers(w, dt);
   rebuildBuckets(w);
-  for (const c of w.creatures) if (c.alive) live(w, c, dt);
+  // (at the world's own step, every one alike; at a coarser one, the close quarters finely, after the rest)
+  const fine = CLOSE.fine && dt > STEP * 1.5 ? Math.round(dt / STEP) : 1;
+  const close = fine > 1 ? closeQuarters(w) : null;
+  for (const c of w.creatures) if (c.alive && !close?.has(c)) live(w, c, dt);
+  if (close) for (let i = 0; i < fine; i++) for (const c of close) if (c.alive) live(w, c, dt / fine);
   keepRoom(w, dt);
   // the dead are kept one step for the viewer's fade, then culled
   w.creatures = w.creatures.filter((c) => c.alive);
@@ -174,6 +189,15 @@ export function stepWorld(w: World, dt = STEP): void {
     w.historyTimer = 0;
     sampleHistory(w);
   }
+}
+
+/** The animals in close quarters: each hunter on the hunt, the one it is after, and each one fleeing. */
+function closeQuarters(w: World): Set<Creature> {
+  const hunted = new Set<number>();
+  for (const c of w.creatures) if (c.alive && c.action === 'hunt') hunted.add(c.target);
+  const out = new Set<Creature>();
+  for (const c of w.creatures) if (c.alive && (c.action === 'hunt' || c.action === 'flee' || hunted.has(c.id))) out.add(c);
+  return out;
 }
 
 /** A cheap deterministic fingerprint of the world state (for replay tests). */

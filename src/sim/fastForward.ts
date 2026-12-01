@@ -8,12 +8,36 @@ import { applySea } from './levers';
 import { discoveryById } from './discoveries';
 import { momentsSince, type Moment } from './moments';
 
-/** Step `w` on by `seconds` of sim time. `onProgress(fraction)` is called every `every` steps;
- *  `stop()` returning true ends the run early (the world is left at a clean step boundary). */
-export function runFor(w: World, seconds: number, onProgress?: (f: number) => void, stop?: () => boolean, every = 2000): void {
-  const n = Math.max(0, Math.round(seconds / STEP));
+/**
+ * A fast pass's step: four times the world's own. A pass of a year or more is offered at it, labelled as less
+ * exact (the pass card says beforehand what it trades). Everything the world does is reckoned per second of its
+ * time, so at the coarser step it eats, tires, ages, breeds, grows and moves its sea at the same rates; a body's
+ * speed eases as the world's own steps would ease it (motion.ts `eased`); and the animals in close quarters, a
+ * hunt's two and anything fleeing, are still stepped at the world's own (world.ts CLOSE). What it loses is the
+ * rest of close quarters: a crowd keeps its room four times as coarsely.
+ *
+ * Measured (scripts/fast-report.ts), each against the same worlds at full detail:
+ * - **Five valley years, four seeds:** as many alive (+3%) and born (−1%), and as many lines died out. Hunters
+ *   killed 7% fewer, a quarter fewer starved, 6% more died of old age, and the deepest line was a tenth
+ *   shallower.
+ * - **Two years on four Earthlike planets with room for 600:** births +2%, kills −5%, alive +8%, a quarter
+ *   fewer starved, 7% more died of old age, the lines 7% shallower.
+ * - **At eight times the step,** hunting fell apart (about 40% fewer kills), so it stops at four.
+ *
+ * A fast pass is as deterministic as any: the same world passed the same span fast comes out the same.
+ */
+export const FAST_STEP = STEP * 4;
+/** how much quicker a fast pass runs, measured (a valley 2.2–2.9× in the browser's worker, a crowded planet
+ *  2.5–3× headless): for the estimate before one has been run */
+export const FAST_GAIN = 2.5;
+
+/** Step `w` on by `seconds` of sim time, in steps of `dt` (FAST_STEP for a fast pass). `onProgress(fraction)`
+ *  is called every `every` steps; `stop()` returning true ends the run early (the world is left at a clean
+ *  step boundary). */
+export function runFor(w: World, seconds: number, onProgress?: (f: number) => void, stop?: () => boolean, every = 2000, dt = STEP): void {
+  const n = Math.max(0, Math.round(seconds / dt));
   for (let i = 0; i < n; i++) {
-    stepWorld(w);
+    stepWorld(w, dt);
     if (i % every === every - 1) {
       onProgress?.((i + 1) / n);
       if (stop?.()) return;
@@ -78,6 +102,8 @@ export interface Chronicle {
   found: string[];
   /** the turns its story took meanwhile, in order (moments.ts): what the chronicle ends on */
   moments: Moment[];
+  /** passed at the fast step (FAST_STEP) */
+  fast?: boolean;
 }
 
 /** What changed between two snapshots of a world's tallies and species list. */

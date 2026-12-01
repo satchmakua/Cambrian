@@ -1896,8 +1896,51 @@ deep, but hard to read and without a pull onward. In order:
     - **A furred cat filling the screen:** the frame went from 5.6–5.8 ms to about 0.5, the same as no fur.
     - **Following a felid at the ground on a planet:** 8 fps rose to 18–19.
     - **Draw calls** for a furred body went from 136 to 60.
-  - [ ] **A fast mode for long passes:** a century on a planet takes hours at full fidelity. Offer a
+  - [x] **A fast mode for long passes (2026-11-30):** a century on a planet takes hours at full fidelity. Offer a
     coarser step for passes of many years, labelled as less exact, and say beforehand what it trades.
+    - **Where the time goes:** a crowded planet (room for 1,200, about 900 alive) took 30–40 s a day, so a
+      century took about 12 hours, at eight times the valley's cost per animal step. Keeping bodies apart and
+      moving them were most of it; thinking, on its own timer, was a seventh.
+    - **The fast step** (`sim/fastForward.ts` FAST_STEP) is four times the world's own.
+      - **Rates by the world's clock:** everything the world does is reckoned per second of its time, so it
+        eats, tires, ages, breeds and grows at the same rates. The sea lever was the one thing moved by the
+        fixed step, and now moves by the step it is given.
+      - **Smoothing compounds:** a body's speed eases as four of the world's own steps would ease it, not four
+        times as far at once (motion.ts `eased`).
+      - **Close quarters stay fine:** the animals in them, a hunt's two and anything fleeing, are still stepped
+        at the world's own step (world.ts CLOSE). Stepped coarsely, a hungry cat among rodents made its first
+        kill a third later by the median of thirty valleys (21.2 s against 16.1); stepped finely, 16.6 s.
+      - At the world's own step all three are exactly what they were: the valley fingerprint is unchanged on
+        all 12 hashes.
+      - At eight times the step, hunting fell apart (40% fewer kills), so the fast step stays at four.
+    - **What it trades,** measured with `scripts/fast-report.ts` against the same worlds at full detail:
+
+      | | alive | born | killed | starved | old age | deepest line |
+      |---|---|---|---|---|---|---|
+      | Valley, five years, four seeds | +3% | −1% | −7% | −26% | +6% | −10% |
+      | Earthlike planet (room for 600), two years, four seeds | +8% | +2% | −5% | −26% | +7% | −7% |
+
+      Kills swing widely from run to run on a planet: one seed killed 78 a year at full detail and 24 to 176 in
+      fast runs, which is why it took four seeds to see the trend.
+    - **Speed:** 2.5× quicker on a valley headless, 2.2–2.9× in the browser's worker (a valley year in 9.6 s
+      against 21–28 s), and 2.5–3× on the crowded planet.
+    - **The pass card:**
+      - For a year or more it offers **detail: full · fast**.
+      - Choosing fast says in amber, before the pass, what it trades.
+      - The estimate gives both times, each mode keeping its own measured pace.
+      - The pill reads "Passing 10 years, fast…", and the chronicle "· passed fast".
+    **Test:** `tests/sim/fastStep.test.ts`, 5:
+    - a fast pass covers the span in a quarter of the steps, comes out the same each time, and is not the full
+      pass;
+    - a sleeping body ages, burns and rests the same per second at either step;
+    - the cats kill at both steps, the fast median within a third of the full;
+    - a planet's sea moves as far a second at either step;
+    - three valleys' two days come out within −20%/+25% alive, born and dead.
+
+    Seen in the browser:
+    - the detail row appears only for a year or more;
+    - the trade text, both estimates, the pill and the chronicle's mark all show;
+    - no new console errors (the WebGL program warnings are there on a fresh load without any pass).
   - [ ] **Fewer stalls on arrival:** shaders and skins built before they are needed (the first seconds at
     the ground stall to 13–16 fps).
 - [ ] **G7 — Presentation.** Rain and snow near the camera; a real atmosphere on a planet (see the tools
