@@ -623,7 +623,7 @@ export function WorldView({ founder, lineageRoot = null, onExit, onAdopt, onMenu
           <button className={passOpen ? 'active' : ''} disabled={!!ff} onClick={() => setPassOpen(!passOpen)} data-guide="pass" title="pass time: the world runs on at full speed for as long as you choose — a day, a year, a century — and then you see what happened">⏩ pass time</button>
         </div>
         <div className="releases">
-          <button className={sound ? 'active' : ''} onClick={() => setSound(!sound)} title="synthesized wind, birdsong and crickets, and the creatures' own calls">{sound ? '♪ sound' : '♪ sound off'}</button>
+          <button className={sound ? 'active' : ''} onClick={() => setSound(!sound)} title="the sound of the place you look at (wind, water, birds, insects, frogs), a few notes of music, and the creatures' own calls">{sound ? '♪ sound' : '♪ sound off'}</button>
           <button className={documentary ? 'active' : ''} onClick={() => setDocumentary(!documentary)} title="documentary mode: the camera finds the most interesting things happening and follows them">▶ documentary</button>
           {documentary && NARRATOR.available && (
             <button className={narration ? 'active' : ''} onClick={() => setNarration(!narration)} title="read the documentary's captions aloud">🎙 voice</button>

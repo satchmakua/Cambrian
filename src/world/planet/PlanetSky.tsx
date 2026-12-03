@@ -19,7 +19,7 @@ import * as THREE from 'three';
 import { StudioEnvironment } from '../../viewer/StudioEnvironment';
 import { yearPhase, type World } from '../../sim/world';
 import type { PlanetSurface } from '../../sim/planetSurface';
-import { nearGround, skyAt, WATCHED } from '../precip';
+import { LOOKED, nearGround, skyAt, WATCHED } from '../precip';
 import { easeWeatherLook, Precipitation, setPrecipDaylight, WEATHER_LOOK } from '../Weather';
 import { airRadius, atmosphereMaterial } from './atmosphere';
 import { CAMERA, LOOK } from './GlobeCamera';
@@ -88,6 +88,8 @@ export function PlanetSky({ world, S }: { world: World; S: PlanetSurface }): Rea
       WEATHER_LOOK.near = 1;
       WEATHER_LOOK.lastT = -1;
       WATCHED.cell = null;
+      LOOKED.at = null;
+      LOOKED.orbit = 0;
     },
     [],
   );
@@ -113,7 +115,11 @@ export function PlanetSky({ world, S }: { world: World; S: PlanetSurface }): Rea
     const T = LOOK.T;
     // the weather over the place looked at, eased as the valley's is; the camera is in it only near the ground
     const now = S.seasonsNow?.(world);
-    const cell = S.cellOf({ x: T[0] * R, y: T[1] * R, z: T[2] * R });
+    const looked = { x: T[0] * R, y: T[1] * R, z: T[2] * R };
+    const cell = S.cellOf(looked);
+    // (the sound is this place's, from any height)
+    LOOKED.at = looked;
+    LOOKED.orbit = LOOK.orbit;
     if (now) easeWeatherLook(skyAt(now, cell), world.time, dt);
     WEATHER_LOOK.near = nearGround(CAMERA.alt);
     WATCHED.cell = WEATHER_LOOK.near > 0.5 ? cell : null;

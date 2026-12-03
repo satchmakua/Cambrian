@@ -13,7 +13,7 @@
  */
 import { climateOf, isNight, type World } from '../sim/model';
 import { anyTangent, cross, dot, normalize, tangent, type Vec3 } from '../sim/sphere';
-import type { SeasonsNow } from '../sim/surface';
+import type { Place, SeasonsNow } from '../sim/surface';
 import type { Weather } from '../sim/weather';
 
 /** The frame the drops fall in, and how far the camera has come across it. */
@@ -120,6 +120,13 @@ export function nearGround(height: number): number {
  * the world is a valley). The HUD's word for the weather is for this place, so it says what is on screen.
  */
 export const WATCHED: { cell: number | null } = { cell: null };
+
+/**
+ * The place a planet's camera looks at, from any height, and how far the camera has drawn back into space (0
+ * on the ground … 1 in orbit). `at` is null in the valley, whose camera's own target is the place. The sound
+ * is that place's: what grows there, its night and its season.
+ */
+export const LOOKED: { at: Place | null; orbit: number } = { at: null, orbit: 0 };
 
 /**
  * The weather over one of a planet's field cells, as the simulation has it now.

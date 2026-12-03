@@ -130,12 +130,16 @@ export function SettingsPanel(): ReactElement {
       </section>
       <section>
         <h3>Sound</h3>
-        <Row label="World sound" hint="Wind, birdsong, rain and the creatures' own calls.">
+        <Row label="World sound" hint="The place you look at: its wind and water, its rain, its birds, insects and frogs, and the creatures' own calls.">
           <Toggle label="World sound" on={a.sound} onChange={(v) => setAudio({ sound: v })} />
         </Row>
         <Row label="Volume">
           <input type="range" min={0} max={1} step={0.05} value={a.volume} aria-label="Volume" onChange={(e) => setAudio({ volume: Number(e.target.value) })} />
           <span className="num">{Math.round(a.volume * 100)}%</span>
+        </Row>
+        <Row label="Music" hint="A few notes now and then, in the key of the place, the season and the hour. Plays with the World sound; at 0% there is none.">
+          <input type="range" min={0} max={1} step={0.05} value={a.music} aria-label="Music" onChange={(e) => setAudio({ music: Number(e.target.value) })} />
+          <span className="num">{a.music > 0 ? `${Math.round(a.music * 100)}%` : 'Off'}</span>
         </Row>
         <Row label="Narrator's voice" hint="Reads the documentary's captions aloud.">
           <Toggle label="Narrator's voice" on={a.narration} onChange={(v) => setAudio({ narration: v })} />

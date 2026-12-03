@@ -44,7 +44,10 @@ each species lives on the globe and replays how it spread over a century. Creatu
 build (a trot, a bound, a stride, a waddle, a scuttle) with their feet planted on the ground,
 uphill and down. They call through a vocal tract made from the body (a bear's long and low, a
 bird's short and bright), and their faces show what they are going through: eyes wide and ears
-laid back in flight, a stare on the stalk, a wince when bitten. Beside its body each has a **temperament**,
+laid back in flight, a stare on the stalk, a wince when bitten. The world's sound is that of the
+place you look at: wind and little else on ice and desert, birds and leaves in the woods, insects
+and frogs through a jungle's night, surf on a coast. Over it a few notes of music come and go, in a
+key of the world's own, darker by night and sparser in the cold. Beside its body each creature has a **temperament**,
 inherited and selected as the body is: how bold it is, how close it keeps to its kind, when it wakes, how
 far it ranges, how it keeps its young, and whether a meat-eater hunts or scavenges. A hunted kind grows
 warier, and its species card shows how far it has moved. The screens:
@@ -97,8 +100,8 @@ it; the valley itself is kept in IndexedDB, as a fifty-year valley runs to a few
 kept as its design and seed, and made again from them, checksummed, when it is loaded). Named
 saves (the lineage and the valley together) live in IndexedDB too, and can be exported to a `.json`
 file and imported back. A saved valley reloads and carries on exactly as it would have. Settings cover graphics (a Low / Medium / High level,
-or resolution, shadows, grass, weather and creature detail one by one), sound and volume, and the
-game (autosave, mood icons, hints, the turntable).
+or resolution, shadows, grass, weather and creature detail one by one), sound (its volume, and the
+music's), and the game (autosave, mood icons, hints, the turntable).
 
 ## Stack
 
@@ -165,7 +168,8 @@ src/sim/      # pure, deterministic ecosystem: terrain, traits-from-anatomy, the
               # scenarios, god mode, saves, and the mirror the view draws from (replica.ts)
 src/viewer/   # R3F: creature mesh + smooth skin + rig, materials, wings, Studio, breeder UI
 src/world/    # the World screen: landscape, actors and markers, sky/day-night, HUD; the simulation
-              # worker and its host (simWorker.ts, simHost.ts)
+              # worker and its host (simWorker.ts, simHost.ts); the sound (audio.ts and music.ts, over
+              # what a place sounds like in soundscape.ts and the score in score.ts)
 src/ui/       # React + Zustand store (lineage tree + current + litter + view, localStorage),
               # the menus (ui/menu), saved games (saves.ts, game.ts), settings (settings.ts), the
               # player's codex and unlocks (profile.ts) and the guided first game (guide.ts)

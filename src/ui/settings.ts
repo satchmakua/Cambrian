@@ -54,6 +54,8 @@ export interface AudioSettings {
   sound: boolean;
   /** master volume, 0 … 1 */
   volume: number;
+  /** the score's volume within the World's sound, 0 … 1 (0: no music) */
+  music: number;
   /** the documentary's captions read aloud */
   narration: boolean;
 }
@@ -105,7 +107,7 @@ export const PRESETS: Record<QualityPreset, GraphicsOptions> = {
 
 export const DEFAULT_SETTINGS: Settings = {
   graphics: { preset: 'high', ...PRESETS.high, auto: true },
-  audio: { sound: false, volume: 0.7, narration: false },
+  audio: { sound: false, volume: 0.7, music: 0.5, narration: false },
   gameplay: { autosaveMinutes: 1, moods: true, hints: true, spin: true, moments: true },
   notice: { lowered: null, seen: false },
 };
@@ -207,7 +209,7 @@ export function sanitize(raw: unknown): Settings {
     // (options kept before there was an `auto`: the game may adjust them only if they are still the
     // defaults — anything else is a choice the player made, and stays as it is)
     graphics: { preset, ...graphics, auto: bool(g.auto, preset === D.graphics.preset) },
-    audio: { sound: bool(a.sound, D.audio.sound), volume: num(a.volume, 0, 1, D.audio.volume), narration: bool(a.narration, D.audio.narration) },
+    audio: { sound: bool(a.sound, D.audio.sound), volume: num(a.volume, 0, 1, D.audio.volume), music: num(a.music, 0, 1, D.audio.music), narration: bool(a.narration, D.audio.narration) },
     gameplay: {
       autosaveMinutes: nearest(num(p.autosaveMinutes, 0, 60, D.gameplay.autosaveMinutes), AUTOSAVE_MINUTES),
       moods: bool(p.moods, D.gameplay.moods),
