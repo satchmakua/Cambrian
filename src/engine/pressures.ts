@@ -26,9 +26,21 @@ export interface Pressure {
   coveringTarget: CoveringType | null; // steer the skin toward this covering (e.g. scales) (M16)
 }
 
+/** No pressure at all: every axis "don't care", no covering. */
 export const ZERO_PRESSURE: Pressure = {
   size: 0, limbCount: 0, bodyLength: 0, aquatic: 0, predator: 0, wings: 0, neck: 0, novelty: 0, coveringTarget: null,
 };
+
+/**
+ * Whether a pressure asks for anything. With none, every offspring scores the same as its parent, so a
+ * run would change nothing.
+ *
+ * @param t - The pressure.
+ * @returns True when an axis is off zero or a covering is chosen.
+ */
+export function steers(t: Pressure): boolean {
+  return t.coveringTarget !== null || (Object.keys(ZERO_PRESSURE) as (keyof Pressure)[]).some((k) => k !== 'coveringTarget' && t[k] !== 0);
+}
 
 interface Metrics {
   size: number;

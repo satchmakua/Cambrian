@@ -6,7 +6,7 @@
  * descendant's — the line's film, frame dissolving into frame. A pass of time's moments are its chronicle's
  * (ChronicleMoments), replayed in a few seconds as it ends.
  */
-import { type ReactElement, useEffect, useMemo, useRef, useState } from 'react';
+import { type ReactElement, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { DAY_LENGTH, YEAR_DAYS, dayNumber, yearNumber, type FilmFrame, type World } from '../sim/world';
 import { momentsSince, replayOf, type Mark, type Moment } from '../sim/moments';
 import { usePortrait } from '../viewer/portrait';
@@ -115,7 +115,8 @@ export function useLiveMoments(time: number | undefined, epoch: number): { momen
     },
     [],
   );
-  const holds = (key: string) => showing.current?.key === key || queue.current.some((m) => m.key === key);
+  // (it reads only refs, so one function serves every render)
+  const holds = useCallback((key: string) => showing.current?.key === key || queue.current.some((m) => m.key === key), []);
   return { moment, next, holds };
 }
 

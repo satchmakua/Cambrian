@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { scorePhenotype, runGenerations, ZERO_PRESSURE, type Pressure } from '../../src/engine/pressures';
+import { scorePhenotype, runGenerations, steers, ZERO_PRESSURE, type Pressure } from '../../src/engine/pressures';
 import { randomGenome } from '../../src/engine/random';
 import { grow } from '../../src/engine/grow';
 import { describe as describeMorph, distance } from '../../src/engine/morphospace';
@@ -12,6 +12,18 @@ describe('directed pressures', () => {
     const root = randomGenome(1);
     const t: Pressure = { ...ZERO_PRESSURE, size: 1 };
     expect(runGenerations(root, t, 20, 999)).toEqual(runGenerations(root, t, 20, 999));
+  });
+
+  it('steers only when an axis is off zero or a covering is chosen, and with none a run changes nothing', () => {
+    expect(steers(ZERO_PRESSURE)).toBe(false);
+    for (const k of Object.keys(ZERO_PRESSURE) as (keyof Pressure)[]) {
+      if (k === 'coveringTarget') continue;
+      expect(steers({ ...ZERO_PRESSURE, [k]: -0.1 })).toBe(true);
+    }
+    expect(steers({ ...ZERO_PRESSURE, coveringTarget: 'fur' })).toBe(true);
+    // (why the Run button waits for one: with no pressure no child ever beats its parent)
+    const root = randomGenome(4);
+    expect(runGenerations(root, ZERO_PRESSURE, 10, 77).every((g) => g === root)).toBe(true);
   });
 
   it('never regresses on the target score (elitism)', () => {

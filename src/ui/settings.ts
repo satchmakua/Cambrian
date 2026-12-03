@@ -35,7 +35,7 @@ export interface GraphicsSettings {
   shadows: boolean;
   /** how much of the grass and the flowers is drawn: 0.25 … 1 */
   vegetation: number;
-  /** how much of the rain, the snow and the insects is drawn: 0.25 … 1 */
+  /** how much of the rain, the snow and the insects is drawn: 0.25 … 1 (over 0.5, a planet's air is summed finely) */
   weather: number;
   creatureDetail: CreatureDetail;
   /**
@@ -259,6 +259,11 @@ export interface RenderQuality {
    * Each is one more pass of the whole body: on a slow machine, most of a frame
    */
   furShells: number;
+  /**
+   * a planet's sky and the haze it lays over the ground are summed at every point along each ray (false:
+   * at half — a plainer sky, for a slow machine)
+   */
+  airFine: boolean;
 }
 
 const FULL = { grass: 17000, flowers: 900, precipitation: 9000, stars: 2500 };
@@ -286,6 +291,7 @@ export function qualityOf(g: GraphicsOptions): RenderQuality {
     contactShadow: g.shadows ? (g.renderScale >= 1.5 ? 512 : 256) : 0,
     fineRelief: detail !== 'low',
     furShells: detail === 'low' ? 0 : 12,
+    airFine: g.weather > 0.5,
   };
 }
 

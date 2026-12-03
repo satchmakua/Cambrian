@@ -58,6 +58,13 @@ describe('settings', () => {
     expect(qualityOf({ ...PRESETS.low, creatureDetail: 'medium' }).furShells).toBe(12);
   });
 
+  it("a planet's air is summed finely above half weather, and at half its points at low", () => {
+    expect(qualityOf(PRESETS.low).airFine).toBe(false);
+    expect(qualityOf(PRESETS.medium).airFine).toBe(true);
+    expect(qualityOf(PRESETS.high).airFine).toBe(true);
+    expect(qualityOf(SAFE_GRAPHICS).airFine).toBe(false);
+  });
+
   it("a canvas's pixel ratio follows the display up to the cap — and its own ceiling", () => {
     const q = qualityOf(PRESETS.high);
     expect(dprOf(q)).toEqual([1, 2]);

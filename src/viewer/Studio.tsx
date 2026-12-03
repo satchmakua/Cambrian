@@ -423,10 +423,12 @@ function MainView({
   );
 }
 
-const PART_LABEL: Record<string, string> = {
-  leg: 'legs', arm: 'arms', wing: 'wings', fin: 'fins', tail: 'tails', horn: 'horns', spine: 'spines',
-  frill: 'frills', antenna: 'antennae', tentacle: 'tentacles', eyestalk: 'eyes', maw: 'mouths',
-  plate: 'carapace', ear: 'ears', gill: 'gills', crest: 'crests', whisker: 'whiskers',
+// (one, and more than one)
+const PART_LABEL: Record<string, [string, string]> = {
+  leg: ['leg', 'legs'], arm: ['arm', 'arms'], wing: ['wing', 'wings'], fin: ['fin', 'fins'], tail: ['tail', 'tails'],
+  horn: ['horn', 'horns'], spine: ['spine', 'spines'], frill: ['frill', 'frills'], antenna: ['antenna', 'antennae'],
+  tentacle: ['tentacle', 'tentacles'], eyestalk: ['eye', 'eyes'], maw: ['mouth', 'mouths'], plate: ['carapace', 'carapace plates'],
+  ear: ['ear', 'ears'], gill: ['gill', 'gills'], crest: ['crest', 'crests'], whisker: ['whisker', 'whiskers'],
 };
 
 /**
@@ -499,7 +501,7 @@ function Inspector({ genome, phenotype, framing }: { genome: Genome; phenotype: 
           {parts.map((p) => (
             <span key={p.kind} className="part-chip">
               <i style={{ background: BONE_COLORS[p.kind] ?? BONE_COLORS.other }} />
-              {p.n} {PART_LABEL[p.kind] ?? p.kind}
+              {p.n} {PART_LABEL[p.kind]?.[p.n === 1 ? 0 : 1] ?? p.kind}
             </span>
           ))}
         </div>

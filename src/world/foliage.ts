@@ -144,9 +144,10 @@ export function crownGeometry(lobes: readonly (readonly [number, number, number,
  * A conifer: stacked drooping tiers, each a cone whose skirt is ragged (alternating long and short
  * boughs), with soft normals.
  *
+ * @param radial - How many sides each tier has (fewer for one seen from far off).
  * @returns The conifer.
  */
-export function coniferGeometry(): THREE.BufferGeometry {
+export function coniferGeometry(radial = 22): THREE.BufferGeometry {
   const tiers: [number, number, number][] = [
     [1.05, 1.3, 0.0],
     [0.9, 1.2, 0.5],
@@ -156,7 +157,6 @@ export function coniferGeometry(): THREE.BufferGeometry {
   ];
   const parts: THREE.BufferGeometry[] = [];
   for (const [r, h, y] of tiers) {
-    const radial = 22;
     const g0 = new THREE.ConeGeometry(r, h, radial, 2, false);
     const g = g0.index ? g0.toNonIndexed() : g0;
     const pos = g.getAttribute('position') as THREE.BufferAttribute;

@@ -113,7 +113,7 @@ export function SettingsPanel(): ReactElement {
         <Row label="Grass and flowers" hint="How much of the valley's ground cover is drawn.">
           <Choice label="Grass and flowers" value={g.vegetation} options={DENSITIES.map((v) => ({ v, label: DENSITY_WORDS[v] }))} onChange={(v) => setGraphics({ vegetation: v })} />
         </Row>
-        <Row label="Weather and insects" hint="Rain, snow, stars, midges and butterflies.">
+        <Row label="Weather and insects" hint="Rain, snow, stars, midges and butterflies. At half or less, a planet's sky is drawn more coarsely.">
           <Choice label="Weather and insects" value={g.weather} options={DENSITIES.map((v) => ({ v, label: DENSITY_WORDS[v] }))} onChange={(v) => setGraphics({ weather: v })} />
         </Row>
         <Row label="Creature detail" hint="How far away creatures keep their features, how fine their skin is up close, and whether fur has its pile.">

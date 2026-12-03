@@ -608,6 +608,7 @@ export function WorldScene(): ReactElement {
     if (w !== world) setWorld(w);
   });
   // every world object gets its own landscape (a loaded world may share the old one's seed)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   const wid = useMemo(() => ++WORLD_IDS, [world]);
   const lake = world.terrain;
   return (
