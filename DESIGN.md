@@ -267,6 +267,14 @@ export interface Phenotype {
 A **fuzz test** grows ~10,000 random genomes and asserts every output satisfies the table —
 that test is the real guarantee behind Pillar 2.
 
+**Legs carry the body.** A leg's thickness and taper genes set its girth under a body of ordinary
+size: one whose widest section's girth is at most `0.75 bu`, as every founder's is. Under a bigger
+body, `grow` thickens each leg joint by that girth to the 1.5 power (weight grows as size cubed,
+a leg's strength as its girth squared) and raises any joint thinner than the load's floor, never
+past `0.6×` the girth of the section the leg hangs from. Selection for size grows the trunk and leaves
+leg girth free to drift, so without this a bred giant stood on threads. The genes themselves stay
+as bred, and in bounds. `scripts/leg-girth-report.ts` measures how bred lines hold up.
+
 ### 4.5 Mutation operators & default rates (Pillar 1)
 
 `mutate(parent, streamSeed, n)` clones the genome, then applies operators drawn from the

@@ -131,6 +131,67 @@ const ARCH_TILT_MAX = 1.2;
 const HIP_MAX = 0.68;
 
 /**
+ * A leg's girth genes (its thickness and taper) give its girth under a body of ordinary size: one whose
+ * widest section's girth is up to LEG_LOAD_FROM (bu; every founder's is under it). Under a bigger body
+ * the leg thickens faster than the body does, as that girth to the power LEG_LOAD_POWER: a body's weight
+ * grows as the cube of its size and a leg's strength as the square of its girth, so an elephant stands
+ * on pillars where a mouse stands on threads. Every leg carries the whole body, wherever it hangs; and
+ * no joint of it is thinner than LEG_FLOOR ×LEG_LOAD_FROM for each unit of load past an ordinary body's,
+ * whatever its genes say (selection for size leaves a leg's girth and taper free to drift, and a thread
+ * scaled up is still a thread). Thickened so, a leg never passes LEG_LOAD_MAX ×the girth of the section
+ * it hangs from. (Left at its genes, a leg kept its girth while a line bred for size grew its trunk to
+ * three and four times its founder's: a tube sixty units long on threads, the leg a fifteenth of the
+ * trunk's girth and its shins at the thinnest a node can be.)
+ */
+const LEG_LOAD_FROM = 0.75;
+const LEG_LOAD_POWER = 1.5;
+const LEG_LOAD_MAX = 0.6;
+const LEG_FLOOR = 0.3;
+
+/**
+ * How many times its genes' girth a leg grows under a body this wide: 1 up to LEG_LOAD_FROM, then rising
+ * as the girth's LEG_LOAD_POWER (see loadedLegGirth for what holds it).
+ *
+ * @param body - The girth of the body's widest section (the mean of its width and depth genes, bu).
+ * @returns The factor, 1 or more.
+ */
+export function legLoad(body: number): number {
+  return body > LEG_LOAD_FROM ? Math.pow(body / LEG_LOAD_FROM, LEG_LOAD_POWER) : 1;
+}
+
+/**
+ * A leg joint's girth, before the leg's profile (haunch, shin, ankle) shapes it: what its genes give,
+ * thickened by the body's load (scaled by legLoad, and at least the load's floor: see LEG_LOAD_FROM) but
+ * not past LEG_LOAD_MAX ×its own section's girth by that; never thinner than its genes. Under a body of
+ * ordinary size it is the genes' girth, exactly.
+ *
+ * @param genes - The joint's girth by its genes: the thickness gene × the taper gene per joint (bu).
+ * @param section - The girth of the section the leg hangs from (bu).
+ * @param body - The girth of the body's widest section (bu).
+ * @returns The girth it grows with (bu).
+ */
+export function loadedLegGirth(genes: number, section: number, body: number): number {
+  const k = legLoad(body);
+  if (k === 1) return genes;
+  const loaded = Math.max(genes * k, LEG_FLOOR * LEG_LOAD_FROM * (k - 1));
+  return Math.max(genes, Math.min(loaded, LEG_LOAD_MAX * section));
+}
+
+/**
+ * The girth of a body's widest section (of those grown: DEPTH_MAX at most): the load its legs carry
+ * (see LEG_LOAD_FROM).
+ *
+ * @param g - The genome, as developed.
+ * @returns The girth (bu).
+ */
+export function bodyGirth(g: Genome): number {
+  let widest = 0;
+  let depth = 0;
+  for (let s: SegmentGene | undefined = g.body; s && depth < DEPTH_MAX; s = s.child, depth++) widest = Math.max(widest, (s.size[0] + s.size[1]) / 2);
+  return widest;
+}
+
+/**
  * A knuckle-walker's shoulder joint: how far out along the chest's flank it sits (×the chest's
  * half-width), how far above the chest's axis (×its half-depth), and the deltoid's swell over the
  * arm's own root radius.
@@ -500,6 +561,9 @@ export function grow(genome: Genome): Phenotype {
   let ringFloorHere = 0; // …and the ground its legs then reach down to
   let ringPoint = 0; // …and the length of the points they stand on (see RING_POINT)
   let sprawlFloorHere = 0; // …and the ground a walking sprawler's feet reach down to (see SPRAWL_FLOOR)
+  let girthHere = 0; // …and its girth, which its legs are held to (see LEG_LOAD_FROM)
+  /** the girth of the body's widest section: the load every leg carries (see LEG_LOAD_FROM) */
+  const loadGirth = bodyGirth(dev);
   /** a body under a horn SHELL (a tortoise's: a carapace over a trunk not wearing an arthropod's chitin) */
   const shelled = dev.symmetry === 'bilateral' && genome.covering.type !== 'chitin' && dev.body.appendages.some((a) => a.terminal === 'carapace');
   /** a body that walks on its arms as well as its legs (an ape): its trunk carries a pair of hand-tipped arms */
@@ -750,6 +814,7 @@ export function grow(genome: Genome): Phenotype {
     const haunched = new Set<number>();
     legGenesHere = seg.appendages.filter((a) => a.kind === 'leg');
     legPairsHere = legGenesHere.length;
+    girthHere = girth;
     tagmaHere = isTagma(seg, depth);
     ocelliHere = depth > 0 && legPairsHere > 0;
     // A body sprawls or it stands: decided once, from its legs' mean splay. Judged leg by leg, a turtle
@@ -1375,7 +1440,9 @@ export function grow(genome: Genome): Phenotype {
     for (let j = 0; j < segments; j++) {
       if (atCap()) break;
       const last = j === segments - 1;
+      // (a leg under a big trunk is as thick as the load it carries: see LEG_LOAD_FROM)
       let r = app.thickness * Math.pow(app.taper, j);
+      if (app.kind === 'leg') r = loadedLegGirth(r, girthHere, loadGirth);
       // a real leg is a muscular haunch tapering to a slim shin/ankle (the broad foot comes from the
       // paw/hoof terminator, which spreads wider than its node) — so legs read as powerful, not vestigial.
       if (app.kind === 'leg') {
