@@ -19,44 +19,44 @@ The milestone checklist.
   wired end to end, one creature on screen. Determinism + 4000-genome fuzz tests pass.
   **Test:** `npm install` then `npm run dev` → open http://localhost:5173, a little
   alien rotates on a turntable; "Re-roll jitter" re-grows it. `npm test` → green;
-  `npm run build` → succeeds. _(built 2026-06-27, pending visual confirmation)_
+  `npm run build` → succeeds. _(built 2026-06-27)_
 
 ## Phase 1 — A complete, fun toy
 
-- [ ] **M1 — Random creatures + RNG discipline.** A bounds-driven `randomGenome(seed)`
+- [x] **M1 — Random creatures + RNG discipline.** A bounds-driven `randomGenome(seed)`
   in the engine; "New random creature" button shows its seed. Full schema exercised
   (segments, appendages, bilateral symmetry). Determinism + fuzz tests stay green.
   **Test:** click "New random creature" repeatedly → visibly different, always-valid
   creatures appear; the same seed always regrows the same one.
-  _(built 2026-06-27, checked in the browser, pending visual confirmation)_
+  _(built 2026-06-27, checked in the browser)_
 
-- [ ] **M2 — Mutate + breeder loop.** The four mutation operators (point / structural /
+- [x] **M2 — Mutate + breeder loop.** The four mutation operators (point / structural /
   duplication / macro) + a 3×3 offspring gallery; click a child → it parents the next
   generation. **This is the core toy.**
   **Test:** from a creature, pick offspring across ~10 generations and steer the body
   toward a target (e.g. "longer, more limbs"); the lineage visibly trends that way.
-  _(built 2026-06-27, checked in the browser, pending visual confirmation)_
+  _(built 2026-06-27, checked in the browser)_
 
-- [ ] **M3 — Lineage + sharing.** Family-tree view, snapshots, `CAM1:` genome-string
+- [x] **M3 — Lineage + sharing.** Family-tree view, snapshots, `CAM1:` genome-string
   import/export, regrow-from-string, localStorage session.
   **Test:** copy a creature's string, reload the page, paste it → the exact same
   creature returns; the lineage tree shows the path and lets you branch from an ancestor.
-  _(built 2026-06-27, checked in the browser, pending visual confirmation)_
+  _(built 2026-06-27, checked in the browser)_
 
 ## Phase 2 — Direction & polish
 
-- [ ] **M4 — Directed pressures.** `scorePhenotype` + a pressure vector + auto-select +
+- [x] **M4 — Directed pressures.** `scorePhenotype` + a pressure vector + auto-select +
   `runGenerations` headless fast-forward, then show the result and the path taken.
   **Test:** set "bigger + aquatic", run 50 generations → the result is larger and more
   fin/streamlined than the start; running again with the same seed reproduces it.
-  _(built 2026-06-28, checked in the browser, pending visual confirmation)_
+  _(built 2026-06-28, checked in the browser)_
 
-- [ ] **M5 — Better bodies & motion.** Radial symmetry, terminals (fins/claws/feet/eyes)
+- [x] **M5 — Better bodies & motion.** Radial symmetry, terminals (fins/claws/feet/eyes)
   rendered as distinct tips, procedural undulation/walk animation, palette/materials.
   **Test:** evolve a radial creature and a many-legged one; both animate plausibly
   (undulating spine, limbs in phase) without visual blow-ups.
-  _(built 2026-06-28: distinct terminals + countershaded skin + procedural motion;
-  pending visual confirmation)_
+  _(built 2026-06-28: distinct terminals + countershaded skin + procedural motion. The motion was taken
+  out on 2026-07-18 and came back as the gaits of Phase 7's G3.)_
 
 ## Phase 3 — The creature grammar (v2)  ·  **next priority**
 
@@ -108,7 +108,7 @@ morphotype → trait → part → covering grammar. Takes priority over the M6/M
   **Test:** the same silhouette in fur vs. scales vs. chitin looks like a different animal.
   _(built 2026-06-29, checked: 51 tests + typecheck + build; in-browser the default reads as
   matte spotted fur, a roll came out wet glossy slime, another a hard scaled lizard — all distinct,
-  shader compiles with no console errors; pending visual confirmation)_
+  shader compiles with no console errors)_
 
 - [x] **M13 — Motion styles.** The animation rig generalized from "undulation + gait" to **8
   styles** (walk / swim / slither / scuttle / flap / drift / ooze) picked from the creature's own
@@ -1444,8 +1444,8 @@ and their bodies came apart: the ursids went from 32 body nodes to as many as 74
        the cloud shell fills the screen. Following the felid at the ground it drops to 16–18: its fur, the
        cost step 4 found. The broadleaves of the temperate lands turn gold as their hemisphere cools and
        stand bare through its winter.
-     - **Not yet.** No rain or snow falls near the camera, the atmosphere is still step 1's shell (not
-       single scattering), and plants have no impostors.
+     - **Not yet.** The atmosphere is still step 1's shell (not single scattering), and plants have no
+       impostors. (Rain and snow near the camera came with Phase 7's G7.)
   7. [x] **Regional immigration, sea level as a lever**, saves, and **a planet designer for every game**: its
      planet types as presets (earthlike, archipelago, one great continent, desert world, ice world,
      hothouse, highlands), each a set of sliders that can be moved on from: size, land, relief,
@@ -1513,8 +1513,8 @@ and their bodies came apart: the ursids went from 32 body nodes to as many as 74
        loaded, regional immigration, the sea lever, the planet scenarios and the lands. The lab has the new
        shallow-seas slider. The build holds no lab code, and the bake worker is a chunk of its own.
      - **Not yet.** The bake is not cached beside the save: a planet is made again on each load, 1.2–1.5 s
-       in a worker. Rain and snow near the camera, the atmosphere's scattering and plant impostors are still
-       to come. The branch is merged into main (2026-11-22).
+       in a worker. The atmosphere's scattering and plant impostors are still to come (rain and snow near the
+       camera came with Phase 7's G7). The branch is merged into main (2026-11-22).
 
   The flat valley stays as a mode, so its saves still play.
 
@@ -1990,6 +1990,43 @@ deep, but hard to read and without a pull onward. In order:
     runs at 60 fps following a canid on the RTX.
 - [ ] **G7 — Presentation.** Rain and snow near the camera; a real atmosphere on a planet (see the tools
   below); music and ambience that follow the biome and the season; one look across the menus and panels.
+  - [x] **Rain and snow on a planet (2026-12-02).** The valley had them; a planet's ground view had none,
+    whatever its fronts were doing.
+    - **The weather shown is the simulation's own:** the cloud, the rain and whether it falls as snow over
+      the place the camera looks at (`precip.ts skyAt`, read off the planet's seasons), eased as the
+      valley's is. The clock bar's word for the weather is for that place while the camera is down in it,
+      so it names what is on screen.
+    - **The drops fall toward the planet's centre.** They live in a box that travels with the camera
+      (Weather.tsx, one draw for the rain and one for the snow, nothing drawn in fair weather). Its frame is
+      carried round the planet with the camera (`precip.ts carryRound`): east is the last east laid flat on
+      the new ground, so the box never spins, and a drop stays where it was in the world as the camera
+      passes. The valley's frame is the world's own, and its rain is drawn as it was.
+    - **Only near the ground.** A camera under 40 bu over the ground is in all of the weather, one over
+      110 bu in none (`nearGround`): from a region's height or from orbit the weather is the clouds below.
+    - **Under the cloud** the sun and the moon are dimmed and the cloud lights the ground from every side;
+      the air's blue goes to a flat grey, and the far ground is lost in a shower's murk.
+    - **Heard:** the rain's hiss and patter play on a planet now. Its birds, crickets and wind follow the
+      place looked at: its own night (crickets no longer sing by day on the far side of the world) and its
+      own cold (`airAt`). High over the planet there is a thin wind and no birdsong. Cold past a hard frost
+      (an ice age's winter) no longer plays a bird's song at a negative volume, which sounded.
+    - **Snowflakes** against the lens were blurs up to 250 px across; none is drawn over 26 px, and the
+      nearest thin away (the valley's too).
+    **Test:** `tests/world/precip.test.ts`, 11:
+    - the valley's frame stands as the world does; a drop moves only by whole boxes, stays in the box,
+      falls straight down and comes in again at the top;
+    - round a planet a drop falls toward the centre wherever the camera is; it stays where it was in the
+      world as the camera goes over the ground; the box has not spun after once round the planet; the frame
+      holds over a pole and through a jump across the planet;
+    - a camera is in all of the weather near the ground and in none from high in the air;
+    - the weather at a place is the simulation's own, and a planet has rain, snow and fair skies in a year;
+    - the valley's night and cold are one over all of it (the cold never past a hard frost); a planet's are
+      those of the place looked at.
+
+    Seen on the RTX 5070 Ti in headless Chrome: rain and a grey sky over a place the simulation has in a
+    downpour, snow over one below freezing, none drawn from the region view, and the valley's rain as before.
+  - [ ] **A real atmosphere on a planet.**
+  - [ ] **Music, and ambience by biome.** The beds follow night, cold and rain; not yet what grows there.
+  - [ ] **One look across the menus and panels.**
 - [ ] **G8 — Sharing.** A world or a scenario as a link (the seed and the design), a postcard (a still and
   its species' card), and a short clip of a line changing (the canvas recorded by the browser itself, no
   library).

@@ -10,7 +10,7 @@ import { type ReactElement, useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { OrbitControls, Sky, Stars } from '@react-three/drei';
 import * as THREE from 'three';
-import { dayPhase, isNight, growthOf, dryNow, type World, climateOf, leverSnow } from '../sim/world';
+import { dayPhase, growthOf, dryNow, type World, leverSnow } from '../sim/world';
 import { SOUND } from './audio';
 import { heightAt, inBounds, WATER_LEVEL, type Terrain } from '../sim/terrain';
 import { PAN_KEYS, keysToAxes, panDelta } from './keyPan';
@@ -20,6 +20,7 @@ import { Nests } from './Nests';
 import { Ambient } from './Ambient';
 import { FOLIAGE_CUT } from './foliage';
 import { Precipitation, WEATHER_LOOK, setPrecipDaylight, updateWeatherLook } from './Weather';
+import { airAt, WATCHED } from './precip';
 import { Director } from './Director';
 import { Actor, Carcass, castBody, useSkinScheduler } from './Actors';
 import { admit, type Near } from './admit';
@@ -159,7 +160,11 @@ export function SoundDriver(): null {
     if (!SOUND.running) return;
     const w = getWorld();
     camera.getWorldDirection(fwd);
-    SOUND.tick({ x: camera.position.x, y: camera.position.y, z: camera.position.z, fx: fwd.x, fy: fwd.y, fz: fwd.z }, isNight(w.time), climateOf(w).cold, WEATHER_LOOK.snow ? 0 : WEATHER_LOOK.rain);
+    // (a planet's night and cold are those of the place looked at; high over it the camera hears none of
+    // the ground's rain or life)
+    const air = airAt(w, WATCHED.cell);
+    const near = WEATHER_LOOK.near;
+    SOUND.tick({ x: camera.position.x, y: camera.position.y, z: camera.position.z, fx: fwd.x, fy: fwd.y, fz: fwd.z }, air.night, air.cold, WEATHER_LOOK.snow ? 0 : WEATHER_LOOK.rain * near, near);
   });
   return null;
 }

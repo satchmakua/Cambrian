@@ -7,7 +7,8 @@
  * height), lit where the sun is up and reddened at the day's edge, and adds that light over what is behind:
  * thin overhead, thick and pale toward the horizon, a glowing ring from space. A cheap stand-in for real
  * scattering (no optical-depth table, no Mie lobe beyond a glow toward the sun): enough to judge the
- * planet's look by.
+ * planet's look by. Under an overcast sky (`uOvercast`, set where the camera is in the weather) its blue goes
+ * to a flat grey as bright.
  */
 import * as THREE from 'three';
 
@@ -36,6 +37,7 @@ export function atmosphereMaterial(): THREE.ShaderMaterial {
       uDay: { value: new THREE.Color(0x6e9fc8) },
       uDusk: { value: new THREE.Color(0xd08050) },
       uK: { value: 0.55 },
+      uOvercast: { value: 0 },
     },
     vertexShader: /* glsl */ `
       varying vec3 vW;
@@ -52,6 +54,7 @@ export function atmosphereMaterial(): THREE.ShaderMaterial {
       uniform vec3 uDay;
       uniform vec3 uDusk;
       uniform float uK;
+      uniform float uOvercast;
       varying vec3 vW;
       // where a ray crosses a sphere about the origin: near and far (no crossing: far < near)
       vec2 crossing(vec3 o, vec3 d, float r) {
@@ -83,7 +86,10 @@ export function atmosphereMaterial(): THREE.ShaderMaterial {
         }
         vec3 col = sum * (len / 6.0) / H * uK;
         col *= 1.0 + 0.6 * pow(max(dot(d, uSun), 0.0), 12.0);
-        gl_FragColor = vec4(1.0 - exp(-col), 1.0);
+        vec3 sky = 1.0 - exp(-col);
+        // under cloud: a flat grey, as bright as the sky was, a touch cool
+        float grey = dot(sky, vec3(0.3, 0.55, 0.15));
+        gl_FragColor = vec4(mix(sky, grey * vec3(0.93, 0.96, 1.0), uOvercast * 0.85), 1.0);
       }`,
     side: THREE.BackSide,
     transparent: true,

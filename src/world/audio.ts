@@ -112,8 +112,10 @@ class Engine {
    * @param night - Whether it is night.
    * @param cold - How cold it is, 0 to 1.
    * @param rain - How hard it rains, 0 to 1.
+   * @param near - How much of the ground's life and wind is heard, 0 to 1 (a planet's camera high in the air
+   *   hears a thin wind and no birds).
    */
-  tick(cam: { x: number; y: number; z: number; fx: number; fy: number; fz: number }, night: boolean, cold: number, rain = 0): void {
+  tick(cam: { x: number; y: number; z: number; fx: number; fy: number; fz: number }, night: boolean, cold: number, rain = 0, near = 1): void {
     const ctx = this.ctx;
     if (!ctx || ctx.state !== 'running') return;
     const now = ctx.currentTime;
@@ -132,7 +134,7 @@ class Engine {
       // gusting wind, stronger in winter
       if (this.wind) {
         const gust = 0.035 + 0.03 * (0.5 + 0.5 * Math.sin(now * 0.31) * Math.sin(now * 0.17)) + 0.03 * cold;
-        this.wind.gain.gain.setTargetAtTime(gust, now, 0.8);
+        this.wind.gain.gain.setTargetAtTime(gust * (0.35 + 0.65 * near), now, 0.8);
         this.wind.filter.frequency.setTargetAtTime(320 + 260 * Math.sin(now * 0.23) ** 2, now, 1);
       }
       this.night += ((night ? 1 : 0) - this.night) * 0.1;
@@ -144,9 +146,11 @@ class Engine {
     // the birds fall quiet in a downpour
     if (now > this.nextAmbient && rain > 0.5) this.nextAmbient = now + 2;
     if (now > this.nextAmbient) {
-      // a far-off bird by day, a cricket chorus by night (fewer in the cold)
-      if (this.night < 0.5) this.chirp(1700 + Math.random() * 1600, 0.025 * (1 - cold));
-      else this.cricket(0.02 * (1 - cold * 0.8));
+      // a far-off bird by day, a cricket chorus by night (fewer in the cold, none heard from high in the air)
+      if (near >= 0.05) {
+        if (this.night < 0.5) this.chirp(1700 + Math.random() * 1600, 0.025 * (1 - cold) * near);
+        else this.cricket(0.02 * (1 - cold * 0.8) * near);
+      }
       this.nextAmbient = now + (this.night < 0.5 ? 1.2 + Math.random() * 3.5 : 0.35 + Math.random() * 0.6);
     }
   }

@@ -80,7 +80,8 @@ warier, and its species card shows how far it has moved. The screens:
   shallow seas), with a map of it as you go. Its ground is baked from its seed: plates that raise ranges,
   rivers that carve their valleys, lakes and rivers a fish can or cannot swim, winds and rain shadows,
   biomes from tundra to jungle and the food each grows, seasons half a year apart north and south, and
-  weather fronts that drift with the wind bands. Life starts in a homeland and spreads over the
+  weather fronts that drift with the wind bands: clouds from orbit, and down on the ground the rain or
+  snow of the place you are looking at. Life starts in a homeland and spreads over the
   generations; a stock lost from the world wanders back where it last lived. The sea is a lever: a lower
   sea lays the shelves bare and closes straits into land bridges, a higher one drowns the low coasts.
   A globe camera spins it from orbit and comes down to the ground (`1…4`: orbit, a region, the ground,
