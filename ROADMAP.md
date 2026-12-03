@@ -2024,8 +2024,62 @@ deep, but hard to read and without a pull onward. In order:
 
     Seen on the RTX 5070 Ti in headless Chrome: rain and a grey sky over a place the simulation has in a
     downpour, snow over one below freezing, none drawn from the region view, and the valley's rain as before.
+  - [x] **Music, and ambience by biome (2026-12-02).** The beds followed the night, the cold and the rain,
+    the same over a jungle as over ice, and there was no music.
+    - **The sound is the place looked at.** What grows there is read through the surface, at the place
+      and on two rings round it (10 and 26 bu out), and weighed into shares (`soundscape.ts groundRound`).
+      A valley and a planet are heard by one code, and a shore 26 bu off is still heard. A meadow in fair
+      weather is the measure: its wind, birds and crickets are the levels the sound had before.
+    - **Each ground has its own.** Woods and jungle are birds (a jungle's pitched lower) and leaves in the
+      wind. Ice, tundra, desert and rock are a harder, higher wind and little else. Marsh and jungle sing
+      with crickets and frogs by night. The day insects drone in a summer's heat, and all year where there
+      is no year. All of it falls quiet in the cold, and all but the frogs in a downpour.
+    - **Water** is heard where land meets it: surf on a sea's shore that comes and goes with the waves, a
+      swell out on the deep, the valley's lake lapping, a stream's steady run.
+    - **A planet's night, cold and season are the place's own from any height** (from over 75 bu up they
+      were the world's clock), and its southern half is half a year on. From high in the air the wind is
+      thin, and the air's own whatever lies below.
+    - **Music:** a few notes now and then, made a phrase at a time (`score.ts`). Each kind of country has
+      a scale, a pace and a density of its own, in a key the world's seed gives. There are nine: grass,
+      woods, jungle, marsh, dry ground, the cold, the heights, the sea, and orbit. Night lowers it a
+      fourth, thins it and slows it; spring adds a note and leans the phrases upward, autumn downward;
+      winter, cold and rain thin it. A phrase is a walk by step on the scale, from the world's seed and
+      the phrase's number. It is kept sparse and uneasy: no pulse, no note within two seconds of the
+      last, six notes at most, no major key, and some phrases left a semitone off their scale.
+    - **Played on Web Audio alone** (`music.ts`): a blown voice whose two tones drift apart, a struck one
+      with a glass's partials, a drone, and a hall made from decaying noise. No library was added.
+    - **Settings:** Sound has a Music volume (0% is off), kept with the rest.
+    **Test:** `tests/world/soundscape.test.ts`, 15, and `tests/world/score.test.ts`, 17:
+    - the ground is read through the surface's `biome` and `around` alone, into shares of 1; a valley has
+      its lake, meadows, woods and heights, a planet every ground; it is read again only as the place moves;
+    - the valley's air is one over all of it; a planet's is the place's own (night where its sun is down,
+      the south half a year on, no year at the equator);
+    - a meadow in fair weather sounds as it did; woods and jungle have the birds and the leaves; ice,
+      tundra, desert and rock the wind; jungle and marsh the insects and frogs by night; water where land
+      meets it; quiet in a downpour and in the cold; none of the ground's life from high in the air; no
+      level ever negative, over 4,000 random places;
+    - every ground has a realm, and space has orbit's; a world's key comes from its seed; no scale is a
+      major one; night, the seasons, cold and rain each move the mood as described above;
+    - a phrase is the same for the same seed and number; its notes are on its scale, between C3 and C7,
+      as many as the mood allows; never two within two seconds, no two gaps alike, under fifteen notes a
+      minute; it moves by step, leans up in spring and down in autumn, and ends off its scale or lies
+      over a drone as often as its mood says.
+
+    Checked in headless Chrome on the RTX 5070 Ti with the output muted (a test cannot listen):
+    - **It runs:** the audio context runs on a valley and on a planet. The console's only lines are a
+      missing favicon and a WebGL warning the dev build already gave.
+    - **It follows the place.** In the valley: water by the lake, 2.8 times the shore's birds in a wood, 1.5
+      times its wind on the heights. On an earthlike planet: a jungle has 0.8 bird calls a second by day,
+      and 2.2 cricket and 0.4 frog calls by night; the ice has three times a meadow's wind and nothing
+      else; a coast has the surf; the region view has none of the ground's life but its own realm's
+      music; orbit has orbit's.
+    - **Levels:** by the lake at night the ambience measures −44.5 dBFS (RMS). A phrase rendered alone
+      measures −43 to −45, its peaks under 0.04 of full scale, so the music sits level with the ambience.
+      Eighteen phrases started together peak at 0.13: nothing clips.
+    - **Pitch:** a note written as F5 (698 Hz) sounds at 696 Hz, the blown voice's own few cents flat.
+
+    These are measurements. How it sounds has not yet been judged by ear.
   - [ ] **A real atmosphere on a planet.**
-  - [ ] **Music, and ambience by biome.** The beds follow night, cold and rain; not yet what grows there.
   - [ ] **One look across the menus and panels.**
 - [ ] **G8 — Sharing.** A world or a scenario as a link (the seed and the design), a postcard (a still and
   its species' card), and a short clip of a line changing (the canvas recorded by the browser itself, no
@@ -2036,7 +2090,8 @@ deep, but hard to read and without a pull onward. In order:
   port is GPL-3.0, so pick the MIT one.
 - **Small sound effects:** ZzFX, MIT and under a kilobyte, for one-shots such as clicks, chimes and the
   codex's fanfare.
-- **Music:** Tone.js (MIT) for a generative score that follows the place and the season.
+- **Music:** Tone.js (MIT) was the candidate. The score is written on Web Audio directly (2026-12-02),
+  so it was not needed.
 - **Recordings:**
   - Kenney's audio packs are CC0: interface sounds, jingles.
   - Freesound, filtered to CC0, for ambience.

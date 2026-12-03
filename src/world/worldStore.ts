@@ -907,9 +907,11 @@ export const useWorldUi = create<WorldUi>((set, get) => ({
 
 // the options screen changes these too: follow the settings (volume straight to the mixers)
 SOUND.setVolume(useSettings.getState().audio.volume);
+SOUND.setMusic(useSettings.getState().audio.music);
 NARRATOR.setVolume(useSettings.getState().audio.volume);
 useSettings.subscribe((s) => {
   SOUND.setVolume(s.audio.volume);
+  SOUND.setMusic(s.audio.music);
   NARRATOR.setVolume(s.audio.volume);
   const ui = useWorldUi.getState();
   if (ui.sound !== s.audio.sound) ui.setSound(s.audio.sound);

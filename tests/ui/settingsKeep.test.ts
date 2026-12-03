@@ -45,7 +45,7 @@ describe('settings kept in the browser', () => {
   });
 
   it('safe mode draws the least, whatever is kept — and leaves what is kept as it found it', () => {
-    const mine = { ...DEFAULT_SETTINGS, graphics: { preset: 'medium' as const, ...PRESETS.medium, auto: false }, audio: { sound: true, volume: 0.4, narration: false } };
+    const mine = { ...DEFAULT_SETTINGS, graphics: { preset: 'medium' as const, ...PRESETS.medium, auto: false }, audio: { sound: true, volume: 0.4, music: 0.25, narration: false } };
     kept.set(SETTINGS_KEY, JSON.stringify(mine));
     const before = kept.get(SETTINGS_KEY);
     const safe = createSettingsStore(true);

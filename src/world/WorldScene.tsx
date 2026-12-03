@@ -20,7 +20,8 @@ import { Nests } from './Nests';
 import { Ambient } from './Ambient';
 import { FOLIAGE_CUT } from './foliage';
 import { Precipitation, WEATHER_LOOK, setPrecipDaylight, updateWeatherLook } from './Weather';
-import { airAt, WATCHED } from './precip';
+import { LOOKED } from './precip';
+import { heardAt, listen, makeEar } from './soundscape';
 import { Director } from './Director';
 import { Actor, Carcass, castBody, useSkinScheduler } from './Actors';
 import { admit, type Near } from './admit';
@@ -144,27 +145,31 @@ function valleyLook(w: World, dt: number): void {
 }
 
 /**
- * Keeps the audio listener on the camera and the ambience in step with the day and the season (a valley's
- * and a planet's alike).
+ * Keeps the audio listener on the camera, and the ambience and the score in step with the place the camera
+ * looks at: what grows there, its day and its season (a valley's and a planet's alike).
  */
 export function SoundDriver(): null {
   const camera = useThree((s) => s.camera);
+  const controls = useThree((s) => s.controls) as unknown as { target: THREE.Vector3 } | null;
   const fwd = useMemo(() => new THREE.Vector3(), []);
+  const ear = useMemo(makeEar, []);
   // suspend the ambience (wind and rain beds) when the World is left — it played on in the breeder —
   // and resume it on return if the sound is still switched on
   useEffect(() => {
     worldSceneLive(true);
     return () => worldSceneLive(false);
   }, []);
-  useFrame(() => {
+  useFrame(({ clock }) => {
     if (!SOUND.running) return;
     const w = getWorld();
+    // the place looked at: a planet's camera says where; the valley's is its camera's own target
+    const at = LOOKED.at ?? (w.surface.kind === 'valley' && controls ? { x: controls.target.x, z: controls.target.z } : null);
+    if (!at) return;
     camera.getWorldDirection(fwd);
-    // (a planet's night and cold are those of the place looked at; high over it the camera hears none of
-    // the ground's rain or life)
-    const air = airAt(w, WATCHED.cell);
-    const near = WEATHER_LOOK.near;
-    SOUND.tick({ x: camera.position.x, y: camera.position.y, z: camera.position.z, fx: fwd.x, fy: fwd.y, fz: fwd.z }, air.night, air.cold, WEATHER_LOOK.snow ? 0 : WEATHER_LOOK.rain * near, near);
+    // (what grows round the place is read again only as the place moves; its night, cold and season are its
+    // own; high over a planet the camera hears none of the ground's rain or life)
+    const heard = heardAt(w, at, listen(ear, w.surface, at, clock.elapsedTime), { rain: WEATHER_LOOK.rain, snow: WEATHER_LOOK.snow, near: WEATHER_LOOK.near, orbit: LOOKED.orbit });
+    SOUND.tick({ x: camera.position.x, y: camera.position.y, z: camera.position.z, fx: fwd.x, fy: fwd.y, fz: fwd.z }, heard, w.seed);
   });
   return null;
 }

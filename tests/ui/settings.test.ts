@@ -5,13 +5,17 @@ describe('settings', () => {
   it('whatever was stored comes back as valid options: missing fields default, numbers clamp to a choice', () => {
     expect(sanitize(null)).toEqual(DEFAULT_SETTINGS);
     expect(sanitize('nonsense')).toEqual(DEFAULT_SETTINGS);
-    const s = sanitize({ graphics: { renderScale: 9, shadows: 'yes', vegetation: 0.6, creatureDetail: 'ultra' }, audio: { volume: -3, sound: true }, gameplay: { autosaveMinutes: 4 } });
+    const s = sanitize({ graphics: { renderScale: 9, shadows: 'yes', vegetation: 0.6, creatureDetail: 'ultra' }, audio: { volume: -3, sound: true, music: 7 }, gameplay: { autosaveMinutes: 4 } });
     expect(s.graphics.renderScale).toBe(2); // clamped to the largest choice
     expect(s.graphics.shadows).toBe(DEFAULT_SETTINGS.graphics.shadows); // not a boolean: the default
     expect(s.graphics.vegetation).toBe(0.5); // the nearest choice
     expect(s.graphics.creatureDetail).toBe(DEFAULT_SETTINGS.graphics.creatureDetail);
     expect(s.audio.volume).toBe(0);
     expect(s.audio.sound).toBe(true);
+    expect(s.audio.music).toBe(1);
+    // (options kept before there was music: it plays at its default, and the rest are as they were)
+    expect(sanitize({ audio: { sound: true, volume: 0.4, narration: true } }).audio).toEqual({ sound: true, volume: 0.4, music: DEFAULT_SETTINGS.audio.music, narration: true });
+    expect(sanitize({ audio: { music: 0 } }).audio.music).toBe(0);
     expect(s.gameplay.autosaveMinutes).toBe(5);
     // a round trip through storage changes nothing
     expect(sanitize(JSON.parse(JSON.stringify(s)))).toEqual(s);
