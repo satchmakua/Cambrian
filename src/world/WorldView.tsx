@@ -25,6 +25,7 @@ import { inAdoptedLine } from '../sim/evolution';
 import { setRain, setSea, setWarmth, startEvent } from '../sim/levers';
 import { howItDiffers } from '../sim/lineage';
 import { usePortrait } from '../viewer/portrait';
+import type { MouthVariant } from '../viewer/partStyles';
 import { DrawnWhole, KeepPrograms, WarmShaders } from '../viewer/programs';
 import { MeasureFrames } from '../viewer/FramePace';
 import { WORLD_SMOOTH_MS, type StageStatus } from '../viewer/pace';
@@ -95,6 +96,12 @@ function clock(phase: number): string {
 function capital(s: string): string {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
+
+/** Each mouth style as the creature card names it (the grazing one is called "herbivore" in the code). */
+const MOUTH_WORD: Record<MouthVariant, string> = {
+  herbivore: 'grazing mouth', maw: 'toothed maw', fanged: 'fangs', beak: 'beak', mandibles: 'mandibles',
+  sucker: 'sucker', lamprey: 'rasping rings', baleen: 'baleen', proboscis: 'proboscis', trunk: 'trunk',
+};
 
 /**
  * "a rodent", "an ungulate"
@@ -212,7 +219,9 @@ export function WorldView({ founder, lineageRoot = null, onExit, onAdopt, onMenu
   // the release card: how many of the creature being bred to let go, and where
   const [releasing, setReleasing] = useState(false);
   const [releaseN, setReleaseN] = useState(6);
-  // (the species the breeder's line was bred from, if its first creature was taken home from here)
+  // (the species the breeder's line was bred from, if its first creature was taken home from here: read again
+  // on every snapshot, the world being the store's)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   const bredFrom = useMemo(() => (lineageRoot ? bredFromHere(getWorld(), lineageRoot) : null), [lineageRoot, snap?.time]);
   // (the guided game's release made: its card has done its work)
   const guideStep = useGuide((s) => s.run?.step);
@@ -278,7 +287,10 @@ export function WorldView({ founder, lineageRoot = null, onExit, onAdopt, onMenu
   const epoch = useWorldUi((s) => s.epoch);
   useEffect(() => setCard(null), [epoch]);
   // a valley or a planet (each world put in place remounts this screen, with its epoch)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   const planet = useMemo(() => isPlanet(getWorld()), [epoch]);
+  // (what the words on the bar call it)
+  const home = planet ? 'world' : 'valley';
   // on a planet: where each species lives, drawn on the globe (planet/Ranges.tsx), and its spread replayed
   const ranges = useWorldUi((s) => s.ranges);
   const rangeOf = useWorldUi((s) => s.rangeOf);
@@ -420,13 +432,15 @@ export function WorldView({ founder, lineageRoot = null, onExit, onAdopt, onMenu
     const news = recent.map((m) => ({ key: `${m.found.id}:${m.found.t}`, title: discoveryById(m.found.id)?.title ?? m.found.id, text: m.found.text, gained: m.gained, first: m.first, id: m.found.species }));
     if (older.length) news.unshift({ key: `older:${w.time}`, title: older.length === 1 ? discoveryById(older[0].found.id)?.title ?? 'A discovery' : `${older.length} discoveries`, text: older.length === 1 ? older[0].found.text : someOf(older.map((m) => discoveryById(m.found.id)?.title ?? m.found.id)), gained: older.reduce((n, m) => n + m.gained, 0), first: older.some((m) => m.first), id: undefined });
     setFoundNews((l) => [...l, ...news].slice(-3));
-  }, [snap?.found]);
+  }, [snap?.found, holdsMoment]);
   useEffect(() => {
     if (foundNews.length === 0) return;
     const t = setTimeout(() => setFoundNews((l) => l.slice(1)), 15000);
     return () => clearTimeout(t);
   }, [foundNews]);
   // a weekly challenge's result, once its goal is won or lost: a code to compare, kept in the profile
+  // (read from the store again when the world is replaced)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   const challenge = useMemo(() => worldSetup().challenge ?? null, [epoch]);
   const result = useMemo(() => {
     const sc = snap?.scenario;
@@ -435,6 +449,9 @@ export function WorldView({ founder, lineageRoot = null, onExit, onAdopt, onMenu
     // (the day it was decided: the journal says when, while it still holds the line)
     const told = [...w.events].reverse().find((e) => e.kind === 'goal');
     return resultCode({ week: challenge, scenario: w.scenario!.id, won: sc.status === 'won', day: dayNumber(told?.t ?? w.time), found: snap.found.length });
+    // (made once, when the goal is decided: the discoveries counted are those made by then, and a later one
+    // must not change a code already recorded)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [challenge, snap?.scenario?.status]);
   useEffect(() => {
     if (result) useProfile.getState().record(result);
@@ -608,7 +625,7 @@ export function WorldView({ founder, lineageRoot = null, onExit, onAdopt, onMenu
         </nav>
         {snap && (
           <div className="clock">
-            <b title={`a year ${snap.hemispheres ? 'on the planet' : 'in the valley'} is ${YEAR_DAYS} days, three to a season`}>Year {snap.year}</b> <span className="day">day {snap.day}</span> <span className="season">{snap.hemispheres ? <span title="the seasons are half a year apart north and south of the equator">{snap.hemispheres.north} in the north, {snap.hemispheres.south} in the south</span> : snap.season}{snap.dry > 0 && <span className="dry" title="a dry year: fewer showers, and the grass and the fruit come back slower"> · {snap.dry > 0.8 ? 'drought' : 'dry year'}</span>}</span>{snap.weather && <span className="weather">{snap.weather === 'overcast' ? '☁' : snap.weather.includes('snow') ? '❄' : '☂'} {snap.weather}</span>} <span>{clock(snap.phase)}</span> <span className="sky">{snap.night ? '☾ night' : '☀ day'}</span>
+            <b title={`a year ${snap.hemispheres ? 'on the planet' : 'in the valley'} is ${YEAR_DAYS} days, three to a season`}>Year {snap.year}</b> <span className="day">day {snap.day}</span> <span className="season">{snap.hemispheres ? <span className="hemi" title="the seasons are half a year apart north and south of the equator">{capital(snap.hemispheres.north)} in the north, {snap.hemispheres.south} in the south</span> : snap.season}{snap.dry > 0 && <span className="dry" title="a dry year: fewer showers, and the grass and the fruit come back slower"> · {snap.dry > 0.8 ? 'drought' : 'dry year'}</span>}</span>{snap.weather && <span className="weather">{snap.weather === 'overcast' ? '☁' : snap.weather.includes('snow') ? '❄' : '☂'} {snap.weather}</span>} <span>{clock(snap.phase)}</span> <span className="sky">{snap.night ? '☾ night' : '☀ day'}</span>
           </div>
         )}
         <div className="transport">
@@ -634,7 +651,7 @@ export function WorldView({ founder, lineageRoot = null, onExit, onAdopt, onMenu
               ◍ ranges
             </button>
           )}
-          <Menu label="+ release" title="release new animals into the valley" guide="release">
+          <Menu label="+ release" title={`release new animals into the ${home}`} guide="release">
             <button onClick={() => setReleasing(true)} data-guide="release" title="release the creature you're breeding: as many as you like, where you click">{bredFrom ? `your line, bred from ${bredFrom.name}…` : 'your creature…'}</button>
             <button onClick={() => releaseGenome(strangerGenome((Date.now() * 2654435761) >>> 0), 6)} title="release six of a random new species">six strangers</button>
           </Menu>
@@ -643,7 +660,7 @@ export function WorldView({ founder, lineageRoot = null, onExit, onAdopt, onMenu
               <span className="menu-sub">the age</span>
               <span className="menu-dial">
                 {[-1, -0.5, 0, 0.5, 1].map((x) => (
-                  <button key={x} className={snap.levers.warmth === x ? 'active' : ''} onClick={() => godAct((w) => setWarmth(w, x))} title={x === 0 ? 'the valley’s own climate' : x < 0 ? 'a colder age' : 'a warmer age'}>
+                  <button key={x} className={snap.levers.warmth === x ? 'active' : ''} onClick={() => godAct((w) => setWarmth(w, x))} title={x === 0 ? `the ${home}’s own climate` : x === -1 ? 'a much colder age: hard winters, and less grass and fruit' : x < 0 ? 'a colder age: the winters bite' : x === 1 ? 'a much warmer age: mild winters, and more grass and fruit' : 'a warmer age: the winters soften'}>
                     {x === -1 ? '❄❄' : x === -0.5 ? '❄' : x === 0 ? '·' : x === 0.5 ? '☀' : '☀☀'}
                   </button>
                 ))}
@@ -651,7 +668,7 @@ export function WorldView({ founder, lineageRoot = null, onExit, onAdopt, onMenu
               <span className="menu-sub">the rains</span>
               <span className="menu-dial">
                 {[0.5, 0.75, 1, 1.25, 1.5].map((x) => (
-                  <button key={x} className={snap.levers.rain === x ? 'active' : ''} onClick={() => godAct((w) => setRain(w, x))} title={x === 1 ? 'the valley’s own rains' : x < 1 ? 'a drier valley' : 'a wetter valley'}>
+                  <button key={x} className={snap.levers.rain === x ? 'active' : ''} onClick={() => godAct((w) => setRain(w, x))} title={x === 1 ? `the ${home}’s own rains` : `${x < 1 ? 'a drier' : 'a wetter'} ${home}: the grass comes back ${x === 0.5 ? 'at half the pace' : x === 0.75 ? 'a quarter slower' : x === 1.25 ? 'a quarter faster' : 'half as fast again'}`}>
                     {x}×
                   </button>
                 ))}
@@ -675,18 +692,18 @@ export function WorldView({ founder, lineageRoot = null, onExit, onAdopt, onMenu
             </Menu>
           )}
           {god?.on && (
-            <Menu label="⚡ god" title="god mode: the valley is yours to change (every act is told in the journal)">
+            <Menu label="⚡ god" title={`god mode: the ${home} is yours to change (every act is told in the journal)`}>
               <button onClick={() => godAct(bloom)} title="the lake as rich as it can be">algae bloom</button>
               <button onClick={() => godAct(glut)} title="every bush and tree in full fruit">fruit glut</button>
               <button onClick={() => godAct((w) => forceWeather(w, 'rain'))} title="a shower, now, for half a day">rain now</button>
               <button onClick={() => godAct((w) => forceWeather(w, 'drought'))} title="a dry spell, now, for three days">drought now</button>
-              <button onClick={() => godAct((w) => setImmigration(w, !w.god.immigration))} title="whether founding stocks lost from the valley wander back in">
-                {god.immigration ? 'close the valley' : 'open the valley'}
+              <button onClick={() => godAct((w) => setImmigration(w, !w.god.immigration))} title={`whether founding stocks lost from the ${home} wander back in`}>
+                {god.immigration ? `close the ${home}` : `open the ${home}`}
               </button>
               <span className="menu-sub">births mutated</span>
               <span className="menu-dial">
                 {MUTATION_DIAL.map((x) => (
-                  <button key={x} className={god.mutation === x ? 'active' : ''} onClick={() => godAct((w) => setMutation(w, x))} title={x === 1 ? "the valley's own rate" : `${x}× the valley's own rate`}>
+                  <button key={x} className={god.mutation === x ? 'active' : ''} onClick={() => godAct((w) => setMutation(w, x))} title={x === 1 ? `the ${home}’s own rate` : `${x}× the ${home}’s own rate`}>
                     {x === 0.5 ? '½' : x}×
                   </button>
                 ))}
@@ -816,7 +833,7 @@ export function WorldView({ founder, lineageRoot = null, onExit, onAdopt, onMenu
             <button onClick={() => { setReleasing(false); setPlacing(null); }} title="close">✕</button>
           </div>
           <p className="doing">
-            {bredFrom ? 'It joins the valley as a species of its own, a branch of the one it was bred from.' : 'It joins the valley as a species of its own.'}
+            {bredFrom ? `It joins the ${home} as a species of its own, a branch of the one it was bred from.` : `It joins the ${home} as a species of its own.`}
           </p>
           <div className="release-row">
             <span className="cast-n">
@@ -1001,7 +1018,7 @@ export function WorldView({ founder, lineageRoot = null, onExit, onAdopt, onMenu
           <Bar label="rested" v={1 - sel.fatigue} color="#7f9be0" />
           <Bar label="age" v={sel.age} color="#9a9a9a" />
           <dl className="kv">
-            <dt>diet</dt><dd>{sel.traits.diet} ({sel.traits.mouth})</dd>
+            <dt>diet</dt><dd>{sel.traits.diet}, {MOUTH_WORD[sel.traits.mouth]}</dd>
             <dt>moves</dt><dd>{sel.traits.locomotion}{sel.traits.flies ? ' + flight' : ''}, {sel.traits.habitat}</dd>
             <dt>speed</dt><dd>{sel.traits.speed.toFixed(1)} / {sel.traits.sprint.toFixed(1)} bu/s</dd>
             <dt>vision</dt><dd>{sel.traits.vision.toFixed(0)} bu{sel.traits.nocturnal ? ', nocturnal' : ''}</dd>
@@ -1035,7 +1052,7 @@ export function WorldView({ founder, lineageRoot = null, onExit, onAdopt, onMenu
               <button onClick={() => setPlacing({ kind: 'carry', id: sel.id })} className={placing?.kind === 'carry' ? 'active' : ''} title="pick it up: click the ground to set it down">carry</button>
               <button onClick={() => onSel(makeBreed)} title="breed now, with the nearest grown one of its kind">breed</button>
               <button onClick={() => onSel(smite)} title="struck dead where it stands">smite</button>
-              <button onClick={() => onSel(cull)} title="taken out of the valley, no carcass">cull</button>
+              <button onClick={() => onSel(cull)} title="taken out of the world, no carcass">cull</button>
             </div>
           )}
         </aside>

@@ -174,9 +174,12 @@ export function OffspringThumb({ genome, slot, track, onDrawn }: { genome: Genom
   const c = framing.center;
   return createPortal(
     <>
+      {/* (the hero stage's own lights, so a pick looks on the stage as it did in its slot) */}
       <StudioEnvironment />
       <hemisphereLight args={['#cfe0ff', '#2a2620', 0.55]} />
-      <directionalLight position={[framing.size, framing.size * 1.6, framing.size]} intensity={1.1} />
+      <ambientLight intensity={0.22} />
+      <directionalLight position={[framing.size * 1.2, framing.size * 1.8, framing.size]} intensity={1.15} />
+      <directionalLight position={[-framing.size, framing.size * 0.6, -framing.size * 0.8]} intensity={0.35} color="#a7c0ff" />
       <group position={[-c[0], -c[1], -c[2]]}>
         <CreatureMesh phenotype={phenotype} skinMode={smooth ? 'hybrid' : 'capsules'} quality="low" />
       </group>

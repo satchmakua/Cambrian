@@ -13,6 +13,7 @@ import * as THREE from 'three';
 import { cubeToSphere, FACE_COUNT } from '../../sim/sphere';
 import { heightOn, levelOn, moistOn, rainOn, tempOn, type PlanetGround } from '../../sim/planetGround';
 import { BIOME_COLOUR } from '../../sim/palette';
+import { AIR, AIR_PARS, airInto, withAir } from '../../viewer/airShader';
 
 // the ground's colours: the one palette (sim/palette.ts), the camouflage's own; and the water's
 const B = Object.fromEntries(Object.entries(BIOME_COLOUR).map(([b, c]) => [b, new THREE.Color(c)])) as Record<keyof typeof BIOME_COLOUR, THREE.Color>;
@@ -135,9 +136,11 @@ vec3 groundColour(float h, float L, float up, float m, float T, float P, float y
         '#include <color_fragment>',
         '#include <color_fragment>\n  vec3 rU = normalize(vOP);\n  diffuseColor.rgb = groundColour(vH, vL, dot(normalize(vON), rU), vM, vT, vP, rU.y);',
       );
+    // (seen through the air: viewer/airShader.ts)
+    airInto(shader, 4);
   };
   // (one program for every relief: three would otherwise reuse the first relief's compiled shader)
-  m.customProgramCacheKey = () => `planet-ground-seasons-sea-${k.toFixed(4)}`;
+  m.customProgramCacheKey = () => `planet-ground-seasons-sea-air-${k.toFixed(4)}`;
   return m;
 }
 
@@ -259,12 +262,58 @@ export function freshWaterGeometry(s: PlanetGround, n: number): THREE.BufferGeom
 }
 
 /**
- * The lakes' and rivers' water: the sea's, a shade greener.
+ * The lakes' and rivers' water: the sea's, a shade greener, mirroring the sky as the sea does, seen through
+ * the air.
  *
  * @returns The material.
  */
 export function freshWaterMaterial(): THREE.MeshStandardMaterial {
-  return new THREE.MeshStandardMaterial({ color: C.fresh, roughness: 0.14, metalness: 0, transparent: true, opacity: 0.88, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+  const m = new THREE.MeshStandardMaterial({ color: C.fresh, roughness: 0.14, metalness: 0, transparent: true, opacity: 0.88, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+  return withAir(mirrorSky(m, 'planet-fresh-sky'), 3);
+}
+
+/**
+ * The sea's material: the cube-sphere's own colours (the valley's lake's water, pack ice where it is cold),
+ * glossy, a little see-through, mirroring the sky, seen through the air. It writes its depth, so the sky (drawn
+ * after it) never lays the air over it a second time where its floor lies farther off than the sky's shell.
+ *
+ * @returns The material.
+ */
+export function seaMaterial(): THREE.MeshStandardMaterial {
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.16, metalness: 0, transparent: true, opacity: 0.86 });
+  return withAir(mirrorSky(m, 'planet-sea-sky'), 4);
+}
+
+/**
+ * Make a water mirror the sky, more of it the more glancing the look (Fresnel's law): the air's own light
+ * along the reflected ray (airShader.ts `airMirror`), summed at each vertex, so far water pales toward the
+ * horizon as a real sea does. (The air's sums and uniforms come with `withAir`, given after this.)
+ *
+ * @param m - The water's material.
+ * @param key - Its program's cache key.
+ * @returns The same material.
+ */
+function mirrorSky(m: THREE.MeshStandardMaterial, key: string): THREE.MeshStandardMaterial {
+  m.onBeforeCompile = (shader) => {
+    const vary = '#include <common>\nvarying vec3 vSeaSky;\nvarying float vSeaF;';
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', vary).replace(
+      '#include <fog_vertex>',
+      `#include <fog_vertex>
+  vSeaSky = vec3(0.0);
+  vSeaF = 0.0;
+  if (uAirOn > 0.5) {
+    vec3 sp = (modelMatrix * vec4(transformed, 1.0)).xyz;
+    float f;
+    vSeaSky = airMirror(sp, normalize(sp - cameraPosition), f);
+    vSeaF = f;
+  }`,
+    );
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', vary)
+      .replace('#include <tonemapping_fragment>', '  gl_FragColor = vec4(mix(gl_FragColor.rgb, vSeaSky, vSeaF), mix(gl_FragColor.a, 1.0, vSeaF));\n#include <tonemapping_fragment>');
+  };
+  m.customProgramCacheKey = () => key;
+  return m;
 }
 
 /** the most fronts the clouds are drawn from at once */
@@ -273,7 +322,8 @@ export const MOST_FRONTS = 64;
 /**
  * The clouds: a shell some way above the highest ground, drawn from the simulation's own weather fronts
  * (planetSeasons.ts), so the overcast seen from orbit is the rain on the ground; broken up by noise, lit on
- * the day side, dark on the night side. Its fronts are set each frame (`setFronts`).
+ * the day side, dark on the night side, and seen through the air over them. Its fronts are set each frame
+ * (`setFronts`).
  *
  * @returns The material.
  */
@@ -284,13 +334,23 @@ export function cloudMaterial(): THREE.ShaderMaterial {
       uS: { value: new Float32Array(MOST_FRONTS) },
       uN: { value: 0 },
       uSun: { value: new THREE.Vector3(1, 0, 0) },
+      ...AIR,
     },
-    vertexShader: `varying vec3 vP;
+    vertexShader: `${AIR_PARS}
+varying vec3 vP;
+varying vec3 vAirT;
+varying vec3 vAirIn;
 void main() {
   vP = position;
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  vec4 w = modelMatrix * vec4(position, 1.0);
+  vAirT = vec3(1.0);
+  vAirIn = vec3(0.0);
+  if (uAirOn > 0.5) vAirT = airBetween(cameraPosition, w.xyz, 3, vAirIn);
+  gl_Position = projectionMatrix * viewMatrix * w;
 }`,
     fragmentShader: `uniform vec4 uF[${MOST_FRONTS}];
+varying vec3 vAirT;
+varying vec3 vAirIn;
 uniform float uS[${MOST_FRONTS}];
 uniform int uN;
 uniform vec3 uSun;
@@ -318,8 +378,11 @@ void main() {
   float n = 0.6 * vnoise(p * 11.0) + 0.4 * vnoise(p * 29.0);
   float dense = smoothstep(0.3, 0.85, sum * 1.3 * (0.5 + 0.9 * n));
   float lit = smoothstep(-0.12, 0.3, dot(p, uSun));
-  vec3 col = mix(vec3(0.03, 0.035, 0.05), vec3(0.9, 0.91, 0.93), lit);
-  gl_FragColor = vec4(col, dense * 0.82);
+  // (light, not a screen colour: tone-mapped as the ground under it is)
+  vec3 col = mix(vec3(0.006, 0.007, 0.011), vec3(1.5, 1.52, 1.57), lit);
+  gl_FragColor = vec4(col * vAirT + vAirIn, dense * 0.82);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
 }`,
     transparent: true,
     depthWrite: false,

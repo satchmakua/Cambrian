@@ -155,6 +155,18 @@ body,
   cursor: pointer;
 }
 
+/* (the Studio's pose and gait picker, dressed as the breeder's kind filter) */
+.motion-pick {
+  background: #171a21;
+  color: var(--fg);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 5px 8px;
+  font-size: 12px;
+  text-transform: capitalize;
+  cursor: pointer;
+}
+
 .hud .modes {
   display: flex;
   align-items: center;
@@ -397,6 +409,14 @@ body,
 .pressures-run button:disabled {
   opacity: 0.55;
   cursor: default;
+}
+
+.pressures-said {
+  margin: 0;
+  min-height: 1.4em;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--muted);
 }
 
 /* --- share bar --- */
@@ -1633,15 +1653,17 @@ body,
   color: var(--accent);
 }
 
+/* (over the scene, not a panel: a bright sky or snow sits behind it, so the shadow is a halo and the grey
+   lighter than the panels' own muted grey) */
 .world .clock {
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
   font-size: 13px;
-  text-shadow: 0 1px 3px #000;
+  text-shadow: 0 0 4px #000, 0 1px 2px #000;
 }
 
 .world .clock span {
-  color: var(--muted);
+  color: #c3c8d2;
   margin-left: 6px;
 }
 
@@ -1979,6 +2001,13 @@ body,
 .clock .season {
   text-transform: capitalize;
   color: var(--accent);
+}
+
+/* (a planet's two seasons are a phrase: only its first word is capitalised) */
+.clock .season .hemi {
+  text-transform: none;
+  color: inherit;
+  margin-left: 0;
 }
 
 .clock .weather {

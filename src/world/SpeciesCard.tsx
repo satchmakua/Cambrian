@@ -224,6 +224,7 @@ export function SpeciesCard({ id, at, onClose, onPick, onFollow, onBoost, onAdop
   // (moved and folded at will, like the census)
   const panel = usePanel('species-card');
   // (read again on every snapshot of the world: `at` is its clock)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   const p = useMemo(() => speciesProfile(getWorld(), id), [id, at]);
   const changed = (p?.differs.length ?? 0) > 0;
   const now = usePortrait(p?.now, true);

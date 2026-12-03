@@ -20,6 +20,7 @@ import { coatAccent, coatBelly, coatDapple, coatMain, coatPattern } from './pale
 import type { FaceMask, HeadMask } from './face';
 import type { Palette, Covering, CoveringType, PatternType } from '../engine/genome';
 import { getQuality, useSettings } from '../ui/settings';
+import { airInto } from './airShader';
 
 const COVERING_INDEX: Record<CoveringType, number> = {
   skin: 0,
@@ -678,6 +679,9 @@ export function makeCreatureMaterial(
           if (uCover == 7) totalEmissiveRadiance += uMain * ((0.1 + 0.3 * pow(1.0 - ndv, 2.0)) * (uCut > 0.5 ? 0.85 + 0.3 * gFacet : 0.55 + 0.9 * gFacet) + (uCut > 0.5 ? 0.12 : 0.1) * gSeam) * noMouth * mix(0.3, 1.0, vAO);
         }`,
       );
+    // on a planet, seen through its air like the ground round it (off a planet it does nothing): two points
+    // a vertex, as a body is small against the haze's own changes
+    airInto(shader, 2);
   };
 
   return mat;

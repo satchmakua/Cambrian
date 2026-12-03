@@ -1,8 +1,8 @@
 /**
- * Share / import (DESIGN §7): shows the current creature's `CAM1:` string. Copy it to
+ * Share / import (DESIGN §7): shows the current creature's `CAM2:` string. Copy it to
  * share; paste a different one and hit Load to regrow someone else's beast exactly.
  */
-import { type ReactElement, useEffect, useState } from 'react';
+import { type ReactElement, useEffect, useRef, useState } from 'react';
 import { encodeGenome } from '../engine/share';
 import type { Genome } from '../engine/genome';
 
@@ -35,10 +35,13 @@ export function ShareBar({
     }
   };
 
-  // resync when the creature changes (promote / select / new / import)
+  // resync when the creature changes (promote / select / new / import); a load's own "Loaded" outlives the
+  // change it caused
+  const loaded = useRef(false);
   useEffect(() => {
     setText(encodeGenome(genome));
-    setStatus(null);
+    if (loaded.current) loaded.current = false;
+    else setStatus(null);
   }, [genome]);
 
   const copy = async () => {
@@ -52,9 +55,11 @@ export function ShareBar({
 
   const load = () => {
     try {
+      loaded.current = true;
       onImport(text);
       setStatus('Loaded ✓');
     } catch (e) {
+      loaded.current = false;
       setStatus((e as Error).message);
     }
   };

@@ -25,6 +25,7 @@ import { Trees } from './Trees';
 import { GROUND_DRAWN } from './GroundChunks';
 import { Ranges } from './Ranges';
 import { PRECIP_SEEN, WEATHER_LOOK } from '../Weather';
+import { AIR } from '../../viewer/airShader';
 
 /** A planet's 3D scene: its ground, sea, sky, plants and creatures, under the globe camera. */
 export function PlanetScene(): ReactElement {
@@ -35,6 +36,9 @@ export function PlanetScene(): ReactElement {
     if (w !== world) setWorld(w);
   });
   const S = world.surface as PlanetSurface;
+  const gl = useThree((s) => s.gl);
+  const scene = useThree((s) => s.scene);
+  const camera = useThree((s) => s.camera);
   // (every coat countershaded against the planet's up, not the world's +Y: see setRadialUp)
   useEffect(() => {
     setRadialUp(true);
@@ -50,7 +54,11 @@ export function PlanetScene(): ReactElement {
       checksum: S.ground.bake.checksum,
       // (the weather the camera is in, and the rain and snow drawn round it)
       weather: WEATHER_LOOK,
+      // (the air's uniforms, for trying its strengths live)
+      air: AIR,
       precip: PRECIP_SEEN,
+      // (the renderer, scene and camera, for timing what a frame's parts cost)
+      three: { gl, scene, camera },
       // (dev: the sea moved to `bu` at once, its lever set the way it went — for shots of a coast)
       seaTo: (bu: number) =>
         useWorldUi.getState().godAct((w) => {
@@ -60,7 +68,7 @@ export function PlanetScene(): ReactElement {
           return true;
         }),
     };
-  }, [S]);
+  }, [S, gl, scene, camera]);
   return (
     <>
       <SimDriver />

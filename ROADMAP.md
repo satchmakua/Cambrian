@@ -1444,8 +1444,9 @@ and their bodies came apart: the ursids went from 32 body nodes to as many as 74
        the cloud shell fills the screen. Following the felid at the ground it drops to 16–18: its fur, the
        cost step 4 found. The broadleaves of the temperate lands turn gold as their hemisphere cools and
        stand bare through its winter.
-     - **Not yet.** The atmosphere is still step 1's shell (not single scattering), and plants have no
-       impostors. (Rain and snow near the camera came with Phase 7's G7.)
+     - **Not yet.** Plants have no impostors; since Phase 7's G7 the far ones are drawn in a coarser shape
+       and those round the curve not at all. (Rain and snow near the camera, and the air's scattering, came
+       with G7.)
   7. [x] **Regional immigration, sea level as a lever**, saves, and **a planet designer for every game**: its
      planet types as presets (earthlike, archipelago, one great continent, desert world, ice world,
      hothouse, highlands), each a set of sliders that can be moved on from: size, land, relief,
@@ -1513,8 +1514,8 @@ and their bodies came apart: the ursids went from 32 body nodes to as many as 74
        loaded, regional immigration, the sea lever, the planet scenarios and the lands. The lab has the new
        shallow-seas slider. The build holds no lab code, and the bake worker is a chunk of its own.
      - **Not yet.** The bake is not cached beside the save: a planet is made again on each load, 1.2–1.5 s
-       in a worker. The atmosphere's scattering and plant impostors are still to come (rain and snow near the
-       camera came with Phase 7's G7). The branch is merged into main (2026-11-22).
+       in a worker. Plant impostors are still to come (rain and snow near the camera, and the air's
+       scattering, came with Phase 7's G7). The branch is merged into main (2026-11-22).
 
   The flat valley stays as a mode, so its saves still play.
 
@@ -2079,7 +2080,98 @@ deep, but hard to read and without a pull onward. In order:
     - **Pitch:** a note written as F5 (698 Hz) sounds at 696 Hz, the blown voice's own few cents flat.
 
     These are measurements. How it sounds has not yet been judged by ear.
-  - [ ] **A real atmosphere on a planet.**
+  - [x] **A real atmosphere on a planet (2026-12-02).** The sky was a shell coloured by a few blends, and
+    nothing under it was seen through any air.
+    - **The air is a gas and a haze** (`scattering.ts`), each thinning with height and gone at the air's top.
+      The gas scatters blue most, in Earth's own ratio. The haze is grey and throws its light forward, so the
+      sky glows round the sun. A wet or warm planet is hazier (up to twice), a cold, dry one clearer.
+    - **It is thinner than Earth's:** a blue optical depth of 0.055 straight up, a fifth of Earth's. Near the
+      ground about a sixth of the blue is lost over 40 bu and a quarter over 80. The creatures stay clear, and
+      the far ground goes blue.
+    - **The sky** is one shell drawn from inside, summed along each pixel's ray: deep blue overhead, paler
+      toward the horizon, a glow round the sun, and the sun's and the moon's discs. The stars show through as
+      much as the air lets them, so none by day.
+    - **Everything under the air wears it.** The ground, the waters, the clouds, the plants and the creatures
+      take the same sums at each vertex (`airShader.ts`). The far ground fades into the sky at its horizon,
+      and from space the globe wears a thin blue veil, thickest at its edge.
+    - **Sunsets redden.** On a planet this small a low sun's light crosses too little air to colour, so the
+      sunlight's own way is counted four times over (`SUN_PATH`). The eye's way is counted as it is, so the
+      haze near the ground stays faint. The sun's light on the ground is the air's own, warm at the day's edge.
+    - **Night** is lit a little by the moon, opposite the sun: a deep blue sky over a dark ground.
+    - **The sea mirrors the sky,** more of it the more glancing the look, so far water pales toward the
+      horizon; the lakes too. The sea now writes its depth: the sky's far side lay nearer than the far sea's
+      floor, and laid the air over that sea a second time.
+    - **Under cloud** the air's light goes a flat grey. The fog that stood in for the air is now only a
+      shower's murk.
+    - **Plants are drawn only where they can be seen.** Every tree and bush on the globe went to the
+      graphics card each frame, 7.2 million vertices, most of them round the curve. A few times a second,
+      and at once when the camera has moved 3 bu, the plants the curve doesn't hide are picked
+      (`plantsSeen.ts`): those within 100 bu whole, those past it in a coarser shape. From orbit 1.4 million
+      vertices go now. The air's shader makes the exact cut at the horizon each frame.
+    - **At Low** (weather at ½ or under) each ray is summed at half its points.
+    - **Off a planet nothing changes:** the valley and the breeder draw as they did.
+    **Test:** `tests/world/scattering.test.ts`, 13; `tests/world/plantsSeen.test.ts`, 6; one more in
+    `tests/ui/settings.test.ts`:
+    - the air is whole at the sea, thins with height and is gone at its top; straight up it is as deep as
+      designed; a wet or warm planet is hazier, within bounds, and its gas the same;
+    - the depth to the top is deeper along the ground than straight up, and blocked below the horizon; the
+      table holds every height and way;
+    - the noon sun mostly gets through, bluish white; it reddens as it sets; none reaches the night side;
+    - the air between a place and itself is nothing; the far ground loses a sixth of its blue at 40 bu and a
+      quarter at 80, its red least, and gains a bluish light; the sky overhead is blue and brightest round
+      the sun; from orbit the air is a thin veil, and at night dark;
+    - the pick keeps near plants and far ones in view, leaves out those round the curve, keeps those just
+      past the horizon, honours its skip list and says when it changed; only the picked matrices and
+      colours are sent, in order;
+    - the air is summed finely above half weather.
+
+    Checked in headless Chrome:
+    - **Frame rates.** On the RTX 5070 Ti, 60 fps in every view. On the Radeon 610M, 60 fps from orbit,
+      the region and the ground, at Low and at High. Before this change, with no air, the same views ran at
+      34–58 at Low.
+    - **Looks.** From orbit, a thin blue rim and seas that brighten toward the limb. On the ground, a sky
+      darker overhead and the far sea pale toward its horizon. Toward a setting sun a golden glare, with a cool
+      sky away from it. At night a deep blue sky, the moon rising opposite the sun.
+    - **Off the planet:** the breeder, the valley and the planet lab draw as before, with no new console
+      lines.
+
+    These are stills and measurements; it has not yet been played with.
+  - [x] **Every control tried once (2026-12-02).** Each button, slider and menu on every screen was pressed
+    in headless Chrome, to find any that did nothing or said the wrong thing, as "Evolve to walk" had.
+    - **Directed evolution's Run** with every slider at zero bred thirty generations in which no young beat
+      its parent, and added thirty identical copies of the creature to the lineage. Run now waits for a
+      slider or a covering, and says so. A run adds only the generations that changed the creature, each at
+      its own generation number, and the panel says how many of them did.
+    - **The breeder's covering steer** was labelled "Skin", the name the skin-mode row beside it uses; it
+      reads "Covering".
+    - **The litter's thumbnails** were lit by two of the stage's four lights, so a pick looked darker in its
+      slot than on the stage; they have the stage's own four.
+    - **The share bar's "Loaded ✓"** was wiped in the same moment by the creature it loaded; it stays.
+    - **The climate levers' tooltips** were the same for both steps each way ("a colder age" twice); each
+      now says what its step does. On a planet the bar's menus and the release card called it "the valley"; they say "world".
+    - **On a planet the clock** read "Spring In The North, Autumn In The South"; only its first word is
+      capitalised now. The clock's grey over a bright sky is lighter, with a dark halo.
+    - **The creature card's diet** read "herbivore (herbivore)": the bracket was the mouth's style, whose
+      grazing kind is named "herbivore" in code. It reads "herbivore, grazing mouth".
+    - **The Studio** said "1 mouths"; each part is counted in the singular or plural. Its pose picker was
+      the browser's white box; it is dressed as the breeder's kind filter.
+    - **The page had no icon,** a missing file on every load; it has a trilobite, drawn inline.
+    - **Lint ran clean but for seven hook warnings.** The two that flagged a missing dependency were checked:
+      one was a callback made stable, the other is meant (a challenge's result code is fixed when its goal is
+      decided). The five others re-read the world from its store on purpose, and are marked so.
+
+    Everything else worked as its label says: the litter, a new creature, symmetry, skin and motion; Copy,
+    Load (and a broken string refused with a reason), the `.glb` export (a 386 kB glTF), the lineage and the
+    menagerie; the Studio's specimen, poses and bestiary; the World's bar, its cards, the tree of life,
+    release, passing time, the climate and the world menus, and the game menu; a planet's ranges.
+
+    **Test:** `tests/engine/pressures.test.ts` gains one (a pressure steers only when set, and with none a
+    run keeps the parent throughout); `tests/ui/directed.test.ts`, 2 (with no aim the lineage is untouched;
+    with one, only changes are added, each a step from its parent, at rising generations).
+
+    **Still slow, not broken:** on a first visit, Chrome on Windows builds each covering's shader through
+    Direct3D, one at a time, so the bestiary's thirty tiles fill over half a minute or more. Chrome keeps the
+    built shaders, so later visits are quicker.
   - [ ] **One look across the menus and panels.**
 - [ ] **G8 — Sharing.** A world or a scenario as a link (the seed and the design), a postcard (a still and
   its species' card), and a short clip of a line changing (the canvas recorded by the browser itself, no
@@ -2098,6 +2190,6 @@ deep, but hard to read and without a pull onward. In order:
   - Sonniss' yearly GDC bundles are royalty-free with no attribution; their recent licences forbid training
     AI models on them.
 - **Post-processing:** pmndrs `postprocessing` (Zlib) for bloom and anti-aliasing, as a graphics option.
-- **Atmosphere:** takram's `three-atmosphere` (MIT, Bruneton's precomputed scattering). Its current releases
-  need three r170, React 19 and R3F 9, a bump the house stack does not make lightly. The suite's core
-  package keeps a 0.1.x line for React 18 and R3F 8; which atmosphere release pairs with it is unchecked.
+- **Atmosphere:** takram's `three-atmosphere` (MIT, Bruneton's precomputed scattering) was the candidate.
+  Its current releases need three r170, React 19 and R3F 9. The air is summed in its own small module
+  instead (2026-12-02), so it was not needed.

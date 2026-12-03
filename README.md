@@ -47,7 +47,9 @@ bird's short and bright), and their faces show what they are going through: eyes
 laid back in flight, a stare on the stalk, a wince when bitten. The world's sound is that of the
 place you look at: wind and little else on ice and desert, birds and leaves in the woods, insects
 and frogs through a jungle's night, surf on a coast. Over it a few notes of music come and go, in a
-key of the world's own, darker by night and sparser in the cold. Beside its body each creature has a **temperament**,
+key of the world's own, darker by night and sparser in the cold. A planet has **air**: a blue sky that
+pales toward the horizon and reddens at sunset, far hills and water fading into it, and a thin blue rim
+seen from space. Beside its body each creature has a **temperament**,
 inherited and selected as the body is: how bold it is, how close it keeps to its kind, when it wakes, how
 far it ranges, how it keeps its young, and whether a meat-eater hunts or scavenges. A hunted kind grows
 warier, and its species card shows how far it has moved. The screens:

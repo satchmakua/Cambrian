@@ -8,6 +8,7 @@
 import { type ReactElement, useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
 import * as THREE from 'three';
+import { withAir } from '../../viewer/airShader';
 import { CreatureMesh } from '../../viewer/CreatureMesh';
 import { createRig, poseRig, SLEEP_DROP } from '../../viewer/rig';
 import { createPlant, plantFeet, type GroundFn } from '../../viewer/plant';
@@ -320,7 +321,7 @@ function Markers({ world, R, near }: { world: World; R: number; near: { current:
   const ref = useRef<THREE.InstancedMesh>(null);
   const camera = useThree((st) => st.camera);
   const geo = useMemo(() => new THREE.SphereGeometry(1, 10, 6).scale(0.5, 0.4, 0.95), []);
-  const mat = useMemo(() => new THREE.MeshLambertMaterial(), []);
+  const mat = useMemo(() => withAir(new THREE.MeshLambertMaterial(), 2), []);
   useEffect(
     () => () => {
       geo.dispose();

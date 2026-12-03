@@ -4,7 +4,7 @@
  * result (plus its path) lands in the lineage. 0 on a slider = "don't care".
  */
 import { type ReactElement, useState } from 'react';
-import type { Pressure } from '../engine/pressures';
+import { steers, type Pressure } from '../engine/pressures';
 import type { CoveringType } from '../engine/genome';
 
 // only the numeric [-1,1] axes render as sliders (coveringTarget is a separate categorical control)
@@ -35,20 +35,32 @@ export function PressurePanel({
 }: {
   pressure: Pressure;
   onChange: (patch: Partial<Pressure>) => void;
-  onRun: (generations: number) => void;
+  onRun: (generations: number) => number;
   coherence: number;
   onCoherence: (coherence: number) => void;
 }): ReactElement {
   const [gens, setGens] = useState(30);
   const [running, setRunning] = useState(false);
+  const [said, setSaid] = useState<string | null>(null);
+  const aimed = steers(pressure);
 
   const run = () => {
     setRunning(true);
+    setSaid(null);
     // let "Running…" paint before the synchronous fast-forward
     setTimeout(() => {
-      onRun(gens);
+      const changed = onRun(gens);
       setRunning(false);
+      setSaid(
+        changed === 0
+          ? `None of ${gens} generations bred anything closer. Push harder, or run longer.`
+          : `${changed} of ${gens} generations bred something closer; each is in the lineage.`,
+      );
     }, 16);
+  };
+  const change = (patch: Partial<Pressure>) => {
+    setSaid(null);
+    onChange(patch);
   };
 
   return (
@@ -91,7 +103,7 @@ export function PressurePanel({
               max={1}
               step={0.1}
               value={v}
-              onChange={(e) => onChange({ [a.key]: parseFloat(e.target.value) } as Partial<Pressure>)}
+              onChange={(e) => change({ [a.key]: parseFloat(e.target.value) } as Partial<Pressure>)}
             />
             <span className="axis-ends">
               <i>{a.lo}</i>
@@ -101,10 +113,10 @@ export function PressurePanel({
         );
       })}
       <label className="axis covering-steer">
-        <span className="axis-label">Skin{pressure.coveringTarget && <em>{pressure.coveringTarget}</em>}</span>
+        <span className="axis-label">Covering{pressure.coveringTarget && <em>{pressure.coveringTarget}</em>}</span>
         <select
           value={pressure.coveringTarget ?? ''}
-          onChange={(e) => onChange({ coveringTarget: (e.target.value || null) as CoveringType | null })}
+          onChange={(e) => change({ coveringTarget: (e.target.value || null) as CoveringType | null })}
         >
           <option value="">any</option>
           {COVERINGS.map((c) => (
@@ -125,10 +137,15 @@ export function PressurePanel({
             onChange={(e) => setGens(Math.max(1, Math.min(120, parseInt(e.target.value, 10) || 1)))}
           />
         </label>
-        <button onClick={run} disabled={running}>
+        <button
+          onClick={run}
+          disabled={running || !aimed}
+          title={aimed ? `breed ${gens} generations, keeping each time the young that comes closest` : 'move a slider or choose a covering first: with nothing to aim for, nothing would change'}
+        >
           {running ? 'Running…' : 'Run ▶'}
         </button>
       </div>
+      <p className="pressures-said">{said ?? (aimed ? '' : 'Move a slider to say what to breed toward.')}</p>
     </div>
   );
 }

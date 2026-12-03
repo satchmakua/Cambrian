@@ -9,7 +9,7 @@ import type { Genome } from '../engine/genome';
 import { randomGenome, genomeOfMorphotype, type SymmetryMode } from '../engine/random';
 import { breederLitter } from '../engine/selection';
 import { decodeGenome } from '../engine/share';
-import { runGenerations, ZERO_PRESSURE, type Pressure } from '../engine/pressures';
+import { runGenerations, steers, ZERO_PRESSURE, type Pressure } from '../engine/pressures';
 import type { LineageNode, LineageNodes } from '../engine/lineage';
 import { archiveAll, descriptorsOf, type Menagerie } from '../viewer/archive';
 import { DEFAULT_SETUP, SESSION_KEY, checkSetup, cleanName, type BreederSave, type GameSetup } from './saves';
@@ -142,13 +142,16 @@ interface AppState extends Session {
   promote: (child: Genome) => void;
   selectNode: (id: string) => void; // revisit / branch from an ancestor
   reroll: () => void;
-  importString: (s: string) => void; // CAM1: → new lineage rooted at that creature
+  importString: (s: string) => void; // CAM2: → new lineage rooted at that creature
   setSymmetryMode: (mode: SymmetryMode) => void;
   setPressure: (patch: Partial<Pressure>) => void;
   /** Live "weirdness" dial: set the current creature's structural coherence and regrow (M24). */
   setCoherence: (coherence: number) => void;
-  /** Fast-forward `generations` of directed selection; appends the path to the tree. */
-  runDirected: (generations: number) => void;
+  /**
+   * Fast-forward `generations` of directed selection and add to the tree the generations that changed the
+   * creature (a generation none of whose young beat their parent adds nothing). Returns how many did.
+   */
+  runDirected: (generations: number) => number;
   /** Pull a Menagerie cell back as a fresh parent (M14). */
   loadCell: (key: string) => void;
   /**
@@ -423,32 +426,38 @@ export const useStore = create<AppState>((set, get) => {
         return b;
       }),
 
-    runDirected: (generations) =>
-      set((state) => {
-        const start = state.nodes[state.currentId];
-        // a covering target seeds the start skin so it's reachable + held through the run
-        let rootGenome = start.genome;
-        if (state.pressure.coveringTarget) {
-          rootGenome = structuredClone(start.genome);
-          rootGenome.covering.type = state.pressure.coveringTarget;
-        }
-        const path = runGenerations(rootGenome, state.pressure, generations, seed32(), {
-          lockSymmetry: state.symmetryMode !== 'auto',
-          refs: descriptorsOf(state.menagerie), // novelty steers away from what the menagerie holds
-        });
-        // Append the chosen path (skip index 0 = the current creature) to the tree.
-        let nodes = state.nodes;
-        let counter = state.counter;
-        let parentId = state.currentId;
-        for (let i = 1; i < path.length; i++) {
-          const id = String(counter++);
-          nodes = { ...nodes, [id]: { id, genome: path[i], parentId, generation: start.generation + i } };
-          parentId = id;
-        }
-        const b = batch(nodes, parentId, counter, state.symmetryMode, state.menagerie);
-        persistSoon(b);
-        return b;
-      }),
+    runDirected: (generations) => {
+      const state = get();
+      if (!steers(state.pressure)) return 0;
+      const start = state.nodes[state.currentId];
+      // a covering target seeds the start skin so it's reachable + held through the run
+      let rootGenome = start.genome;
+      if (state.pressure.coveringTarget) {
+        rootGenome = structuredClone(start.genome);
+        rootGenome.covering.type = state.pressure.coveringTarget;
+      }
+      const path = runGenerations(rootGenome, state.pressure, generations, seed32(), {
+        lockSymmetry: state.symmetryMode !== 'auto',
+        refs: descriptorsOf(state.menagerie), // novelty steers away from what the menagerie holds
+      });
+      // Append the chosen path (skip index 0 = the current creature) to the tree. A generation that kept its
+      // parent hands on the very same genome, so it is left out: the tree shows each change once, at the
+      // generation it came in.
+      let nodes = state.nodes;
+      let counter = state.counter;
+      let parentId = state.currentId;
+      let last = start.genome;
+      for (let i = 1; i < path.length; i++) {
+        if (path[i] === last) continue;
+        const id = String(counter++);
+        nodes = { ...nodes, [id]: { id, genome: path[i], parentId, generation: start.generation + i } };
+        parentId = id;
+        last = path[i];
+      }
+      const changed = counter - state.counter;
+      if (changed > 0) commit(batch(nodes, parentId, counter, state.symmetryMode, state.menagerie));
+      return changed;
+    },
 
     loadCell: (key) => {
       const entry = get().menagerie[key];
