@@ -6,6 +6,11 @@
  * fill everywhere, and a deep blue haze in the air — so the ground and the living still show by night, as
  * the valley's do. The ground is drawn in its season where each hemisphere is, and the studio light that
  * gives the bodies their sheen is turned up the planet's up where the camera looks.
+ *
+ * Near the ground the camera is in the weather of the place it looks at (the simulation's own: its fronts
+ * over that place's climate): rain or snow falls round it toward the planet's centre (Weather.tsx), the sun
+ * is dimmed under the cloud, and the air greys and thickens in a shower. From high in the air it is in none
+ * of it, and the weather shows as the clouds below.
  */
 import { type ReactElement, useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
@@ -14,17 +19,24 @@ import * as THREE from 'three';
 import { StudioEnvironment } from '../../viewer/StudioEnvironment';
 import { yearPhase, type World } from '../../sim/world';
 import type { PlanetSurface } from '../../sim/planetSurface';
+import { nearGround, skyAt, WATCHED } from '../precip';
+import { easeWeatherLook, Precipitation, setPrecipDaylight, WEATHER_LOOK } from '../Weather';
 import { airRadius, atmosphereMaterial } from './atmosphere';
-import { LOOK } from './GlobeCamera';
+import { CAMERA, LOOK } from './GlobeCamera';
 import { cellsFor, cloudMaterial, freshWaterGeometry, freshWaterMaterial, GROUND_SEASON, groundMaterial, seaGeometry, setFronts } from './planetMesh';
 import { GroundChunks } from './GroundChunks';
 
 const UP = new THREE.Vector3(0, 1, 0);
 const AT = new THREE.Vector3();
 const SUN = new THREE.Vector3();
-/** the moonlight on the night side (the valley's night light's blue) and the cool fill everywhere */
+/** the sunlight, the moonlight on the night side (the valley's night light's blue) and the cool fill everywhere */
+const SUNLIGHT = 2.6;
 const MOON = 0.55;
 const FILL = 0.1;
+/** under an overcast sky the cloud itself lights the ground, from every side: this much more fill by day */
+const OVERCAST_FILL = 0.75;
+/** the air under an overcast sky: a flat grey, as bright as the day is */
+const MURK = new THREE.Color();
 const TURN = new THREE.Quaternion();
 const TURNED = new THREE.Euler();
 
@@ -67,9 +79,19 @@ export function PlanetSky({ world, S }: { world: World; S: PlanetSurface }): Rea
   }, [scene, fog]);
   const sun = useRef<THREE.DirectionalLight>(null);
   const moon = useRef<THREE.DirectionalLight>(null);
+  const fill = useRef<THREE.AmbientLight>(null);
   const seaMesh = useRef<THREE.Mesh>(null);
   const Ra = airRadius(R);
-  useFrame(({ camera }) => {
+  // (leaving the planet: the next world's weather is its own, and its camera is in all of it)
+  useEffect(
+    () => () => {
+      WEATHER_LOOK.near = 1;
+      WEATHER_LOOK.lastT = -1;
+      WATCHED.cell = null;
+    },
+    [],
+  );
+  useFrame(({ camera }, dt) => {
     // the sun where the simulation has it (its night is the creatures' night)
     const s = S.sunAt(world.time);
     SUN.set(s[0], s[1], s[2]);
@@ -89,12 +111,22 @@ export function PlanetSky({ world, S }: { world: World; S: PlanetSurface }): Rea
     // every body away from the north pole. Dimmed with the day there, and drawn back from orbit, where the
     // sun alone should light the globe and leave its night side dark.
     const T = LOOK.T;
+    // the weather over the place looked at, eased as the valley's is; the camera is in it only near the ground
+    const now = S.seasonsNow?.(world);
+    const cell = S.cellOf({ x: T[0] * R, y: T[1] * R, z: T[2] * R });
+    if (now) easeWeatherLook(skyAt(now, cell), world.time, dt);
+    WEATHER_LOOK.near = nearGround(CAMERA.alt);
+    WATCHED.cell = WEATHER_LOOK.near > 0.5 ? cell : null;
+    const cloud = WEATHER_LOOK.cloud * WEATHER_LOOK.near, rain = WEATHER_LOOK.rain * WEATHER_LOOK.near;
+    // (under cloud the sun and the moon are a dim glow, and the cloud carries the light: flat, from every side)
+    if (sun.current) sun.current.intensity = SUNLIGHT * (1 - 0.6 * cloud);
+    if (moon.current) moon.current.intensity = MOON * (1 - 0.5 * cloud);
     TURN.setFromUnitVectors(UP, AT.set(T[0], T[1], T[2])).invert();
     TURNED.setFromQuaternion(TURN, 'XYZ');
     // (three samples the map turned by the opposite of each angle: see its WebGLMaterials)
     scene.environmentRotation.set(-TURNED.x, -TURNED.y, -TURNED.z, 'XYZ');
     const dayT = THREE.MathUtils.smoothstep(AT.dot(SUN), -0.12, 0.25);
-    scene.environmentIntensity = (0.18 + 0.62 * dayT) * (1 - 0.85 * LOOK.orbit);
+    scene.environmentIntensity = (0.18 + 0.62 * dayT) * (1 - 0.85 * LOOK.orbit) * (1 - 0.28 * cloud);
     const u = air.uniforms;
     u.uCam.value.copy(camera.position);
     u.uSun.value.copy(SUN);
@@ -106,19 +138,25 @@ export function PlanetSky({ world, S }: { world: World; S: PlanetSurface }): Rea
     const inAir = 1 - THREE.MathUtils.smoothstep(r, R + (Ra - R) * 0.35, Ra);
     const day = THREE.MathUtils.smoothstep(c.dot(SUN) / r, -0.12, 0.25);
     fog.color.setRGB(0.025 + 0.275 * day, 0.035 + 0.365 * day, 0.07 + 0.43 * day);
-    fog.density = 0.0055 * inAir;
+    // overcast: a flat grey air, and the far ground lost in the murk of a shower
+    fog.color.lerp(MURK.setRGB(0.05 + 0.4 * day, 0.06 + 0.43 * day, 0.08 + 0.46 * day), cloud * 0.8);
+    fog.density = 0.0055 * inAir * (1 + 1.5 * rain);
+    u.uOvercast.value = cloud;
+    if (fill.current) fill.current.intensity = FILL + OVERCAST_FILL * cloud * day;
+    setPrecipDaylight(day * (1 - 0.4 * cloud));
   });
   return (
     <>
       <StudioEnvironment />
-      <directionalLight ref={sun} intensity={2.6} />
+      <directionalLight ref={sun} intensity={SUNLIGHT} />
       <directionalLight ref={moon} intensity={MOON} color="#8ea8ff" />
-      <ambientLight intensity={FILL} color="#a9b8de" />
+      <ambientLight ref={fill} intensity={FILL} color="#a9b8de" />
       <GroundChunks ground={g} material={groundMat} />
       <mesh geometry={fresh} material={freshMat} renderOrder={1} />
       <mesh geometry={cloudGeo} material={clouds} scale={R + g.relief * 1.15 + 4} renderOrder={1.5} frustumCulled={false} />
       <mesh ref={seaMesh} geometry={sea} material={seaMat} renderOrder={1} />
       <mesh geometry={airGeo} material={air} scale={Ra} renderOrder={2} frustumCulled={false} />
+      <Precipitation round order={3} />
       <Stars radius={R * 9} depth={R * 2} count={3000} factor={5} saturation={0} fade speed={0} />
     </>
   );

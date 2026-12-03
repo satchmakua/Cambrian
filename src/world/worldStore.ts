@@ -23,6 +23,7 @@ import {
 import { designOfSpec, PLANET_CAP, PLANET_CAPS, PLANET_PRESETS, presetById, specOf } from '../sim/planetDesign';
 import { readyGround } from './planet/planetBaker';
 import type { PlanetSurface } from '../sim/planetSurface';
+import { skyAt, WATCHED } from './precip';
 import type { Traits } from '../sim/traits';
 import { useSettings } from '../ui/settings';
 import { checkSetup, DEFAULT_SETUP, type GameSetup } from '../ui/saves';
@@ -680,7 +681,8 @@ export function snapshotOf(w: World, selected: number | null): Snapshot {
 }
 
 /**
- * A planet's weather where the creature looked at is (else over the homeland), in a word.
+ * A planet's weather in a word: where the camera looks while it is down in that weather (so the word is for
+ * the rain on screen), else where the creature looked at is, else over the homeland.
  *
  * @param w - The world.
  * @param selected - The selected creature's id, or null.
@@ -691,8 +693,8 @@ function planetWeather(w: World, selected: number | null): string {
   const now = S.seasonsNow?.(w);
   if (!now) return '';
   const c = selected !== null ? w.creatures.find((x) => x.id === selected) : undefined;
-  const k = S.cellOf(c ?? { x: S.home[0] * S.ground.radius, y: S.home[1] * S.ground.radius, z: S.home[2] * S.ground.radius });
-  return weatherWord({ cloud: now.cloud[k], rain: now.rain[k], snow: now.snowing[k] === 1 });
+  const k = WATCHED.cell ?? S.cellOf(c ?? { x: S.home[0] * S.ground.radius, y: S.home[1] * S.ground.radius, z: S.home[2] * S.ground.radius });
+  return weatherWord(skyAt(now, k));
 }
 
 // The World's sound only plays while its scene is on screen (the scene says when); the options that

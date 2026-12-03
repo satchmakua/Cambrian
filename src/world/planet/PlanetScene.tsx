@@ -24,6 +24,7 @@ import { PlanetSky } from './PlanetSky';
 import { Trees } from './Trees';
 import { GROUND_DRAWN } from './GroundChunks';
 import { Ranges } from './Ranges';
+import { PRECIP_SEEN, WEATHER_LOOK } from '../Weather';
 
 /** A planet's 3D scene: its ground, sea, sky, plants and creatures, under the globe camera. */
 export function PlanetScene(): ReactElement {
@@ -47,6 +48,9 @@ export function PlanetScene(): ReactElement {
       ground: GROUND_DRAWN,
       radius: S.ground.radius,
       checksum: S.ground.bake.checksum,
+      // (the weather the camera is in, and the rain and snow drawn round it)
+      weather: WEATHER_LOOK,
+      precip: PRECIP_SEEN,
       // (dev: the sea moved to `bu` at once, its lever set the way it went — for shots of a coast)
       seaTo: (bu: number) =>
         useWorldUi.getState().godAct((w) => {
