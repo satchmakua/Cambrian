@@ -260,6 +260,10 @@ export function WorldView({ founder, lineageRoot = null, onExit, onAdopt, onMenu
   // menu went blank on entering full screen or changing the resolution.)
   const menuOpen = useStore((s) => s.menuOpen);
   const hints = useSettings((s) => s.gameplay.hints);
+  // the camera hint, taken off once it has faded, so that a goal stood over it settles back down (shown
+  // afresh when the hints are switched back on)
+  const [hintGone, setHintGone] = useState(false);
+  useEffect(() => setHintGone(false), [hints]);
   const autosaveMinutes = useSettings((s) => s.gameplay.autosaveMinutes);
   const [warm, setWarm] = useState(false);
   // For the loading screen: a frame drawn whole (no draw held back for a shader still building), then
@@ -746,51 +750,53 @@ export function WorldView({ founder, lineageRoot = null, onExit, onAdopt, onMenu
       </header>
 
       {/* the foot of the view, from the bottom up: on a planet the ranges card, at the right, then the camera
-          hint, which stands over the card while both show (wrapped onto two or three lines, it ran under it) */}
+          hint over it, then a scenario's goal over both (a hint wrapped onto two or three lines ran under the
+          card and the goal) */}
       <div className="world-foot">
-        {planet && ranges && snap && (
-          <div className="ranges-pill">
-            {replay ? (
-              <>
-                <b>{replay.species !== null ? `The spread of ${speciesById(getWorld(), replay.species)?.name ?? 'a species'}` : 'How life spread'}</b>
-                <ReplayClock />
-                <button onClick={() => useWorldUi.getState().setReplay(null)}>stop</button>
-              </>
-            ) : (
-              <>
-                <b>{rangeOf !== null ? `Where ${speciesById(getWorld(), rangeOf)?.name ?? 'it'} lives` : 'Where each species lives'}</b>
-                <small>seen from above · F: the whole planet</small>
-                {rangeOf !== null && <button onClick={() => useWorldUi.getState().setRangeOf(null)}>every species</button>}
-                <button onClick={() => replaySpread(rangeOf)} title={rangeOf !== null ? 'its range over the years, replayed in a few seconds' : 'every species’ range over the last century, replayed in a few seconds'}>
-                  <Icon name="play" /> {rangeOf !== null ? 'its spread' : 'the last century'}
+        <div className="foot-under">
+          {planet && ranges && snap && (
+            <div className="ranges-pill">
+              {replay ? (
+                <>
+                  <b>{replay.species !== null ? `The spread of ${speciesById(getWorld(), replay.species)?.name ?? 'a species'}` : 'How life spread'}</b>
+                  <ReplayClock />
+                  <button onClick={() => useWorldUi.getState().setReplay(null)}>stop</button>
+                </>
+              ) : (
+                <>
+                  <b>{rangeOf !== null ? `Where ${speciesById(getWorld(), rangeOf)?.name ?? 'it'} lives` : 'Where each species lives'}</b>
+                  <small>seen from above · F: the whole planet</small>
+                  {rangeOf !== null && <button onClick={() => useWorldUi.getState().setRangeOf(null)}>every species</button>}
+                  <button onClick={() => replaySpread(rangeOf)} title={rangeOf !== null ? 'its range over the years, replayed in a few seconds' : 'every species’ range over the last century, replayed in a few seconds'}>
+                    <Icon name="play" /> {rangeOf !== null ? 'its spread' : 'the last century'}
+                  </button>
+                  <button onClick={() => useWorldUi.getState().setRanges(false)} className="round close" title="hide the ranges" aria-label="Hide the ranges"><Icon name="close" /></button>
+                </>
+              )}
+            </div>
+          )}
+          {warm && hints && !hintGone && <div className="cam-hint" onAnimationEnd={() => setHintGone(true)}>{planet ? 'drag to spin the globe, or to look round close by · right-drag to pan · scroll to zoom · double-click to fly there · 1–4: orbit, region, ground, low · F: the whole planet · I: the creature panel' : 'drag to orbit · scroll to zoom · WASD or arrows to pan (Shift: faster) · I: the creature panel'}</div>}
+        </div>
+        {snap?.scenario && (
+          <div className={`goal goal-${snap.scenario.status}`} title={snap.scenario.goal}>
+            <b>{snap.scenario.status === 'won' ? 'Won' : snap.scenario.status === 'lost' ? 'Lost' : challenge ? `Challenge ${challenge.replace(/^\d{4}-/, '')}` : 'Goal'}</b> {snap.scenario.title} — {snap.scenario.progress}
+            {result && (
+              <span className="goal-code">
+                {' '}· your result <code>{result}</code>
+                <button
+                  className="plain"
+                  onClick={() => {
+                    void navigator.clipboard?.writeText(result).then(() => setNotice('Result code copied'), () => setNotice(result));
+                  }}
+                  title="copy the code, to compare with someone else's in the codex"
+                >
+                  copy
                 </button>
-                <button onClick={() => useWorldUi.getState().setRanges(false)} className="round close" title="hide the ranges" aria-label="Hide the ranges"><Icon name="close" /></button>
-              </>
+              </span>
             )}
           </div>
         )}
-        {warm && hints && <div className="cam-hint">{planet ? 'drag to spin the globe, or to look round close by · right-drag to pan · scroll to zoom · double-click to fly there · 1–4: orbit, region, ground, low · F: the whole planet · I: the creature panel' : 'drag to orbit · scroll to zoom · WASD or arrows to pan (Shift: faster) · I: the creature panel'}</div>}
       </div>
-
-      {snap?.scenario && (
-        <div className={`goal goal-${snap.scenario.status}`} title={snap.scenario.goal}>
-          <b>{snap.scenario.status === 'won' ? 'Won' : snap.scenario.status === 'lost' ? 'Lost' : challenge ? `Challenge ${challenge.replace(/^\d{4}-/, '')}` : 'Goal'}</b> {snap.scenario.title} — {snap.scenario.progress}
-          {result && (
-            <span className="goal-code">
-              {' '}· your result <code>{result}</code>
-              <button
-                className="plain"
-                onClick={() => {
-                  void navigator.clipboard?.writeText(result).then(() => setNotice('Result code copied'), () => setNotice(result));
-                }}
-                title="copy the code, to compare with someone else's in the codex"
-              >
-                copy
-              </button>
-            </span>
-          )}
-        </div>
-      )}
       {foundNews.length > 0 && (
         <div className={`found-news${moment ? ' lifted' : ''}`}>
           {foundNews.map((n) => (
