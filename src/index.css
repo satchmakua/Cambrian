@@ -2298,14 +2298,26 @@ button.go:hover:not(:disabled) {
   background: radial-gradient(ellipse at center, rgba(20, 58, 94, 0.55), rgba(6, 18, 32, 0.9));
 }
 
+/* the foot of the view, stacked from the bottom up: on a planet the ranges card, at the right, then the
+   camera hint at the centre, standing over the card while both show (a hint wrapped onto two or three
+   lines ran under it) */
+.world-foot {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: 12px;
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+}
+
 /* how to move the camera — shown on arrival, then fading away (kept clear of the journal's column on
    the left: a long hint, or a narrow window, wraps it onto a second line) */
 .cam-hint {
-  position: absolute;
+  position: relative;
   z-index: 2;
-  bottom: 12px;
-  left: 50%;
-  transform: translateX(-50%);
   width: max-content;
   max-width: max(300px, calc(100vw - 580px));
   padding: 4px 14px;
@@ -2318,6 +2330,11 @@ button.go:hover:not(:disabled) {
   text-align: center;
   pointer-events: none;
   animation: cam-hint 30s linear forwards;
+}
+
+/* (over the ranges card the hint stands as high as the side panels reach: kept clear of their columns) */
+.ranges-pill + .cam-hint {
+  max-width: max(300px, calc(100vw - 628px));
 }
 
 @keyframes cam-hint {
@@ -4507,13 +4524,13 @@ section > .opt-row:last-child {
   background: #ff9a86;
 }
 
-/* on a planet: where each species lives, and its spread replayed (at the foot, on the right: under the
-   creature panel, which leaves the view's last 100 px free, and clear of the journal on the left) */
+/* on a planet: where each species lives, and its spread replayed (in the foot of the view, on the right:
+   under the creature panel, which leaves the view's last 90 px free, and clear of the journal on the left;
+   on the foot's own line, so even its two rows for one species stay under the panel) */
 .world .ranges-pill {
-  position: absolute;
+  position: relative;
   z-index: 3;
-  right: 14px;
-  bottom: 44px;
+  align-self: flex-end;
   justify-content: flex-end;
   display: flex;
   align-items: center;
@@ -4526,6 +4543,7 @@ section > .opt-row:last-child {
   background: var(--glass);
   box-shadow: var(--glass-lift);
   font-size: 12.5px;
+  pointer-events: auto;
 }
 
 .world .ranges-pill b {
