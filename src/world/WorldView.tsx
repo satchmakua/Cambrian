@@ -614,7 +614,6 @@ export function WorldView({ founder, lineageRoot = null, onExit, onAdopt, onMenu
         {planet ? <PlanetScene /> : <WorldScene />}
       </Canvas>
       {!warm && <div className="world-loading">Waking the world…</div>}
-      {warm && hints && <div className="cam-hint">{planet ? 'drag to spin the globe, or to look round close by · right-drag to pan · scroll to zoom · double-click to fly there · 1–4: orbit, region, ground, low · F: the whole planet · I: the creature panel' : 'drag to orbit · scroll to zoom · WASD or arrows to pan (Shift: faster) · I: the creature panel'}</div>}
 
       <header className="world-bar" ref={bar}>
         <h1>Cambrian</h1>
@@ -746,6 +745,33 @@ export function WorldView({ founder, lineageRoot = null, onExit, onAdopt, onMenu
         {notice && <div className="world-notice">{notice}</div>}
       </header>
 
+      {/* the foot of the view, from the bottom up: on a planet the ranges card, at the right, then the camera
+          hint, which stands over the card while both show (wrapped onto two or three lines, it ran under it) */}
+      <div className="world-foot">
+        {planet && ranges && snap && (
+          <div className="ranges-pill">
+            {replay ? (
+              <>
+                <b>{replay.species !== null ? `The spread of ${speciesById(getWorld(), replay.species)?.name ?? 'a species'}` : 'How life spread'}</b>
+                <ReplayClock />
+                <button onClick={() => useWorldUi.getState().setReplay(null)}>stop</button>
+              </>
+            ) : (
+              <>
+                <b>{rangeOf !== null ? `Where ${speciesById(getWorld(), rangeOf)?.name ?? 'it'} lives` : 'Where each species lives'}</b>
+                <small>seen from above · F: the whole planet</small>
+                {rangeOf !== null && <button onClick={() => useWorldUi.getState().setRangeOf(null)}>every species</button>}
+                <button onClick={() => replaySpread(rangeOf)} title={rangeOf !== null ? 'its range over the years, replayed in a few seconds' : 'every species’ range over the last century, replayed in a few seconds'}>
+                  <Icon name="play" /> {rangeOf !== null ? 'its spread' : 'the last century'}
+                </button>
+                <button onClick={() => useWorldUi.getState().setRanges(false)} className="round close" title="hide the ranges" aria-label="Hide the ranges"><Icon name="close" /></button>
+              </>
+            )}
+          </div>
+        )}
+        {warm && hints && <div className="cam-hint">{planet ? 'drag to spin the globe, or to look round close by · right-drag to pan · scroll to zoom · double-click to fly there · 1–4: orbit, region, ground, low · F: the whole planet · I: the creature panel' : 'drag to orbit · scroll to zoom · WASD or arrows to pan (Shift: faster) · I: the creature panel'}</div>}
+      </div>
+
       {snap?.scenario && (
         <div className={`goal goal-${snap.scenario.status}`} title={snap.scenario.goal}>
           <b>{snap.scenario.status === 'won' ? 'Won' : snap.scenario.status === 'lost' ? 'Lost' : challenge ? `Challenge ${challenge.replace(/^\d{4}-/, '')}` : 'Goal'}</b> {snap.scenario.title} — {snap.scenario.progress}
@@ -790,27 +816,6 @@ export function WorldView({ founder, lineageRoot = null, onExit, onAdopt, onMenu
         </div>
       )}
       {moment && <MomentCard m={moment} extra={momentGains.current.get(moment.key)} onSee={() => setCard(moment.species)} onClose={nextMoment} />}
-      {planet && ranges && snap && (
-        <div className="ranges-pill">
-          {replay ? (
-            <>
-              <b>{replay.species !== null ? `The spread of ${speciesById(getWorld(), replay.species)?.name ?? 'a species'}` : 'How life spread'}</b>
-              <ReplayClock />
-              <button onClick={() => useWorldUi.getState().setReplay(null)}>stop</button>
-            </>
-          ) : (
-            <>
-              <b>{rangeOf !== null ? `Where ${speciesById(getWorld(), rangeOf)?.name ?? 'it'} lives` : 'Where each species lives'}</b>
-              <small>seen from above · F: the whole planet</small>
-              {rangeOf !== null && <button onClick={() => useWorldUi.getState().setRangeOf(null)}>every species</button>}
-              <button onClick={() => replaySpread(rangeOf)} title={rangeOf !== null ? 'its range over the years, replayed in a few seconds' : 'every species’ range over the last century, replayed in a few seconds'}>
-                <Icon name="play" /> {rangeOf !== null ? 'its spread' : 'the last century'}
-              </button>
-              <button onClick={() => useWorldUi.getState().setRanges(false)} className="round close" title="hide the ranges" aria-label="Hide the ranges"><Icon name="close" /></button>
-            </>
-          )}
-        </div>
-      )}
       {lineNews.length > 0 && (
         <div className="line-news">
           {lineNews.map((n) => (
