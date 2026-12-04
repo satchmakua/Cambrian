@@ -1972,14 +1972,11 @@ button.go:hover:not(:disabled) {
 
 /* --- notes over the view: the goal, a discovery, news of your line --- */
 
-/* (at the foot of the view, above the camera hint: the top centre is the notices', the release card's and
-   the chronicle's) */
+/* (in the foot of the view, over the camera hint and the ranges card: the top centre is the notices', the
+   release card's and the chronicle's) */
 .world .goal {
-  position: absolute;
+  position: relative;
   z-index: 2;
-  bottom: 40px;
-  left: 50%;
-  transform: translateX(-50%);
   max-width: min(640px, calc(100vw - 32px));
   padding: 5px 14px;
   border: 1px solid var(--glass-edge);
@@ -1990,6 +1987,7 @@ button.go:hover:not(:disabled) {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  pointer-events: auto;
 }
 
 .world .goal b {
@@ -2299,8 +2297,8 @@ button.go:hover:not(:disabled) {
 }
 
 /* the foot of the view, stacked from the bottom up: on a planet the ranges card, at the right, then the
-   camera hint at the centre, standing over the card while both show (a hint wrapped onto two or three
-   lines ran under it) */
+   camera hint at the centre, standing over the card while both show, then a scenario's goal over them
+   (a hint wrapped onto two or three lines ran under the card and the goal) */
 .world-foot {
   position: absolute;
   left: 14px;
@@ -2309,8 +2307,19 @@ button.go:hover:not(:disabled) {
   display: flex;
   flex-direction: column-reverse;
   align-items: center;
-  gap: 8px;
+  gap: 1px;
   pointer-events: none;
+}
+
+/* (the card and the hint, under the goal: never lower than a one-line hint, so the goal stands where it
+   always did, 40 px above the view's bottom edge, unless they reach higher) */
+.foot-under {
+  align-self: stretch;
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: center;
+  gap: 8px;
+  min-height: 27px;
 }
 
 /* how to move the camera — shown on arrival, then fading away (kept clear of the journal's column on
