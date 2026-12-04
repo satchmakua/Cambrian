@@ -214,7 +214,7 @@ function cardOf(run: GuideRun, view: string, bred: number, watch: WatchState, ch
       if (passing) return { title: 'Pass a year', text: 'The year runs at full speed. Its news comes when it is done.' };
       return {
         title: 'Pass a year',
-        text: 'Evolution takes generations. Let a year go by: ⏩ pass time, then pass a year. The valley runs on at full speed while you wait, and then you see what happened.',
+        text: 'Evolution takes generations. Let a year go by: pass time, then pass a year. The valley runs on at full speed while you wait, and then you see what happened.',
         ...(chronicle !== null && chronicle.seconds < GUIDE_YEAR * 0.99 ? { more: `That was ${days(chronicle.seconds)}: pass a whole year to see what a year does.` } : {}),
       };
     case 'chronicle': {

@@ -83,9 +83,12 @@ export function LoadingGate({
   if (gone) return null;
   return (
     <div ref={card} tabIndex={-1} className={`gate${open ? ' leaving' : ''}`} role="dialog" aria-modal="true" aria-label="Loading" aria-busy={!open}>
-      <div className="gate-card">
-        <h1>Cambrian</h1>
-        <p className="gate-lead">Getting the creatures ready…</p>
+      <div className="gate-card glass">
+        <header className="mm-title">
+          <h1>Cambrian</h1>
+          <p className="gate-lead">Getting the creatures ready…</p>
+        </header>
+        <div className="gate-body">
         <ol className="gate-steps">
           {steps.map((s) => (
             <li key={s.label} className={s.state}>
@@ -105,7 +108,8 @@ export function LoadingGate({
         {hint && <p className="gate-hint">{hint}</p>}
         <div className="gate-actions">
           <button className="plain" onClick={leave}>Back to the menu</button>
-          {onEnter && seconds >= GATE_ENTER_S && <button className="plain" onClick={onEnter} title="go in now; what is not ready yet appears when it is">Go in now</button>}
+          {onEnter && seconds >= GATE_ENTER_S && <button className="go" onClick={onEnter} title="go in now; what is not ready yet appears when it is">Go in now</button>}
+        </div>
         </div>
       </div>
     </div>

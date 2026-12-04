@@ -145,7 +145,7 @@ export class ScreenBoundary extends Component<Props, State> {
     const load = isLoadFailure(this.state.error);
     return (
       <div className="screen-failed" role="alert">
-        <div className="screen-failed-card">
+        <div className="screen-failed-card glass">
           <h2>{words.title}</h2>
           <p>{words.advice}</p>
           {words.detail && <pre>{words.detail}</pre>}

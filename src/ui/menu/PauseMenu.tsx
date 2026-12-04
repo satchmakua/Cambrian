@@ -9,6 +9,7 @@ import { type ReactElement, useEffect, useRef, useState } from 'react';
 import { useWorldUi } from '../../world/worldStore';
 import { exitToMenu } from '../game';
 import { useStore } from '../store';
+import { Icon } from './icons';
 import { ControlsPanel, SavesPanel, SettingsPanel } from './panels';
 
 type Screen = 'home' | 'save' | 'load' | 'settings' | 'controls';
@@ -51,10 +52,10 @@ export function PauseMenu({ onClose, start = 'home' }: { onClose: () => void; st
 
   return (
     <div className="pause" role="dialog" aria-modal="true" aria-label="Game menu" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className={`pause-card${screen === 'home' ? '' : ' wide'}`}>
+      <div className={`pause-card glass${screen === 'home' ? '' : ' wide'}`}>
         {screen === 'home' ? (
           <>
-            <header>
+            <header className="mm-title">
               <h2>Paused</h2>
               <p>{game.name}</p>
               {unkept && (
@@ -64,17 +65,33 @@ export function PauseMenu({ onClose, start = 'home' }: { onClose: () => void; st
               )}
             </header>
             <nav className="mm-list" aria-label="Game menu">
-              <button className="primary" autoFocus onClick={onClose}><b>Resume</b></button>
-              <button onClick={() => setScreen('save')}><b>Save game</b></button>
-              <button onClick={() => setScreen('load')}><b>Load game</b></button>
-              <button onClick={() => setScreen('settings')}><b>Settings</b></button>
-              <button onClick={() => setScreen('controls')}><b>Controls</b></button>
+              <button className="primary" autoFocus onClick={onClose}>
+                <Icon name="play" />
+                <b>Resume</b>
+              </button>
+              <button onClick={() => setScreen('save')}>
+                <Icon name="save" />
+                <b>Save game</b>
+              </button>
+              <button onClick={() => setScreen('load')}>
+                <Icon name="drawer" />
+                <b>Load game</b>
+              </button>
+              <button onClick={() => setScreen('settings')}>
+                <Icon name="gear" />
+                <b>Settings</b>
+              </button>
+              <button onClick={() => setScreen('controls')}>
+                <Icon name="mouse" />
+                <b>Controls</b>
+              </button>
               <button
                 onClick={() => {
                   onClose();
                   exitToMenu();
                 }}
               >
+                <Icon name="exit" />
                 <b>Exit to main menu</b>
               </button>
             </nav>
@@ -82,8 +99,10 @@ export function PauseMenu({ onClose, start = 'home' }: { onClose: () => void; st
         ) : (
           <div className="mm-sub">
             <div className="mm-sub-head">
-              <button className="plain back" onClick={() => setScreen('home')}>← Back</button>
               <h2>{TITLES[screen]}</h2>
+              <button className="round close" onClick={() => setScreen('home')} aria-label="Back to the game menu" title="Back to the game menu (Esc)">
+                <Icon name="close" />
+              </button>
             </div>
             <div className="mm-sub-body">
               {screen === 'save' && <SavesPanel mode="save" />}

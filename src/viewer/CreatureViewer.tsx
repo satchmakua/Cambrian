@@ -267,7 +267,8 @@ export function CreatureViewer({
           />
         )}
         {moving && pace === 'still' && !idle && <StepFrames />}
-        <color attach="background" args={['#0f1116']} />
+        {/* (the menu's backdrop is drawn on a clear canvas: the menu's own sea-blue shows through it) */}
+        {!backdrop && <color attach="background" args={['#0d2338']} />}
         <hemisphereLight args={['#cfe0ff', '#2a2620', 0.55]} />
         <ambientLight intensity={0.22} />
         <directionalLight

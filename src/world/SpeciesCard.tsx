@@ -11,6 +11,7 @@ import { ENDS, tells, temperMoves, wakingDay } from '../sim/temper';
 import { usePortrait } from '../viewer/portrait';
 import { getWorld } from './worldStore';
 import { usePanel } from './usePanel';
+import { Icon } from '../ui/menu/icons';
 
 function hueCss(h: number, l = 58): string {
   return `hsl(${Math.round(h * 360)} 62% ${l}%)`;
@@ -101,8 +102,8 @@ function TemperRow({ k, now, sd, at }: { k: keyof Temper; now: number; sd: numbe
         <line x1={0} x2={TW} y1={TH / 2} y2={TH / 2} stroke="rgba(255,255,255,0.14)" strokeWidth={2} />
         <line x1={TW / 2} x2={TW / 2} y1={2} y2={TH - 2} stroke="rgba(255,255,255,0.22)" strokeWidth={1} />
         {sd !== null && <rect x={tx(Math.max(-1, now - sd))} width={Math.max(1, tx(Math.min(1, now + sd)) - tx(Math.max(-1, now - sd)))} y={TH / 2 - 2.5} height={5} rx={2.5} fill="rgba(207,214,226,0.28)" />}
-        {moved && <line x1={tx(at)} x2={tx(at)} y1={1} y2={TH - 1} stroke="#8a96a6" strokeWidth={1.4} />}
-        <circle cx={tx(now)} cy={TH / 2} r={3.4} fill="#cfd6e2" />
+        {moved && <line x1={tx(at)} x2={tx(at)} y1={1} y2={TH - 1} stroke="#a9c3db" strokeWidth={1.4} />}
+        <circle cx={tx(now)} cy={TH / 2} r={3.4} fill="#dbe9f6" />
       </svg>
       <span className={`end hi${now > 0.15 ? ' on' : ''}`}>{hi}</span>
     </div>
@@ -137,7 +138,7 @@ function Temperament({ t, meat }: { t: NonNullable<SpeciesProfile['temper']>; me
 const CAUSES = [
   { key: 'starved', label: 'starved', color: '#d9a441' },
   { key: 'eaten', label: 'killed', color: '#d8584d' },
-  { key: 'aged', label: 'old age', color: '#8f96a3' },
+  { key: 'aged', label: 'old age', color: '#9fb3c8' },
 ] as const;
 
 /** Its dead, by cause: the totals, and each stretch between samples as a stacked bar. */
@@ -242,14 +243,14 @@ export function SpeciesCard({ id, at, onClose, onPick, onFollow, onBoost, onAdop
       <div className={`critter-head ${panel.head.className}`} onPointerDown={panel.head.onPointerDown} onDoubleClick={panel.head.onDoubleClick} title="drag to move it; double-click to put it back">
         <h3 style={{ borderColor: color }}>{p.name}</h3>
         <button className="fold" onClick={() => panel.fold()} title={panel.folded ? 'open the card' : 'fold the card away'} aria-label={panel.folded ? 'Open the card' : 'Fold the card'}>
-          {panel.folded ? '▸' : '▾'}
+          <Icon name={panel.folded ? 'unfold' : 'fold'} />
         </button>
         {onAdopt && (
           <button className={`adopt${p.adopted ? ' active' : ''}`} onClick={() => onAdopt(p.id, !p.adopted)} title={p.adopted ? 'your line: you are told when it splits, changes or dies out (click to let it go)' : 'adopt its line: be told when it splits, changes or dies out'}>
-            {p.adopted ? '★ your line' : '☆ adopt'}
+            <Icon name={p.adopted ? 'starred' : 'star'} /> {p.adopted ? 'your line' : 'adopt'}
           </button>
         )}
-        <button onClick={onClose} title="close">✕</button>
+        <button onClick={onClose} className="round close" title="close" aria-label="Close"><Icon name="close" /></button>
       </div>
       <p className="doing">
         {p.became ? (
@@ -348,7 +349,7 @@ export function SpeciesCard({ id, at, onClose, onPick, onFollow, onBoost, onAdop
             day {dayNumber(p.trend[0].t)} → day {dayNumber(p.trend[p.trend.length - 1].t)}
           </div>
           {shown.map((r) => (
-            <TrendRow key={r.key} row={r} trend={p.trend} color={r.key === 'n' ? color : '#cfd6e2'} />
+            <TrendRow key={r.key} row={r} trend={p.trend} color={r.key === 'n' ? color : '#dbe9f6'} />
           ))}
         </div>
       )}
@@ -365,7 +366,7 @@ export function SpeciesCard({ id, at, onClose, onPick, onFollow, onBoost, onAdop
           )}
           {onSpread && (
             <button onClick={() => onSpread(p.id)} title="its range over the years, replayed on the globe in a few seconds">
-              ▶ its spread
+              <Icon name="play" /> its spread
             </button>
           )}
         </div>

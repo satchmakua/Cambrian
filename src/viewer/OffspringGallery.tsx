@@ -8,6 +8,7 @@ import { OffspringThumb } from './OffspringThumb';
 import { KeepPrograms } from './programs';
 import type { Genome } from '../engine/genome';
 import { dprOf, useQuality } from '../ui/settings';
+import { Icon } from '../ui/menu/icons';
 
 interface Props {
   offspring: Genome[];
@@ -51,10 +52,10 @@ export function OffspringGallery({ offspring, generation, onPick, onReroll, onPr
     <div className="gallery-body" ref={body} data-guide="litter">
       <div className="gallery-head">
         <span>
-          Gen {generation} → {generation + 1}
+          Generation {generation} → {generation + 1}
         </span>
         <button className="reroll" onClick={onReroll} title="new litter from the same parent">
-          ↻ new litter
+          <Icon name="again" /> new litter
         </button>
       </div>
       <p className="gallery-hint">Pick the offspring you like — it becomes the next parent.</p>

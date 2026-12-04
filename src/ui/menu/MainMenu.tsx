@@ -35,6 +35,7 @@ import { settleGraphics } from '../gpu';
 import { SAFE, useSettings } from '../settings';
 import { useStore } from '../store';
 import { ControlsPanel, LoweredNotice, NewGamePanel, SavesPanel, SettingsPanel } from './panels';
+import { Icon } from './icons';
 import pkg from '../../../package.json';
 
 type Screen = 'home' | 'new' | 'load' | 'codex' | 'settings' | 'controls' | 'bye';
@@ -134,7 +135,7 @@ export function MainMenu(): ReactElement {
   if (screen === 'bye') {
     return (
       <div className="mainmenu bye">
-        <div className="bye-card">
+        <div className="bye-card glass">
           <h1>Cambrian</h1>
           <p>Your game is saved in this browser.</p>
           <p className="muted">You can close this tab now.</p>
@@ -144,10 +145,14 @@ export function MainMenu(): ReactElement {
     );
   }
 
+  const home = screen === 'home';
+  // On the home screen the first thing to do is lit in gold; on a sub-screen the menu stays beside it
+  // as a list of tabs, with the open one lit.
+  const lit = (s: Screen, first = false): string => (home ? (first ? 'primary' : '') : screen === s ? 'active' : '');
   return (
-    <div className={`mainmenu${screen === 'home' ? '' : ' sub'}`}>
+    <div className={`mainmenu${home ? '' : ' sub'}`}>
       <div className="mm-stage">
-        {/* (a stage that cannot be fetched, grown or drawn is left dark; another creature — a founder
+        {/* (a stage that cannot be fetched, grown or drawn is left empty; another creature — a founder
             being chosen, a game loaded — is tried afresh. It holds still under the panels that show
             no creature on it: they have the machine to themselves) */}
         {backdrop && staged && (
@@ -158,35 +163,67 @@ export function MainMenu(): ReactElement {
           </PartBoundary>
         )}
       </div>
-      <div className="mm-shade" />
-      <div className={`mm-panel${screen === 'home' ? '' : ' wide'}`}>
-        <header className="mm-title">
-          <h1>Cambrian</h1>
-          <p>Breed creatures. Release them. Watch what becomes of them.</p>
-        </header>
-        {screen === 'home' ? (
+      <div className={`mm-panel${home ? '' : ' wide'}`}>
+        <div className="mm-card glass">
+          <header className="mm-title">
+            <h1>Cambrian</h1>
+            <p>Breed creatures. Release them. Watch what becomes of them.</p>
+          </header>
           <nav className="mm-list" aria-label="Main menu">
             {hasGame && (
-              <button className="primary" autoFocus onClick={continueGame}>
+              <button className={home ? 'primary' : ''} autoFocus={home} onClick={continueGame} title={home ? undefined : 'Continue'}>
+                <Icon name="go" />
                 <b>Continue</b>
-                <small>{game.name} · generation {current.generation} {kind}</small>
+                {home && <small>{game.name} · generation {current.generation} {kind}</small>}
               </button>
             )}
-            <button className={hasGame ? '' : 'primary'} autoFocus={!hasGame} onClick={() => setScreen('new')}><b>New game</b></button>
-            <button onClick={() => setScreen('load')}><b>Load game</b></button>
-            <button onClick={() => setScreen('codex')}>
-              <b>Codex</b>
-              <small>{codexLine}</small>
+            <button className={lit('new', !hasGame)} autoFocus={home && !hasGame} onClick={() => setScreen('new')} title={home ? undefined : 'New game'}>
+              <Icon name="egg" />
+              <b>New game</b>
             </button>
-            <button onClick={() => setScreen('settings')}><b>Settings</b></button>
-            <button onClick={() => setScreen('controls')}><b>Controls</b></button>
-            <button onClick={() => !quitGame() && setScreen('bye')}><b>Quit</b></button>
+            <button className={lit('load')} onClick={() => setScreen('load')} title={home ? undefined : 'Load game'}>
+              <Icon name="drawer" />
+              <b>Load game</b>
+            </button>
+            <button className={lit('codex')} onClick={() => setScreen('codex')} title={home ? undefined : 'Codex'}>
+              <Icon name="book" />
+              <b>Codex</b>
+              {home && <small>{codexLine}</small>}
+            </button>
+            <button className={lit('settings')} onClick={() => setScreen('settings')} title={home ? undefined : 'Settings'}>
+              <Icon name="gear" />
+              <b>Settings</b>
+            </button>
+            <button className={lit('controls')} onClick={() => setScreen('controls')} title={home ? undefined : 'Controls'}>
+              <Icon name="mouse" />
+              <b>Controls</b>
+            </button>
+            <button onClick={() => !quitGame() && setScreen('bye')} title={home ? undefined : 'Quit'}>
+              <Icon name="quit" />
+              <b>Quit</b>
+            </button>
           </nav>
-        ) : (
-          <div className="mm-sub">
+          {/* (the game lowered the graphics itself: said once, under the buttons so none of them moves
+              when it is dismissed) */}
+          {home && <LoweredNotice onSettings={() => setScreen('settings')} />}
+          <footer className="mm-foot">
+            v{pkg.version} · your game is kept in this browser as you play ·{' '}
+            {SAFE ? (
+              <>
+                safe mode: the lowest graphics and no backdrop, for this visit · <a href={location.pathname}>leave safe mode</a>
+              </>
+            ) : (
+              <a href="?safe=1" title="opens the game with the lowest graphics and no 3D backdrop, for one visit">safe mode</a>
+            )}
+          </footer>
+        </div>
+        {!home && (
+          <section className="mm-sub glass" aria-label={TITLES[screen]}>
             <div className="mm-sub-head">
-              <button className="plain back" onClick={() => setScreen('home')}>← Back</button>
               <h2>{TITLES[screen]}</h2>
+              <button className="round close" onClick={() => setScreen('home')} aria-label="Back to the menu" title="Back to the menu (Esc)">
+                <Icon name="close" />
+              </button>
             </div>
             <div className="mm-sub-body">
               {screen === 'new' && <NewGamePanel onPreview={onPreview} onStart={beginNewGame} staged={backdrop} slow={noGpu === true || dropped} />}
@@ -195,21 +232,8 @@ export function MainMenu(): ReactElement {
               {screen === 'settings' && <SettingsPanel />}
               {screen === 'controls' && <ControlsPanel />}
             </div>
-          </div>
+          </section>
         )}
-        {/* (the game lowered the graphics itself: said once, under the buttons so none of them moves
-            when it is dismissed) */}
-        {screen === 'home' && <LoweredNotice onSettings={() => setScreen('settings')} />}
-        <footer className="mm-foot">
-          v{pkg.version} · your game is kept in this browser as you play ·{' '}
-          {SAFE ? (
-            <>
-              safe mode: the lowest graphics and no backdrop, for this visit · <a href={location.pathname}>leave safe mode</a>
-            </>
-          ) : (
-            <a href="?safe=1" title="opens the game with the lowest graphics and no 3D backdrop, for one visit">safe mode</a>
-          )}
-        </footer>
       </div>
     </div>
   );

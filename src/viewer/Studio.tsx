@@ -34,6 +34,7 @@ import { mouthVariant, eyeVariant } from './partStyles';
 import type { SkinQuality } from './smoothSkin';
 import { createRig, poseDead, poseRig, restPosed, SLEEP_DROP, type RigInstance } from './rig';
 import { dprOf, useQuality } from '../ui/settings';
+import { Icon } from '../ui/menu/icons';
 import { faceCamera, framingOf, reachOf, type Framing } from './framing';
 import { juvenileGenome } from '../engine/juvenile';
 import { JawContext, type JawControl } from './mouths/jaw';
@@ -149,7 +150,7 @@ export function SpecimenContent({
   skinMode,
   overlays,
   quality: asked = 'high',
-  background = '#0f1116',
+  background = '#0d2338',
   motion = 'still',
 }: {
   phenotype: Phenotype;
@@ -220,10 +221,10 @@ function GroundGrid({ y, size }: { y: number; size: number }) {
   return (
     <group position={[0, y, 0]}>
       <lineSegments geometry={geo.f}>
-        <lineBasicMaterial color="#2a3140" transparent opacity={0.55} />
+        <lineBasicMaterial color="#24496c" transparent opacity={0.55} />
       </lineSegments>
       <lineSegments geometry={geo.b}>
-        <lineBasicMaterial color="#46526a" transparent opacity={0.8} />
+        <lineBasicMaterial color="#3f6b94" transparent opacity={0.8} />
       </lineSegments>
     </group>
   );
@@ -350,7 +351,7 @@ function Plate({
     <div className="plate" ref={box}>
       <View className="plate-view">
         <PlateCamera kind={kind} framing={framing} px={px} />
-        <SpecimenContent phenotype={phenotype} framing={framing} skinMode={skinMode} overlays={overlays} background="#11141a" motion={motion} />
+        <SpecimenContent phenotype={phenotype} framing={framing} skinMode={skinMode} overlays={overlays} background="#0b1f33" motion={motion} />
       </View>
       <span className="plate-label">{label}</span>
       {bar && (
@@ -579,7 +580,7 @@ function BestiaryCard({
       {ready && (
         <View className="bestiary-view">
           <PerspectiveCamera makeDefault position={[d * 0.62, d * 0.36, d * 0.7]} fov={34} onUpdate={(c) => c.lookAt(0, 0, 0)} />
-          <SpecimenContent phenotype={phenotype} framing={framing} skinMode={skinMode} overlays={overlays} quality="low" background="#11141a" />
+          <SpecimenContent phenotype={phenotype} framing={framing} skinMode={skinMode} overlays={overlays} quality="low" background="#0b1f33" />
         </View>
       )}
       <span className="plate-label">{label}</span>
@@ -667,8 +668,8 @@ export function Studio({
           <button className={tab === 'bestiary' ? 'active' : ''} onClick={() => setTab('bestiary')}>Bestiary</button>
         </nav>
         <div className="studio-tools">
-          <label><input type="checkbox" checked={overlays.skeleton} onChange={(e) => setOverlays((o) => ({ ...o, skeleton: e.target.checked }))} /> skeleton</label>
-          <label><input type="checkbox" checked={overlays.grid} onChange={(e) => setOverlays((o) => ({ ...o, grid: e.target.checked }))} /> grid</label>
+          <label><input type="checkbox" checked={overlays.skeleton} onChange={(e) => setOverlays((o) => ({ ...o, skeleton: e.target.checked }))} /> Skeleton</label>
+          <label><input type="checkbox" checked={overlays.grid} onChange={(e) => setOverlays((o) => ({ ...o, grid: e.target.checked }))} /> Grid</label>
           {tab === 'bench' && (
             <select className="motion-pick" value={motion} onChange={(e) => setMotion(e.target.value as Motion)} title="preview the creature's gait and poses (smooth skins)">
               <option value="still">still</option>
@@ -680,13 +681,25 @@ export function Studio({
             </select>
           )}
           <span className="sep" />
-          {(['capsules', 'smooth', 'hybrid'] as const).map((m) => (
-            <button key={m} className={skinMode === m ? 'active' : ''} onClick={() => onSkinMode(m)}>{m}</button>
-          ))}
-          {tab === 'bestiary' && <button onClick={() => setBestiarySeed((s) => s + 1)}>↻ new specimens</button>}
+          <div className="seg" role="radiogroup" aria-label="Skin">
+            {(['capsules', 'smooth', 'hybrid'] as const).map((m) => (
+              <button key={m} role="radio" aria-checked={skinMode === m} className={skinMode === m ? 'active' : ''} onClick={() => onSkinMode(m)}>{m}</button>
+            ))}
+          </div>
+          {tab === 'bestiary' && (
+            <button onClick={() => setBestiarySeed((s) => s + 1)}>
+              <Icon name="again" /> new specimens
+            </button>
+          )}
           <span className="sep" />
-          <button onClick={onExit} data-guide="breed-tab">← back to breeding</button>
-          {onMenu && <button className="menu-btn" onClick={onMenu} title="menu: save, load, settings, exit (Esc)" aria-label="Menu">☰</button>}
+          <button onClick={onExit} data-guide="breed-tab">
+            <Icon name="back" /> back to breeding
+          </button>
+          {onMenu && (
+            <button className="menu-btn" onClick={onMenu} title="menu: save, load, settings, exit (Esc)" aria-label="Menu">
+              <Icon name="menu" />
+            </button>
+          )}
         </div>
       </header>
       {tab === 'bench' ? (
