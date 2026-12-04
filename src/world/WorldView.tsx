@@ -41,6 +41,7 @@ import { spreadFrom } from '../sim/ranges';
 import { ChronicleMoments, MomentCard, useLiveMoments } from './Moments';
 import { REPLAY } from './planet/Ranges';
 import { askView } from './planet/GlobeCamera';
+import { Icon, type IconName } from '../ui/menu/icons';
 
 const SPEEDS = [1, 4, 16, 48];
 
@@ -602,7 +603,7 @@ export function WorldView({ founder, lineageRoot = null, onExit, onAdopt, onMenu
   const kin = sel ? kinOf(sel.speciesId) : [];
   const kinAt = sel ? kin.findIndex((x) => x.id === sel.id) : -1;
   return (
-    <div className={`world${placing ? ' placing' : ''}${photo ? ' photo' : ''}${ff ? ' passing' : ''}${hud ? '' : ' bare'}`} ref={root}>
+    <div className={`world${planet ? ' on-planet' : ''}${placing ? ' placing' : ''}${photo ? ' photo' : ''}${ff ? ' passing' : ''}${hud ? '' : ' bare'}`} ref={root}>
       {/* the scene mounts paused while its shaders compile (in parallel, where the browser can), then runs */}
       <Canvas className="world-canvas" frameloop={!warm ? 'never' : menuOpen ? 'demand' : 'always'} shadows={quality.shadows && !planet} dpr={dprOf(quality, 1.75)} camera={planet ? { position: [0, 0, 1000], fov: 45, near: 0.1, far: 20000 } : { position: [40, 38, 70], fov: 45, near: 0.2, far: 1200 }} gl={{ preserveDrawingBuffer: import.meta.env.DEV }}>
         <KeepPrograms />
@@ -620,48 +621,68 @@ export function WorldView({ founder, lineageRoot = null, onExit, onAdopt, onMenu
         <nav className="tabs">
           <button onClick={onExit} data-guide="breed-tab">Breed</button>
           <button className="active">World</button>
-          {onMenu && <button className="menu-btn" onClick={onMenu} title="menu: save, load, settings, exit (Esc)" aria-label="Menu">☰</button>}
-          <button className="hud-btn" onClick={() => useWorldUi.getState().setHud(false)} title="hide every panel and this bar: the world alone (H brings them back)" aria-label="Hide the panels">▢</button>
+          {onMenu && (
+            <button className="menu-btn" onClick={onMenu} title="menu: save, load, settings, exit (Esc)" aria-label="Menu">
+              <Icon name="menu" />
+            </button>
+          )}
+          <button className="menu-btn hud-btn" onClick={() => useWorldUi.getState().setHud(false)} title="hide every panel and this bar: the world alone (H brings them back)" aria-label="Hide the panels">
+            <Icon name="frame" />
+          </button>
         </nav>
         {snap && (
           <div className="clock">
-            <b title={`a year ${snap.hemispheres ? 'on the planet' : 'in the valley'} is ${YEAR_DAYS} days, three to a season`}>Year {snap.year}</b> <span className="day">day {snap.day}</span> <span className="season">{snap.hemispheres ? <span className="hemi" title="the seasons are half a year apart north and south of the equator">{capital(snap.hemispheres.north)} in the north, {snap.hemispheres.south} in the south</span> : snap.season}{snap.dry > 0 && <span className="dry" title="a dry year: fewer showers, and the grass and the fruit come back slower"> · {snap.dry > 0.8 ? 'drought' : 'dry year'}</span>}</span>{snap.weather && <span className="weather">{snap.weather === 'overcast' ? '☁' : snap.weather.includes('snow') ? '❄' : '☂'} {snap.weather}</span>} <span>{clock(snap.phase)}</span> <span className="sky">{snap.night ? '☾ night' : '☀ day'}</span>
+            <b title={`a year ${snap.hemispheres ? 'on the planet' : 'in the valley'} is ${YEAR_DAYS} days, three to a season`}>Year {snap.year}</b> <span className="day">day {snap.day}</span> <span className="season">{snap.hemispheres ? <span className="hemi" title="the seasons are half a year apart north and south of the equator">{capital(snap.hemispheres.north)} in the north, {snap.hemispheres.south} in the south</span> : snap.season}{snap.dry > 0 && <span className="dry" title="a dry year: fewer showers, and the grass and the fruit come back slower"> · {snap.dry > 0.8 ? 'drought' : 'dry year'}</span>}</span>{snap.weather && <span className="weather"><Icon name={snap.weather === 'overcast' ? 'cloud' : snap.weather.includes('snow') ? 'snow' : 'rain'} /> {snap.weather}</span>} <span>{clock(snap.phase)}</span> <span className="sky"><Icon name={snap.night ? 'moon' : 'sun'} /> {snap.night ? 'night' : 'day'}</span>
           </div>
         )}
         <div className="transport">
-          <button onClick={() => setRunning(!running)}>{running ? '❚❚' : '▶'}</button>
-          {SPEEDS.map((s) => (
-            <button key={s} className={speed === s ? 'active' : ''} onClick={() => setSpeed(s)}>
-              {s}×
-            </button>
-          ))}
+          <button className="menu-btn" onClick={() => setRunning(!running)} title={running ? 'hold time still (Space)' : 'let time run (Space)'} aria-label={running ? 'Pause' : 'Run'}>
+            <Icon name={running ? 'pause' : 'play'} />
+          </button>
+          <div className="seg" role="radiogroup" aria-label="Speed">
+            {SPEEDS.map((s) => (
+              <button key={s} role="radio" aria-checked={speed === s} className={speed === s ? 'active' : ''} onClick={() => setSpeed(s)}>
+                {s}×
+              </button>
+            ))}
+          </div>
         </div>
         <div className="skip">
-          <button className={passOpen ? 'active' : ''} disabled={!!ff} onClick={() => setPassOpen(!passOpen)} data-guide="pass" title="pass time: the world runs on at full speed for as long as you choose — a day, a year, a century — and then you see what happened">⏩ pass time</button>
+          <button className={passOpen ? 'active' : ''} disabled={!!ff} onClick={() => setPassOpen(!passOpen)} data-guide="pass" title="pass time: the world runs on at full speed for as long as you choose — a day, a year, a century — and then you see what happened">
+            <Icon name="hourglass" /> pass time
+          </button>
         </div>
         <div className="releases">
-          <button className={sound ? 'active' : ''} onClick={() => setSound(!sound)} title="the sound of the place you look at (wind, water, birds, insects, frogs), a few notes of music, and the creatures' own calls">{sound ? '♪ sound' : '♪ sound off'}</button>
-          <button className={documentary ? 'active' : ''} onClick={() => setDocumentary(!documentary)} title="documentary mode: the camera finds the most interesting things happening and follows them">▶ documentary</button>
+          <button className={`menu-btn${sound ? ' active' : ''}`} aria-pressed={sound} aria-label="Sound" onClick={() => setSound(!sound)} title={`sound ${sound ? 'on' : 'off'}: the sound of the place you look at (wind, water, birds, insects, frogs), a few notes of music, and the creatures' own calls`}>
+            <Icon name={sound ? 'sound' : 'mute'} />
+          </button>
+          <button className={`menu-btn${documentary ? ' active' : ''}`} aria-pressed={documentary} aria-label="Documentary" onClick={() => setDocumentary(!documentary)} title="documentary mode: the camera finds the most interesting things happening and follows them">
+            <Icon name="film" />
+          </button>
           {documentary && NARRATOR.available && (
-            <button className={narration ? 'active' : ''} onClick={() => setNarration(!narration)} title="read the documentary's captions aloud">🎙 voice</button>
-          )}
-          <button className={emotes ? 'active' : ''} onClick={() => setEmotes(!emotes)} title="mood icons over the creatures: asleep, courting, alarmed, hunting">moods</button>
-          {planet && (
-            <button className={ranges ? 'active' : ''} onClick={() => useWorldUi.getState().setRanges(!ranges)} title="where each species lives, in its colour on the globe (seen from above), and how it spread over the years">
-              ◍ ranges
+            <button className={`menu-btn${narration ? ' active' : ''}`} aria-pressed={narration} aria-label="Voice" onClick={() => setNarration(!narration)} title="voice: read the documentary's captions aloud">
+              <Icon name="voice" />
             </button>
           )}
-          <Menu label="+ release" title={`release new animals into the ${home}`} guide="release">
+          <button className={`menu-btn${emotes ? ' active' : ''}`} aria-pressed={emotes} aria-label="Moods" onClick={() => setEmotes(!emotes)} title="moods: icons over the creatures when they are asleep, courting, alarmed or hunting">
+            <Icon name="moods" />
+          </button>
+          {planet && (
+            <button className={`menu-btn${ranges ? ' active' : ''}`} aria-pressed={ranges} aria-label="Ranges" onClick={() => useWorldUi.getState().setRanges(!ranges)} title="ranges: where each species lives, in its colour on the globe (seen from above), and how it spread over the years">
+              <Icon name="globe" />
+            </button>
+          )}
+          <Menu icon="plus" label="release" title={`release new animals into the ${home}`} guide="release">
             <button onClick={() => setReleasing(true)} data-guide="release" title="release the creature you're breeding: as many as you like, where you click">{bredFrom ? `your line, bred from ${bredFrom.name}…` : 'your creature…'}</button>
             <button onClick={() => releaseGenome(strangerGenome((Date.now() * 2654435761) >>> 0), 6)} title="release six of a random new species">six strangers</button>
           </Menu>
           {snap && (
-            <Menu label="🌦 climate" title={planet ? 'levers on the environment: a colder or warmer age, a drier or wetter world, a lower or higher sea, and what may befall it (told in the journal)' : 'levers on the environment: a colder or warmer age, a drier or wetter valley, and what may befall it (told in the journal)'}>
+            <Menu icon="cloud" label="climate" title={planet ? 'levers on the environment: a colder or warmer age, a drier or wetter world, a lower or higher sea, and what may befall it (told in the journal)' : 'levers on the environment: a colder or warmer age, a drier or wetter valley, and what may befall it (told in the journal)'}>
               <span className="menu-sub">the age</span>
               <span className="menu-dial">
                 {[-1, -0.5, 0, 0.5, 1].map((x) => (
                   <button key={x} className={snap.levers.warmth === x ? 'active' : ''} onClick={() => godAct((w) => setWarmth(w, x))} title={x === 0 ? `the ${home}’s own climate` : x === -1 ? 'a much colder age: hard winters, and less grass and fruit' : x < 0 ? 'a colder age: the winters bite' : x === 1 ? 'a much warmer age: mild winters, and more grass and fruit' : 'a warmer age: the winters soften'}>
-                    {x === -1 ? '❄❄' : x === -0.5 ? '❄' : x === 0 ? '·' : x === 0.5 ? '☀' : '☀☀'}
+                    {x === -1 ? (<><Icon name="snow" /><Icon name="snow" /></>) : x === -0.5 ? <Icon name="snow" /> : x === 0 ? '·' : x === 0.5 ? <Icon name="sun" /> : (<><Icon name="sun" /><Icon name="sun" /></>)}
                   </button>
                 ))}
               </span>
@@ -692,7 +713,7 @@ export function WorldView({ founder, lineageRoot = null, onExit, onAdopt, onMenu
             </Menu>
           )}
           {god?.on && (
-            <Menu label="⚡ god" title={`god mode: the ${home} is yours to change (every act is told in the journal)`}>
+            <Menu icon="bolt" label="god" title={`god mode: the ${home} is yours to change (every act is told in the journal)`}>
               <button onClick={() => godAct(bloom)} title="the lake as rich as it can be">algae bloom</button>
               <button onClick={() => godAct(glut)} title="every bush and tree in full fruit">fruit glut</button>
               <button onClick={() => godAct((w) => forceWeather(w, 'rain'))} title="a shower, now, for half a day">rain now</button>
@@ -710,7 +731,7 @@ export function WorldView({ founder, lineageRoot = null, onExit, onAdopt, onMenu
               </span>
             </Menu>
           )}
-          <Menu label="world ▾" title="new, save and open worlds">
+          <Menu icon="drawer" label="world" title="new, save and open worlds">
             <button onClick={() => reset((Date.now() >>> 0) % 100000, founder)} title="a fresh world">new world</button>
             <button onClick={downloadWorld} title="save this world to a file (it is also kept in your browser between visits)">save to a file</button>
             {!snap?.scenario && (
@@ -763,7 +784,7 @@ export function WorldView({ founder, lineageRoot = null, onExit, onAdopt, onMenu
                   see
                 </button>
               )}
-              <button onClick={() => setFoundNews((l) => l.filter((x) => x.key !== n.key))} title="dismiss">✕</button>
+              <button onClick={() => setFoundNews((l) => l.filter((x) => x.key !== n.key))} className="round close" title="dismiss" aria-label="Dismiss"><Icon name="close" /></button>
             </div>
           ))}
         </div>
@@ -783,9 +804,9 @@ export function WorldView({ founder, lineageRoot = null, onExit, onAdopt, onMenu
               <small>seen from above · F: the whole planet</small>
               {rangeOf !== null && <button onClick={() => useWorldUi.getState().setRangeOf(null)}>every species</button>}
               <button onClick={() => replaySpread(rangeOf)} title={rangeOf !== null ? 'its range over the years, replayed in a few seconds' : 'every species’ range over the last century, replayed in a few seconds'}>
-                ▶ {rangeOf !== null ? 'its spread' : 'the last century'}
+                <Icon name="play" /> {rangeOf !== null ? 'its spread' : 'the last century'}
               </button>
-              <button onClick={() => useWorldUi.getState().setRanges(false)} title="hide the ranges" aria-label="Hide the ranges">✕</button>
+              <button onClick={() => useWorldUi.getState().setRanges(false)} className="round close" title="hide the ranges" aria-label="Hide the ranges"><Icon name="close" /></button>
             </>
           )}
         </div>
@@ -803,7 +824,7 @@ export function WorldView({ founder, lineageRoot = null, onExit, onAdopt, onMenu
               >
                 see
               </button>
-              <button onClick={() => setLineNews((l) => l.filter((x) => x.key !== n.key))} title="dismiss">✕</button>
+              <button onClick={() => setLineNews((l) => l.filter((x) => x.key !== n.key))} className="round close" title="dismiss" aria-label="Dismiss"><Icon name="close" /></button>
             </div>
           ))}
         </div>
@@ -830,16 +851,16 @@ export function WorldView({ founder, lineageRoot = null, onExit, onAdopt, onMenu
         <div className="release-card">
           <div className="critter-head">
             <h3>Release {bredFrom ? <>your line <small>bred from {bredFrom.name}</small></> : 'your creature'}</h3>
-            <button onClick={() => { setReleasing(false); setPlacing(null); }} title="close">✕</button>
+            <button onClick={() => { setReleasing(false); setPlacing(null); }} className="round close" title="close" aria-label="Close"><Icon name="close" /></button>
           </div>
           <p className="doing">
             {bredFrom ? `It joins the ${home} as a species of its own, a branch of the one it was bred from.` : `It joins the ${home} as a species of its own.`}
           </p>
           <div className="release-row">
             <span className="cast-n">
-              <button onClick={() => setReleaseN(Math.max(1, releaseN - 1))} aria-label="fewer">−</button>
+              <button className="mini" onClick={() => setReleaseN(Math.max(1, releaseN - 1))} aria-label="fewer">−</button>
               <b>{releaseN}</b>
-              <button onClick={() => setReleaseN(Math.min(30, releaseN + 1))} aria-label="more">+</button>
+              <button className="mini" onClick={() => setReleaseN(Math.min(30, releaseN + 1))} aria-label="more">+</button>
             </span>
             <button className={placing?.kind === 'release' ? 'active' : ''} onClick={() => setPlacing(placing?.kind === 'release' ? null : { kind: 'release', genome: founder, count: releaseN, root: lineageRoot })} data-guide="release" title="each click on the ground releases them there">
               {placing?.kind === 'release' ? 'placing: click the ground' : 'where I click'}
@@ -854,7 +875,7 @@ export function WorldView({ founder, lineageRoot = null, onExit, onAdopt, onMenu
         <div className="pass-card">
           <div className="critter-head">
             <h3>Pass time</h3>
-            <button onClick={() => setPassOpen(false)} title="close">✕</button>
+            <button onClick={() => setPassOpen(false)} className="round close" title="close" aria-label="Close"><Icon name="close" /></button>
           </div>
           <p className="doing">The world runs on at full speed, and then you see what happened. Stop it on the way and it is left where it had got to.</p>
           <div className="pass-picks">
@@ -914,7 +935,9 @@ export function WorldView({ founder, lineageRoot = null, onExit, onAdopt, onMenu
       )}
       {chron && !ff && (
         <div className="chronicle" data-guide="chronicle">
-          <button className="close" onClick={dismissChronicle} title="dismiss">✕</button>
+          <button className="round close" onClick={dismissChronicle} title="dismiss" aria-label="Dismiss">
+            <Icon name="close" />
+          </button>
           <h3>
             {spanWords(chron.seconds)} went by{chron.fast && <small title="passed at the fast step: less exact"> · passed fast</small>}
           </h3>
@@ -954,7 +977,7 @@ export function WorldView({ founder, lineageRoot = null, onExit, onAdopt, onMenu
         <aside className={`census${censusP.folded ? ' folded' : ''}`} ref={censusP.ref}>
           <h3 {...censusP.head} title="drag to move it; double-click to put it back">
             <button className="fold" onClick={() => censusP.fold()} title={censusP.folded ? 'open the census' : 'fold the census away'} aria-label={censusP.folded ? 'Open the census' : 'Fold the census'}>
-              {censusP.folded ? '▸' : '▾'}
+              <Icon name={censusP.folded ? 'unfold' : 'fold'} />
             </button>
             Census <span>{snap.pop} alive{snap.aloft > 0 && <em className="aloft" title="in the air now"> · {snap.aloft} aloft</em>}</span>
             <button className={`tol-toggle${showTree ? ' active' : ''}`} onClick={() => setShowTree(!showTree)} title="every species the world has known, as a branching tree through time">tree of life</button>
@@ -1001,22 +1024,28 @@ export function WorldView({ founder, lineageRoot = null, onExit, onAdopt, onMenu
               </button>
             </h3>
             <div className="critter-nav">
-              <button onClick={() => stepKin(-1)} disabled={kin.length < 2} title="the previous one of its species (,)" aria-label="the previous one of its species">‹</button>
-              <span className="kin-n" title="which of its species' living members this is">{kinAt >= 0 ? `${kinAt + 1} of ${kin.length}` : `of ${kin.length}`}</span>
-              <button onClick={() => stepKin(1)} disabled={kin.length < 2} title="the next one of its species (.)" aria-label="the next one of its species">›</button>
-              <button className="fold" onClick={() => critterP.fold()} title={critterP.folded ? 'open the panel' : 'fold the panel away'} aria-label={critterP.folded ? 'Open the panel' : 'Fold the panel'}>
-                {critterP.folded ? '▸' : '▾'}
+              <button className="mini" onClick={() => stepKin(-1)} disabled={kin.length < 2} title="the previous one of its species (,)" aria-label="the previous one of its species">
+                <Icon name="prev" />
               </button>
-              <button className="close" onClick={() => setPanel(false)} title="close the panel (I opens it again)" aria-label="close the panel">✕</button>
+              <span className="kin-n" title="which of its species' living members this is">{kinAt >= 0 ? `${kinAt + 1} of ${kin.length}` : `of ${kin.length}`}</span>
+              <button className="mini" onClick={() => stepKin(1)} disabled={kin.length < 2} title="the next one of its species (.)" aria-label="the next one of its species">
+                <Icon name="next" />
+              </button>
+              <button className="fold" onClick={() => critterP.fold()} title={critterP.folded ? 'open the panel' : 'fold the panel away'} aria-label={critterP.folded ? 'Open the panel' : 'Fold the panel'}>
+                <Icon name={critterP.folded ? 'unfold' : 'fold'} />
+              </button>
+              <button className="round close" onClick={() => setPanel(false)} title="close the panel (I opens it again)" aria-label="close the panel">
+                <Icon name="close" />
+              </button>
             </div>
           </div>
           <p className="doing">
             {sel.adult ? 'adult' : 'juvenile'} · gen {sel.generation} · <b>{sel.raiding ? 'raiding a nest' : sel.nesting && sel.action === 'wander' ? 'minding its nest' : ACTION_LABEL[sel.action] ?? sel.action}{sel.flying ? ' · on the wing' : ''}</b>
           </p>
-          <Bar label="energy" v={sel.energy} color="#e0b84f" />
-          <Bar label="health" v={sel.health} color="#e06a5f" />
-          <Bar label="rested" v={1 - sel.fatigue} color="#7f9be0" />
-          <Bar label="age" v={sel.age} color="#9a9a9a" />
+          <Bar label="energy" v={sel.energy} color="#ffd04a" />
+          <Bar label="health" v={sel.health} color="#ff7a63" />
+          <Bar label="rested" v={1 - sel.fatigue} color="#7fb6ff" />
+          <Bar label="age" v={sel.age} color="#9fb3c8" />
           <dl className="kv">
             <dt>diet</dt><dd>{sel.traits.diet}, {MOUTH_WORD[sel.traits.mouth]}</dd>
             <dt>moves</dt><dd>{sel.traits.locomotion}{sel.traits.flies ? ' + flight' : ''}, {sel.traits.habitat}</dd>
@@ -1135,7 +1164,7 @@ function someOf(names: string[], most = 12): string {
 }
 
 /** A small dropdown: a button that opens a column of actions (closing on a pick or a click away). */
-function Menu({ label, title, guide, children }: { label: string; title?: string; guide?: string; children: React.ReactNode }) {
+function Menu({ icon, label, title, guide, children }: { icon?: IconName; label: string; title?: string; guide?: string; children: React.ReactNode }) {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -1148,8 +1177,8 @@ function Menu({ label, title, guide, children }: { label: string; title?: string
   }, [open]);
   return (
     <div className="menu" ref={box}>
-      <button className={open ? 'active' : ''} onClick={() => setOpen(!open)} title={title} data-guide={guide}>
-        {label}
+      <button className={open ? 'active' : ''} onClick={() => setOpen(!open)} title={title} data-guide={guide} aria-expanded={open}>
+        {icon && <Icon name={icon} />} {label}
       </button>
       {open && (
         <div className="menu-list" onClick={() => setOpen(false)}>
@@ -1175,7 +1204,7 @@ function Lineage({ genome, speciesId }: { genome: Genome; speciesId: number }) {
   const theirs = usePortrait(diffs.length > 0 ? founder : null, true);
   if (!sp) return null;
   return (
-    <div className="lineage">
+    <div className="critter-lineage">
       <div className="portraits">
         {diffs.length > 0 && (
           <figure>

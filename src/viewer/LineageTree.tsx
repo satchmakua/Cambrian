@@ -57,7 +57,7 @@ export function LineageTree({
             aria-selected={current}
           >
             <title>{`gen ${n.generation} · ${hex(n.genome.seed)}`}</title>
-            <circle r={R} fill={hsl(n.genome.palette)} stroke={current ? 'var(--accent)' : '#0c0e13'} strokeWidth={current ? 3 : 2} />
+            <circle r={R} fill={hsl(n.genome.palette)} stroke={current ? 'var(--accent)' : '#0a2038'} strokeWidth={current ? 3 : 2} />
             <text className="lineage-label" y={R + 12}>
               {n.generation}
             </text>

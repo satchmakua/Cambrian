@@ -39,7 +39,7 @@ body plan, a line a century old…). Each discovery earns insight, which unlocks
 animal, planets and scenarios, and a weekly challenge gives everyone the same world, with a
 result code to compare. Evolution shows as it happens: a split, a new name, a discovery or the
 end of a line slows time, turns the camera to it and dissolves the ancestor's body into the
-descendant's. A pass of time ends on its moments replayed. On a planet, **◍ ranges** draws where
+descendant's. A pass of time ends on its moments replayed. On a planet, the **ranges** button (a globe) draws where
 each species lives on the globe and replays how it spread over a century. Creatures go by their
 build (a trot, a bound, a stride, a waddle, a scuttle) with their feet planted on the ground,
 uphill and down. They call through a vocal tract made from the body (a bear's long and low, a
@@ -75,7 +75,7 @@ warier, and its species card shows how far it has moved. The screens:
   one, or boost a species. Levers on the climate (a colder or warmer age, drier or wetter, an ice age,
   an ash winter, a meteor, a plague), an optional god mode (heal, carry, smite, cull, make breed, a
   bloom, a glut, rain or drought), and three scenarios with goals. The valley is stepped in a worker;
-  far animals are drawn as markers, so a valley can hold 165, 330 or 600. **⏩ pass time** runs it on
+  far animals are drawn as markers, so a valley can hold 165, 330 or 600. **Pass time** runs it on
   for a day or a century and tells what happened; a year or more can be passed **fast**, about 2½× as
   quick and less exact, and the card says what that trades before it starts. `F` frames the valley,
   `Shift+1…4` saves a view (`1…4` returns), `P` is a photo mode.

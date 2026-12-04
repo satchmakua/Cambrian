@@ -1,0 +1,11 @@
+/*
+ * The game's two faces, each with one job, served from the game itself (Fontsource, OFL):
+ *
+ *   Signika   titles and headings: the game's name, a screen's title, a panel's head
+ *   Asap      everything else: buttons, rows, notes, numbers (its width axis gives the bars a narrow cut)
+ *
+ * Linked from index.html, so the page shown before any script has run is set in them too. Each sheet
+ * names a few subsets by unicode-range; the browser fetches only those a page uses.
+ */
+@import '@fontsource-variable/signika/wght.css';
+@import '@fontsource-variable/asap/wdth.css';

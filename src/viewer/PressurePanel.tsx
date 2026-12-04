@@ -6,6 +6,7 @@
 import { type ReactElement, useState } from 'react';
 import { steers, type Pressure } from '../engine/pressures';
 import type { CoveringType } from '../engine/genome';
+import { Icon } from '../ui/menu/icons';
 
 // only the numeric [-1,1] axes render as sliders (coveringTarget is a separate categorical control)
 type NumAxis = Exclude<keyof Pressure, 'coveringTarget'>;
@@ -138,11 +139,18 @@ export function PressurePanel({
           />
         </label>
         <button
+          className="go"
           onClick={run}
           disabled={running || !aimed}
           title={aimed ? `breed ${gens} generations, keeping each time the young that comes closest` : 'move a slider or choose a covering first: with nothing to aim for, nothing would change'}
         >
-          {running ? 'Running…' : 'Run ▶'}
+          {running ? (
+            'Running…'
+          ) : (
+            <>
+              <Icon name="play" /> Run
+            </>
+          )}
         </button>
       </div>
       <p className="pressures-said">{said ?? (aimed ? '' : 'Move a slider to say what to breed toward.')}</p>

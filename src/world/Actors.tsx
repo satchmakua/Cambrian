@@ -609,7 +609,7 @@ export function Actor({ c, world, onPick, selected }: { c: Creature; world: Worl
         <sprite ref={bubble} visible={false} renderOrder={5} />
         <mesh ref={ring} rotation={[-Math.PI / 2, 0, 0]} visible={false}>
           <ringGeometry args={[traits.radius * 1.4, traits.radius * 1.4 + 0.18, 40]} />
-          <meshBasicMaterial color="#7fd1b9" transparent opacity={0.85} depthWrite={false} />
+          <meshBasicMaterial color="#ffd04a" transparent opacity={0.85} depthWrite={false} />
         </mesh>
       </group>
       {/* (outside the body's group: it lies flat on the ground whatever the body's bank and pitch) */}

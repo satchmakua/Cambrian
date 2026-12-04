@@ -10,6 +10,7 @@
 import { type ReactElement, useMemo } from 'react';
 import type { TreeNode } from './worldStore';
 import { usePanel } from './usePanel';
+import { Icon } from '../ui/menu/icons';
 
 const ROW = 15;
 const LEFT = 6;
@@ -60,9 +61,9 @@ export function TreeOfLife({ tree, now, onPick, onClose }: { tree: TreeNode[]; n
       <div className={`tol-head ${panel.head.className}`} onPointerDown={panel.head.onPointerDown} onDoubleClick={panel.head.onDoubleClick} title="drag to move it; double-click to put it back">
         <h3>Tree of life <span>{layout.order.length} species · {tree.filter((n) => n.extinctAt !== null).length} extinct</span></h3>
         <button className="fold" onClick={() => panel.fold()} title={panel.folded ? 'open the tree' : 'fold the tree away'} aria-label={panel.folded ? 'Open the tree' : 'Fold the tree'}>
-          {panel.folded ? '▸' : '▾'}
+          <Icon name={panel.folded ? 'unfold' : 'fold'} />
         </button>
-        <button onClick={onClose} title="close">✕</button>
+        <button onClick={onClose} className="round close" title="close" aria-label="Close"><Icon name="close" /></button>
       </div>
       <div className="tol-scroll">
         <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H}>

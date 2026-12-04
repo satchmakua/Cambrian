@@ -69,7 +69,7 @@ export function ShareBar({
   return (
     <div className="share">
       <div className="share-row">
-        <label>genome string (CAM2)</label>
+        <label>Genome string <small>CAM2</small></label>
         {status && <span className="share-status">{status}</span>}
       </div>
       <textarea

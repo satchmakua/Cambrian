@@ -16,6 +16,7 @@ import { CAPACITIES } from '../../sim/model';
 import { SCENARIOS } from '../../sim/scenarios';
 import { EARTHLIKE, PLANET_CAP, PLANET_CAPS, type PlanetDesign } from '../../sim/planetDesign';
 import { PlanetDesigner } from './PlanetDesigner';
+import { Icon } from './icons';
 import { decodeGenome } from '../../engine/share';
 import { grow } from '../../engine/grow';
 import { coherence } from '../../engine/morphospace';
@@ -453,8 +454,8 @@ function CastEditor({ cast, worldSeed, room, onChange }: { cast: CastEntry[]; wo
               <b>{e.count}</b>
               <button className="plain" onClick={() => set(i, { count: Math.min(CAST_COUNT, e.count + 1) })} aria-label={`more ${e.kind}`}>+</button>
             </span>
-            {e.genome ? <span className="cast-gap" /> : <button className="plain" onClick={() => set(i, { look: randomSeed() % 1000000 })} title="another look for this kind">↻</button>}
-            <button className="plain" onClick={() => onChange(cast.filter((_, j) => j !== i))} title="leave this kind out">✕</button>
+            {e.genome ? <span className="cast-gap" /> : <button className="plain" onClick={() => set(i, { look: randomSeed() % 1000000 })} title="another look for this kind" aria-label={`another look for the ${e.kind}`}><Icon name="again" /></button>}
+            <button className="plain" onClick={() => onChange(cast.filter((_, j) => j !== i))} title="leave this kind out" aria-label={`leave the ${e.kind} out`}><Icon name="close" /></button>
           </li>
         ))}
       </ul>
@@ -582,7 +583,7 @@ export function NewGamePanel({ onPreview, onStart, staged, slow }: { onPreview: 
             ))}
           </select>
           {/* (with no stage to show it on, another of the kind is nothing a player can tell apart) */}
-          {staged && <button className="plain" onClick={() => setSeed(randomSeed())} title="another creature of this kind">↻ Another</button>}
+          {staged && <button className="plain" onClick={() => setSeed(randomSeed())} title="another creature of this kind"><Icon name="again" /> Another</button>}
         </Row>
         {!kind && (
           <Row label="Symmetry">
@@ -633,7 +634,7 @@ export function NewGamePanel({ onPreview, onStart, staged, slow }: { onPreview: 
         </Row>
         <Row label="The cast" hint={`Which kinds start in the ${place}, and how many. Each ${place}'s founders are its own; ↻ shows another of a kind.`}>
           <button className="plain" aria-expanded={castOpen} onClick={() => setCastOpen(!castOpen)}>
-            {castOpen ? 'Hide ▴' : 'Choose ▾'}
+            {castOpen ? (<>Hide <Icon name="lift" /></>) : (<>Choose <Icon name="fold" /></>)}
           </button>
         </Row>
         {castOpen && <CastEditor cast={cast} worldSeed={worldSeed} room={capacity} onChange={setCast} />}
@@ -644,7 +645,7 @@ export function NewGamePanel({ onPreview, onStart, staged, slow }: { onPreview: 
         </Row>
         <Row label="Seed" hint={planet ? 'The same seed and design make the same planet.' : 'The same seed grows the same valley.'}>
           <input className="seed" type="number" min={0} max={4294967295} value={worldSeed} aria-label="Valley seed" onChange={(e) => setWorldSeed(Math.max(0, Math.floor(Number(e.target.value) || 0)) >>> 0)} />
-          <button className="plain" onClick={() => setWorldSeed(randomSeed() % 100000)} title={`a random ${place}`}>↻ Random</button>
+          <button className="plain" onClick={() => setWorldSeed(randomSeed() % 100000)} title={`a random ${place}`}><Icon name="again" /> Random</button>
         </Row>
       </section>
       <Row label="Begin in" hint={slow || lowered !== null ? VALLEY_SLOW : undefined}>
@@ -701,7 +702,7 @@ const CONTROLS: { where: string; rows: [string, string][] }[] = [
       ['H', 'Hide or show every panel and the bar'],
       ['Drag a panel by its head', 'Move it (double-click its head to put it back)'],
       ['▾ on a panel', 'Fold it away to its head, or open it again'],
-      ['⏩ pass time', 'Run the world on for a day … a century, then see what happened'],
+      ['Pass time', 'Run the world on for a day … a century, then see what happened'],
     ],
   },
   {

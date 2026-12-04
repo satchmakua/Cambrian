@@ -12,6 +12,7 @@ import { momentsSince, replayOf, type Mark, type Moment } from '../sim/moments';
 import { usePortrait } from '../viewer/portrait';
 import { useSettings } from '../ui/settings';
 import { getWorld, useWorldUi } from './worldStore';
+import { Icon } from '../ui/menu/icons';
 
 /** how long a moment is shown (ms), and the most waiting to be */
 const MOMENT_MS = 7500;
@@ -177,7 +178,7 @@ export function MomentCard({ m, extra, onSee, onClose }: { m: Moment; extra?: st
         {extra && <small>{extra}</small>}
         <div className="moment-actions">
           {onSee && m.species >= 0 && <button onClick={onSee}>see</button>}
-          <button onClick={onClose} title="on to the next (or none)">✕</button>
+          <button onClick={onClose} className="round close" title="on to the next (or none)" aria-label="Close"><Icon name="close" /></button>
         </div>
       </div>
     </div>
@@ -212,7 +213,7 @@ export function ChronicleMoments({ moments, onSee }: { moments: readonly Moment[
         What happened{moments.length > shown.length ? <small> · {shown.length} of {moments.length} moments</small> : null}
         {!playing && shown.length > 1 && (
           <button className="plain" onClick={() => (setAt(0), setPlaying(true))} title="see them again">
-            ↻ replay
+            <Icon name="again" /> replay
           </button>
         )}
       </h4>

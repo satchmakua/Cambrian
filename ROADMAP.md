@@ -1989,8 +1989,9 @@ deep, but hard to read and without a pull onward. In order:
 
     The skin queue's own tests hold its budget. The valley fingerprint is unchanged, and the valley still
     runs at 60 fps following a canid on the RTX.
-- [ ] **G7 — Presentation.** Rain and snow near the camera; a real atmosphere on a planet (see the tools
-  below); music and ambience that follow the biome and the season; one look across the menus and panels.
+- [x] **G7 — Presentation (2026-12-03).** Rain and snow near the camera; a real atmosphere on a planet (see
+  the tools below); music and ambience that follow the biome and the season; one look across the menus and
+  panels.
   - [x] **Rain and snow on a planet (2026-12-02).** The valley had them; a planet's ground view had none,
     whatever its fronts were doing.
     - **The weather shown is the simulation's own:** the cloud, the rain and whether it falls as snow over
@@ -2172,7 +2173,53 @@ deep, but hard to read and without a pull onward. In order:
     **Still slow, not broken:** on a first visit, Chrome on Windows builds each covering's shader through
     Direct3D, one at a time, so the bestiary's thirty tiles fill over half a minute or more. Chrome keeps the
     built shaders, so later visits are quicker.
-  - [ ] **One look across the menus and panels.**
+  - [x] **One look across the menus and panels (2026-12-03).** The main menu and Settings came first, in a look
+    of blue glass lit from above, round glossy pills, gold for what is chosen or comes first, green to go, red
+    to close, and gold titles with a dark rim. Every other screen still had the old flat grey, each in its own
+    way.
+    - **The type is the game's own:** Signika for titles and Asap for the rest, served with the page
+      (`src/fonts.css`, from Fontsource, OFL).
+    - **Controls are styled once, for the whole game** (`index.css`, "the controls"): buttons, text fields,
+      drop-downs, sliders, checkboxes and keys. A screen only lays them out. A bare button in a bar or a card
+      is a pill. A choice of a few (symmetry, skin, motion, speed) sits in a groove, its pick in gold. A round
+      red button closes a card or goes back.
+    - **The menu's other pages** (a new game with its cast and its planet designer, loading a game, the codex,
+      the controls, goodbye) match it: save slots and the planet's map sit in wells, and the cast's buttons
+      are small and round.
+    - **The pause menu** is a glass card with the menu's title band and icons. Its pages close with the red
+      button instead of "← Back".
+    - **The breeder:** its controls in one glass panel under the gold title; the litter, the dials and the
+      genome string in wells down a glass rail; Run in green. The menagerie's map is scaled into its well:
+      its bottom row and "limbs →" were cut off before.
+    - **The Studio:** a glass bar, the skin choice in a groove, and a blue grid on a blue stage.
+    - **The World:** a glass bar of icons that keeps to one row at 1440 px (on a planet, below 1600 px, the
+      title and the word for the sky give way); glass cards with heading bands; gold for discoveries, sky
+      blue for new species, coral for lines lost. The followed creature's ring is gold. The clock's weather
+      and time of day, and the climate's warmth, are drawn icons rather than emoji. The camera's hint wraps
+      instead of running under the journal in a narrow window.
+    - **The loading screen** stands where the menu's panel does, on the menu's deep water, so the title stays
+      put from the page's first paint to the menu; "Go in now" is green. **A screen that fails** shows a
+      glass card with its error in a well. **The guide's card** is glass rimmed in gold.
+    - **Names:** "⏩ pass time" is "Pass time" beside an hourglass; the guide, the Controls page and the README
+      call it that.
+    - **Nothing blurs what is behind a panel.** The World's panels and the pause screen used
+      `backdrop-filter`; none does now, and a test keeps it so. No new animation runs over a live canvas.
+    - **The icons are drawn here** (`src/ui/menu/icons.tsx`): simple inline shapes, sized by the text.
+
+    **Test:** `tests/ui/no-blur.test.ts`, 1: no style in the game blurs what is behind it. Nothing in the
+    engine or the simulation changed, so the valley fingerprint cannot move.
+
+    Checked in headless Chrome:
+    - **Every screen,** at 1440 × 900 and in a 1000 × 700 window: the menu and each of its pages, the pause
+      menu, the loading screen, the guide, a screen that failed to load, the breeder, the Studio, the valley
+      with each of its cards and menus, and a planet.
+    - **What the panels cost,** measured on one page with every panel shown, hidden (H), and shown again, once
+      the scene had settled. On the RTX 5070 Ti a planet ran at 60, 60 and 60 fps. The valley, following a
+      creature, ran at 11, 10.2 and 8.6: that machine was busy with another program on its graphics card, so
+      the valley's numbers are low throughout, and hiding the panels did not raise them. The panels cost
+      nothing measurable.
+
+    These are stills and measurements; it has not yet been played with.
 - [ ] **G8 — Sharing.** A world or a scenario as a link (the seed and the design), a postcard (a still and
   its species' card), and a short clip of a line changing (the canvas recorded by the browser itself, no
   library).

@@ -32,6 +32,7 @@ import { fetching } from './ScreenBoundary';
 import { noGpu, settleGraphics, slowGpuHint } from './gpu';
 import { typingIn } from './keys';
 import { PauseMenu } from './menu/PauseMenu';
+import { Icon } from './menu/icons';
 import { LoweredNotice, VALLEY_SLOW, useSlowMachine } from './menu/panels';
 import { HARNESS } from './settings';
 import { LoadingGate } from './LoadingGate';
@@ -201,7 +202,7 @@ export function Game(): ReactElement {
 
   if (BARE) {
     return (
-      <div style={{ position: 'fixed', inset: 0, background: '#0f1116' }}>
+      <div style={{ position: 'fixed', inset: 0, background: '#0d2338' }}>
         <CreatureViewer phenotype={phenotype} skinMode={skinMode} />
       </div>
     );
@@ -249,7 +250,7 @@ export function Game(): ReactElement {
       <div className="top">
         <main className="stage-wrap">
           <CreatureViewer phenotype={phenotype} skinMode={skinMode} motion={motion} onShown={onHeroShown} onStatus={onHeroStatus} />
-          <header className="hud">
+          <header className="hud glass">
             <div className="title-row">
               <h1>Cambrian</h1>
               <nav className="view-tabs">
@@ -258,7 +259,9 @@ export function Game(): ReactElement {
                 <button onClick={() => setView('world')} data-guide="world-tab" title={slowMachine ? VALLEY_SLOW : 'release creatures into a living ecosystem'}>
                   World{slowMachine && <small> · slow here</small>}
                 </button>
-                <button className="menu-btn" onClick={openMenu} title="menu: save, load, settings, exit (Esc)" aria-label="Menu">☰</button>
+                <button className="menu-btn" onClick={openMenu} title="menu: save, load, settings, exit (Esc)" aria-label="Menu">
+                  <Icon name="menu" />
+                </button>
               </nav>
             </div>
             <p className="tag">
@@ -296,39 +299,49 @@ export function Game(): ReactElement {
               </select>
             </div>
             <div className="modes">
-              <span>symmetry</span>
-              {(['auto', 'bilateral', 'radial'] as const).map((m) => (
-                <button
-                  key={m}
-                  className={symmetryMode === m ? 'active' : ''}
-                  onClick={() => setSymmetryMode(m)}
-                >
-                  {m}
-                </button>
-              ))}
+              <span>Symmetry</span>
+              <div className="seg" role="radiogroup" aria-label="Symmetry">
+                {(['auto', 'bilateral', 'radial'] as const).map((m) => (
+                  <button
+                    key={m}
+                    role="radio"
+                    aria-checked={symmetryMode === m}
+                    className={symmetryMode === m ? 'active' : ''}
+                    onClick={() => setSymmetryMode(m)}
+                  >
+                    {m}
+                  </button>
+                ))}
+              </div>
             </div>
             <div className="modes">
-              <span>skin</span>
-              {(['capsules', 'smooth', 'hybrid'] as const).map((m) => (
-                <button key={m} className={skinMode === m ? 'active' : ''} onClick={() => setSkinMode(m)}>
-                  {m}
-                </button>
-              ))}
+              <span>Skin</span>
+              <div className="seg" role="radiogroup" aria-label="Skin">
+                {(['capsules', 'smooth', 'hybrid'] as const).map((m) => (
+                  <button key={m} role="radio" aria-checked={skinMode === m} className={skinMode === m ? 'active' : ''} onClick={() => setSkinMode(m)}>
+                    {m}
+                  </button>
+                ))}
+              </div>
             </div>
             {/* (its own gait, in place: the rig the valley moves it with, which the capsule kit has not) */}
             <div className="modes">
-              <span>motion</span>
-              {(['stand', 'walk', 'run'] as const).map((m, i) => (
-                <button
-                  key={m}
-                  className={(skinMode === 'capsules' ? 'stand' : motion) === m ? 'active' : ''}
-                  onClick={() => setMotion(m)}
-                  disabled={skinMode === 'capsules' && m !== 'stand'}
-                  title={skinMode === 'capsules' ? 'the capsule kit has no skeleton to move: choose the smooth or hybrid skin' : MOTION_TITLE[i]}
-                >
-                  {swimmer ? SWIM_WORDS[i] : m}
-                </button>
-              ))}
+              <span>Motion</span>
+              <div className="seg" role="radiogroup" aria-label="Motion">
+                {(['stand', 'walk', 'run'] as const).map((m, i) => (
+                  <button
+                    key={m}
+                    role="radio"
+                    aria-checked={(skinMode === 'capsules' ? 'stand' : motion) === m}
+                    className={(skinMode === 'capsules' ? 'stand' : motion) === m ? 'active' : ''}
+                    onClick={() => setMotion(m)}
+                    disabled={skinMode === 'capsules' && m !== 'stand'}
+                    title={skinMode === 'capsules' ? 'the capsule kit has no skeleton to move: choose the smooth or hybrid skin' : MOTION_TITLE[i]}
+                  >
+                    {swimmer ? SWIM_WORDS[i] : m}
+                  </button>
+                ))}
+              </div>
             </div>
             {/* (the game lowered the graphics itself — perhaps a moment ago, on this very stage) */}
             <LoweredNotice onSettings={openSettings} />
@@ -354,14 +367,20 @@ export function Game(): ReactElement {
 
       <section className="bottom">
         <div className="lineage">
-          <div className="lineage-head">Lineage — click a creature to revisit or branch a new line</div>
+          <div className="lineage-head">
+            <b>Lineage</b>
+            <span>click a creature to go back to it, or to branch a new line from it</span>
+          </div>
           <div className="lineage-scroll">
             <LineageTree nodes={nodes} currentId={currentId} onSelect={selectNode} />
           </div>
         </div>
         <div className="menagerie">
           <div className="lineage-head">
-            Menagerie — {menagerieCount} / {MENAGERIE_GRID * MENAGERIE_GRID}
+            <b>Menagerie</b>
+            <span>
+              {menagerieCount} of {MENAGERIE_GRID * MENAGERIE_GRID}
+            </span>
           </div>
           <div className="menagerie-scroll">
             <Menagerie entries={menagerie} currentKey={currentCell} onLoad={loadCell} />

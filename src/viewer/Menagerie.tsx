@@ -51,7 +51,7 @@ export function Menagerie({
             height={CELL - 2}
             rx={4}
             fill={e ? hsl(e.genome.palette) : 'transparent'}
-            stroke={isCurrent ? 'var(--accent)' : e ? '#0c0e13' : '#222632'}
+            stroke={isCurrent ? 'var(--accent)' : e ? '#0a2038' : 'rgba(150, 205, 255, 0.16)'}
             strokeWidth={isCurrent ? 2.5 : 1}
           />
         </g>,
@@ -60,7 +60,7 @@ export function Menagerie({
   }
 
   return (
-    <svg className="men-svg" width={width} height={height} role="grid" aria-label="Menagerie morphospace">
+    <svg className="men-svg" width={width} height={height} viewBox={`0 0 ${width} ${height}`} role="grid" aria-label="Menagerie morphospace">
       {cells}
       <text className="men-axis" x={PAD_L + (G * CELL) / 2} y={height - 4} textAnchor="middle">
         limbs →
