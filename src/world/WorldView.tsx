@@ -16,6 +16,7 @@ import { PlanetScene } from './planet/PlanetScene';
 import { usePanel } from './usePanel';
 import { TreeOfLife } from './TreeOfLife';
 import { SpeciesCard } from './SpeciesCard';
+import { ShareCard } from './ShareCard';
 import { useWorldUi, getWorld, populate, starterCast, strangerGenome, bumpVersion, changed, autosave, downloadWorld, isPlanet, readyWorld, simRate, worldSetup, type Snapshot } from './worldStore';
 import { DAY_LENGTH, YEAR_DAYS, bredFromHere, dayNumber, liveCount, release, speciesById, stepWorld, type Creature, type HistorySample, type World } from '../sim/world';
 import { temperOf, temperWords } from '../sim/temper';
@@ -288,9 +289,12 @@ export function WorldView({ founder, lineageRoot = null, onExit, onAdopt, onMenu
   }, [status]);
   // the species card open beside the census (null: none)
   const [card, setCard] = useState<number | null>(null);
+  // the share card: the world as a link, a postcard, a clip
+  const [sharing, setSharing] = useState(false);
   // (a new or loaded world numbers its species afresh: an open card would show a stranger)
   const epoch = useWorldUi((s) => s.epoch);
   useEffect(() => setCard(null), [epoch]);
+  useEffect(() => setSharing(false), [epoch]);
   // a valley or a planet (each world put in place remounts this screen, with its epoch)
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const planet = useMemo(() => isPlanet(getWorld()), [epoch]);
@@ -744,6 +748,9 @@ export function WorldView({ founder, lineageRoot = null, onExit, onAdopt, onMenu
             )}
             <button onClick={() => fileRef.current?.click()} title="open a saved world file">open a file…</button>
           </Menu>
+          <button className={`menu-btn${sharing ? ' active' : ''}`} aria-pressed={sharing} aria-label="Share" onClick={() => setSharing(!sharing)} title={`share: this ${home} as a link, a postcard of a species, a clip of its line changing`}>
+            <Icon name="share" />
+          </button>
           <input ref={fileRef} type="file" accept=".json,application/json" hidden onChange={(e) => { void openFile(e.target.files?.[0]); e.target.value = ''; }} />
         </div>
         {notice && <div className="world-notice">{notice}</div>}
@@ -1117,6 +1124,8 @@ export function WorldView({ founder, lineageRoot = null, onExit, onAdopt, onMenu
           }}
         />
       )}
+
+      {sharing && snap && <ShareCard preferred={card ?? snap.selected?.speciesId ?? null} onFollow={followOne} onClose={() => setSharing(false)} />}
 
       {snap && card !== null && <SpeciesCard id={card} at={snap.time} onClose={() => setCard(null)} onPick={setCard} onFollow={followOne} onBoost={boost} onAdopt={(id, on) => useWorldUi.getState().adoptLine(id, on)} onPlague={(id) => godAct((w) => startEvent(w, 'plague', id))} {...(planet ? { onRange: (id: number) => (useWorldUi.getState().setRanges(true), useWorldUi.getState().setRangeOf(id), seeFromAbove(id)), onSpread: replaySpread } : {})} />}
 

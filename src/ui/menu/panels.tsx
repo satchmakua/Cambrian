@@ -3,18 +3,18 @@
  *
  *   SettingsPanel   graphics / audio / gameplay options, applied as they are changed
  *   SavesPanel      the save slots: load, save (new or over a slot), export, import, delete
- *   NewGamePanel    the set-up for a fresh game: its name, the founder, the valley
+ *   NewGamePanel    the set-up for a fresh game: its name, the founder, the valley (or a world sent as a link)
  *   ControlsPanel   what the mouse and the keys do
  */
 import { type ReactElement, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Genome } from '../../engine/genome';
 import { MORPHOTYPE_IDS, type SymmetryMode } from '../../engine/random';
 import { exportSave, founderFor, importSave, loadGame, saveGame, type NewGameOptions } from '../game';
-import { cleanName, describeSave, nextGameName, saveStore, NAME_MAX, type CastEntry, type Ecosystem, type SaveHeader } from '../saves';
+import { cleanName, describeSave, nextGameName, saveStore, NAME_MAX, type CastEntry, type Ecosystem, type GameSetup, type SaveHeader } from '../saves';
 import { CAST_COUNT, CAST_KINDS, castOf, founderOf, lookFor } from '../../sim/cast';
 import { CAPACITIES } from '../../sim/model';
 import { SCENARIOS } from '../../sim/scenarios';
-import { EARTHLIKE, PLANET_CAP, PLANET_CAPS, type PlanetDesign } from '../../sim/planetDesign';
+import { EARTHLIKE, PLANET_CAP, PLANET_CAPS, presetOf, type PlanetDesign } from '../../sim/planetDesign';
 import { PlanetDesigner } from './PlanetDesigner';
 import { Icon } from './icons';
 import { decodeGenome } from '../../engine/share';
@@ -24,6 +24,8 @@ import { noGpu, settleGraphics, slowGpuHint } from '../gpu';
 import { AUTOSAVE_MINUTES, DENSITIES, RENDER_SCALES, SAFE, useSettings, type CreatureDetail, type QualityPreset } from '../settings';
 import { useStore, type GameView } from '../store';
 import { isOpen, lockedName, useProfile } from '../profile';
+import { closeInvite, useInvite } from '../invite';
+import { onlyHere, readWorldLink, worldCode, worldFacts, worldLink } from '../worldLink';
 
 // --- small controls --------------------------------------------------------------------------------
 
@@ -493,6 +495,9 @@ function CastEditor({ cast, worldSeed, room, onChange }: { cast: CastEntry[]; wo
  * New-game set-up. The founder is shown on the stage behind the menu as it is chosen (`onPreview`) —
  * where the menu has a stage (`staged`) — and `onStart` receives the finished options. `slow`: the
  * menu knows this machine draws slowly (the valley is then offered with a warning).
+ *
+ * A world sent as a link (ui/invite.ts), or pasted into the page's own link row, sets the world's part of the
+ * page up as it was sent, whatever the player's profile has unlocked; the first creature stays theirs to choose.
  */
 export function NewGamePanel({ onPreview, onStart, staged, slow }: { onPreview: (g: Genome) => void; onStart: (o: NewGameOptions) => void | Promise<void>; staged: boolean; slow: boolean }): ReactElement {
   const lowered = useSettings((s) => s.notice.lowered);
@@ -530,6 +535,81 @@ export function NewGamePanel({ onPreview, onStart, staged, slow }: { onPreview: 
   const edited = useMemo(() => JSON.stringify(cast) !== JSON.stringify(castOf(ecosystem)), [cast, ecosystem]);
   const [startIn, setStartIn] = useState<GameView>('breed');
   const [confirm, setConfirm] = useState(false);
+  // the world as the page stands, and the one it was sent (null: none): the page says so while they are the same
+  const setupNow = useMemo<GameSetup>(
+    () => ({ worldSeed, ecosystem, ...(edited ? { cast } : {}), ...(capacity !== CAPACITIES[0] ? { capacity } : {}), ...(sc ? { scenario: sc.id } : {}), ...(planet ? { planet: design } : {}) }),
+    [worldSeed, ecosystem, edited, cast, capacity, sc, planet, design],
+  );
+  const [sent, setSent] = useState<GameSetup | null>(null);
+  const asSent = useMemo(() => sent !== null && worldCode(setupNow) === worldCode(sent), [sent, setupNow]);
+  const [linkText, setLinkText] = useState('');
+  const [linkNote, setLinkNote] = useState<{ warn?: boolean; text: string } | null>(null);
+  const heavy = slow || lowered !== null;
+  const takeWorld = useCallback(
+    (s: GameSetup) => {
+      setWorldSeed(s.worldSeed);
+      setKindOfWorld(s.planet ? 'planet' : 'valley');
+      if (s.planet) setDesign({ ...s.planet });
+      setScenario(s.scenario ?? '');
+      setEcosystem(s.ecosystem);
+      setCast(s.cast ? s.cast.map((e) => ({ ...e })) : castOf(s.ecosystem));
+      setCapacity(s.capacity ?? CAPACITIES[0]);
+      // (the guided first game is played in the starter valley: a world that was sent is the one to see now,
+      // and to see first, where this machine can draw it)
+      setGuided(false);
+      if (!heavy) setStartIn('world');
+      setSent(s);
+      setLinkNote(null);
+    },
+    [heavy],
+  );
+  // a world that arrives by link: taken as the page opens, and again if another arrives while it is open
+  const arrivals = useInvite((s) => s.arrivals);
+  useEffect(() => {
+    const inv = useInvite.getState();
+    if (inv.setup) takeWorld(inv.setup);
+    else if (inv.error) {
+      // (said once: a link that will not read is not kept waiting)
+      setLinkNote({ warn: true, text: inv.error });
+      closeInvite();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [arrivals]);
+  const noThanks = () => {
+    setSent(null);
+    closeInvite();
+    // (the page goes back to a game of one's own: a valley of a fresh seed, with its usual wildlife)
+    setKindOfWorld('valley');
+    setDesign(EARTHLIKE);
+    setScenario('');
+    setEcosystem('standard');
+    setCast(castOf('standard'));
+    setCapacity(CAPACITIES[0]);
+    setWorldSeed(randomSeed() % 100000);
+    setStartIn('breed');
+    setGuided(true);
+  };
+  const openPasted = () => {
+    try {
+      const s = readWorldLink(linkText);
+      if (!s) return setLinkNote({ warn: true, text: 'That is not a world link (a world’s code starts with “CAMW1:”).' });
+      takeWorld(s);
+      setLinkText('');
+    } catch (e) {
+      setLinkNote({ warn: true, text: e instanceof Error ? e.message : 'That world link could not be read.' });
+    }
+  };
+  const copyLink = async () => {
+    const link = worldLink(setupNow, location.href);
+    try {
+      await navigator.clipboard.writeText(link);
+      setLinkNote({ text: onlyHere(location.href) ? 'Copied. This copy of the game runs on this computer alone, so the link opens here: anyone else pastes it into this row of their own game.' : 'Copied: whoever opens the link starts in this world.' });
+    } catch {
+      // (a browser that will not copy: the link is put where it can be copied by hand)
+      setLinkText(link);
+      setLinkNote({ warn: true, text: 'The browser would not copy it: it is in the field, to copy by hand.' });
+    }
+  };
   // the guided first game: offered to a player who has not had it (on unless they turn it off), played in
   // the starter valley from the breeder
   const offered = profile.guide === 'fresh';
@@ -552,19 +632,39 @@ export function NewGamePanel({ onPreview, onStart, staged, slow }: { onPreview: 
     if (starting) return;
     const o: NewGameOptions = guided
       ? { name: cleanName(name, 'Game 1'), founder, symmetry, worldSeed, ecosystem: 'standard', startIn: 'breed', guided: true }
-      : { name: cleanName(name, 'Game 1'), founder, symmetry, worldSeed, ecosystem, ...(edited ? { cast } : {}), ...(capacity !== CAPACITIES[0] ? { capacity } : {}), ...(sc ? { scenario: sc.id } : {}), ...(planet ? { planet: design } : {}), startIn };
-    // (the guide turned down is the guide left: it is not offered again, unless asked for in the settings)
-    if (offered && !guided) useProfile.getState().setGuide('done');
+      : { name: cleanName(name, 'Game 1'), founder, symmetry, ...setupNow, startIn };
+    // (the guide turned down is the guide left: it is not offered again, unless asked for in the settings.
+    // Playing a world that was sent turns nothing down: the guide is still offered with the next new game)
+    if (offered && !guided && !sent) useProfile.getState().setGuide('done');
+    // (a sent world is done with once a game of the player's own setting-up begins; the guided game leaves it
+    // waiting)
+    const begun = (): void => {
+      if (!guided) closeInvite();
+    };
     const r = onStart(o);
-    if (!r) return;
+    if (!r) return begun();
     // (a planet is made first, off the page: the button says so meanwhile)
     setStarting(true);
     setStartErr(null);
-    r.catch((e: unknown) => setStartErr(e instanceof Error ? e.message : 'The game could not be started.')).finally(() => setStarting(false));
+    r.then(begun)
+      .catch((e: unknown) => setStartErr(e instanceof Error ? e.message : 'The game could not be started.'))
+      .finally(() => setStarting(false));
   };
   const place = planet ? 'planet' : 'valley';
   return (
     <div className="newgame">
+      {sent && (
+        <div className={`sent-world${asSent ? '' : ' changed'}`} role="status">
+          <Icon name="link" />
+          <p>
+            <b>{asSent ? 'A world sent to you' : 'A world sent to you, since changed'}</b>
+            <span>{worldFacts(sent).join(' · ')}</span>
+            <small>{guided ? 'Turn the guide off to play it.' : asSent ? 'It is set up below as it was sent. Choose your first creature and start.' : 'With what you changed below, this is a world of your own.'}</small>
+          </p>
+          {!asSent && <button className="plain" onClick={() => takeWorld(sent)}>Put it back</button>}
+          <button className="plain" onClick={noThanks}>No thanks</button>
+        </div>
+      )}
       {offered && (
         <Row label="A guided first game" hint={guided ? 'About ten minutes: breed three generations, let them into a valley, watch them meet a hunter, then pass a year and read what it did. You can leave the guide at any step.' : 'Set up the game yourself.'}>
           <Toggle label="A guided first game" on={guided} onChange={setGuided} />
@@ -592,7 +692,7 @@ export function NewGamePanel({ onPreview, onStart, staged, slow }: { onPreview: 
         )}
       </section>
       {guided ? (
-        <p className="guide-note">The guided game is played in a valley with its usual wildlife, starting in the breeder. Turn the guide off to choose a planet, a scenario or the cast.</p>
+        <p className="guide-note">The guided game is played in a valley with its usual wildlife, starting in the breeder. Turn the guide off to choose a planet, a scenario or the cast, or to open a world someone sent you.</p>
       ) : (
       <>
       <section>
@@ -600,7 +700,7 @@ export function NewGamePanel({ onPreview, onStart, staged, slow }: { onPreview: 
         <Row label="World" hint={planet ? 'A whole world of your design: life starts in a homeland and spreads out over the generations.' : 'A valley 200 bu across: a lake, a river, woods and meadows.'}>
           <Choice<'valley' | 'planet'> label="World" value={kindOfWorld} options={[{ v: 'valley', label: 'A valley' }, { v: 'planet', label: 'A planet' }]} onChange={chooseWorld} />
         </Row>
-        {planet && <PlanetDesigner design={design} seed={worldSeed} onChange={setDesign} />}
+        {planet && <PlanetDesigner design={design} seed={worldSeed} onChange={setDesign} lent={sent?.planet ? presetOf(sent.planet)?.id : undefined} />}
         <Row label="Scenario" hint={sc ? sc.goal : `A free ${place}: no goal but what you make of it.`}>
           <select
             value={scenario}
@@ -614,7 +714,7 @@ export function NewGamePanel({ onPreview, onStart, staged, slow }: { onPreview: 
           >
             <option value="">None</option>
             {SCENARIOS.filter((x) => planet || !x.planetOnly).map((x) => (
-              <option key={x.id} value={x.id} disabled={!isOpen(profile, 'scenario', x.id)}>{lockedName(profile, 'scenario', x.id, x.title)}</option>
+              <option key={x.id} value={x.id} disabled={!isOpen(profile, 'scenario', x.id) && x.id !== sent?.scenario}>{x.id === sent?.scenario ? x.title : lockedName(profile, 'scenario', x.id, x.title)}</option>
             ))}
           </select>
         </Row>
@@ -647,8 +747,19 @@ export function NewGamePanel({ onPreview, onStart, staged, slow }: { onPreview: 
           <input className="seed" type="number" min={0} max={4294967295} value={worldSeed} aria-label="Valley seed" onChange={(e) => setWorldSeed(Math.max(0, Math.floor(Number(e.target.value) || 0)) >>> 0)} />
           <button className="plain" onClick={() => setWorldSeed(randomSeed() % 100000)} title={`a random ${place}`}><Icon name="again" /> Random</button>
         </Row>
+        <div className="opt-row world-link">
+          <div className="opt-label">
+            <span>World link</span>
+            <small className={linkNote?.warn ? 'warn' : undefined} role={linkNote ? 'status' : undefined}>{linkNote?.text ?? `Send this ${place} as a link, or open one you were sent: the same seed and design make the same ${place}.`}</small>
+          </div>
+          <div className="opt-control">
+            <input value={linkText} placeholder="Paste a world link" aria-label="Paste a world link" spellCheck={false} onChange={(e) => setLinkText(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && linkText.trim() && openPasted()} />
+            <button className="plain" disabled={!linkText.trim()} onClick={openPasted}>Open</button>
+            <button className="plain" onClick={() => void copyLink()} title={`copy a link to the ${place} set up here`}><Icon name="copy" /> Copy link</button>
+          </div>
+        </div>
       </section>
-      <Row label="Begin in" hint={slow || lowered !== null ? VALLEY_SLOW : undefined}>
+      <Row label="Begin in" hint={heavy ? VALLEY_SLOW : undefined}>
         <Choice<GameView> label="Begin in" value={startIn} options={[{ v: 'breed', label: 'The breeder' }, { v: 'world', label: planet ? 'The planet' : 'The valley' }]} onChange={setStartIn} />
       </Row>
       </>
@@ -703,6 +814,7 @@ const CONTROLS: { where: string; rows: [string, string][] }[] = [
       ['Drag a panel by its head', 'Move it (double-click its head to put it back)'],
       ['▾ on a panel', 'Fold it away to its head, or open it again'],
       ['Pass time', 'Run the world on for a day … a century, then see what happened'],
+      ['Share', 'Send the world as a link, or a species as a postcard or a clip of its line changing'],
     ],
   },
   {

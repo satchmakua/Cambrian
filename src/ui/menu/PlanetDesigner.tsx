@@ -43,9 +43,10 @@ function Slider({ k, value, onCommit, inner }: { k: DesignKey; value: number; on
 
 /**
  * The planet designer: the presets, a slider for each of the design's values, and the planet drawn as it will
- * be made.
+ * be made. `lent` is a preset open for now whatever the profile has unlocked: the one a world sent as a link
+ * was made from.
  */
-export function PlanetDesigner({ design, seed, onChange }: { design: PlanetDesign; seed: number; onChange: (d: PlanetDesign) => void }): ReactElement {
+export function PlanetDesigner({ design, seed, onChange, lent }: { design: PlanetDesign; seed: number; onChange: (d: PlanetDesign) => void; lent?: string }): ReactElement {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [facts, setFacts] = useState<PlanetFacts | null>(null);
   const [making, setMaking] = useState(true);
@@ -53,6 +54,7 @@ export function PlanetDesigner({ design, seed, onChange }: { design: PlanetDesig
   const preset = presetOf(design);
   const profile = useProfile();
   const inner = !isOpen(profile, 'extremes', 'extremes');
+  const open = (id: string): boolean => id === lent || isOpen(profile, 'planet', id);
   // the map: baked in the worker a moment after the design or the seed settles (a newer one replaces it)
   useEffect(() => {
     let live = true;
@@ -95,11 +97,11 @@ export function PlanetDesigner({ design, seed, onChange }: { design: PlanetDesig
             role="radio"
             aria-checked={preset?.id === p.id}
             className={preset?.id === p.id ? 'active' : ''}
-            disabled={!isOpen(profile, 'planet', p.id)}
-            title={isOpen(profile, 'planet', p.id) ? p.blurb : `${p.blurb} (Locked: unlock it in the codex.)`}
+            disabled={!open(p.id)}
+            title={open(p.id) ? p.blurb : `${p.blurb} (Locked: unlock it in the codex.)`}
             onClick={() => onChange({ ...p.design })}
           >
-            {lockedName(profile, 'planet', p.id, p.title)}
+            {open(p.id) ? p.title : lockedName(profile, 'planet', p.id, p.title)}
           </button>
         ))}
         {!preset && <span className="planet-own">your own</span>}

@@ -2220,9 +2220,106 @@ deep, but hard to read and without a pull onward. In order:
       nothing measurable.
 
     These are stills and measurements; it has not yet been played with.
-- [ ] **G8 — Sharing.** A world or a scenario as a link (the seed and the design), a postcard (a still and
-  its species' card), and a short clip of a line changing (the canvas recorded by the browser itself, no
-  library).
+- [x] **G8 — Sharing (2026-12-04).** A world or a scenario as a link (the seed and the design), a postcard (a
+  still and its species' card), and a short clip of a line changing (the canvas recorded by the browser
+  itself, no library). All three are on one card in the World, opened by the round button at the end of the
+  bar.
+  - **A world as a link** (`ui/worldLink.ts`). A world is made from its game's set-up and nothing else, so
+    the set-up written small is the world: `CAMW1:` and the set-up as base64url JSON, with short keys and
+    its defaults left out. The starter valley of seed 1 is `CAMW1:eyJzIjoxfQ`.
+    - **What it carries:** the seed; the wildlife, or a cast chosen by hand with its pasted founders; how
+      many the world holds; the scenario; a planet's kind, or its nine sliders. Never the weekly challenge (a
+      sent world is played as a game of one's own, not as that week's entry), and never the creature the
+      player bred, which is theirs and not the world's.
+    - **Reading one** checks every field as a save's are and holds its numbers to their ranges. A code that
+      names a scenario, a kind of animal or a kind of planet this version does not have is refused with a
+      reason, never opened as some other world: a link is a promise of the same world.
+    - **Opening one:** the code rides in the address's fragment (`#w=`), which no server is sent. The page
+      reads it before it first draws (`ui/invite.ts`), and the menu opens on New game set up as sent, under
+      a band that says what was sent. Change anything below and the band says so, and offers to put it back;
+      "No thanks" goes back to a world of one's own. The first creature stays the receiver's to choose. A
+      sent world opens the scenario and the kind of planet it names whether or not they are unlocked, and
+      playing it does not count as turning the guided first game down.
+    - **Pasting one:** a row under the seed on New game takes a whole link, a bare code or a message with
+      one in it, and copies a link to the world set up on that page.
+    - **Where a link opens:** the game is not hosted, so a link made by a copy that runs on one computer
+      opens only on that computer. The card and the New game row say so there, and say what works anywhere:
+      pasting the link into New game.
+  - **A postcard** (`world/postcard.ts`): the view as it stands with a species' card laid over it, 1800 ×
+    1200, saved as a PNG. The card is the species card's own words (`world/speciesWords.ts`, which the
+    species card now reads too): its name and colour, how many live and were born, its founder beside what
+    it is now, how its body has changed, and how it lives. A strip along the foot says the game, the world
+    and the day.
+    - **The picture shown is the one saved.** It is taken as the card opens; another species lays its card
+      over the same view; Retake takes the view afresh. "follow one" puts the camera on one of the species,
+      to frame it first.
+    - **The still** is the scene drawn once more and read in the same call (`WorldScene withStill`): a canvas
+      read later is blank in a production build. It is drawn without the ring under the selected creature.
+    - **Its glass is solid,** as the game's is: nothing is blurred.
+  - **A clip** (`world/clip.ts`, `world/recordClip.ts`): the line's bodies standing on a stage one after
+    another, from the founder to now, each dissolving into the next while the stage turns a little one way
+    and back. 1200 × 800, up to eight bodies, ten seconds for eight and four for a line that has not
+    changed. A plate says the species, the day and the generation, with a mark for each body; the clip ends
+    on how the body has changed (or, unchanged, how it lives), over the postcard's foot strip.
+    - **True to size:** every body stands on one floor at its own size, under one camera set by the largest,
+      so a line that grew is seen to grow (`viewer/turntable.ts`). A body under two fifths of the largest
+      is drawn up to that, to be seen at all.
+    - **Drawn on the portraits' stage.** The clip borrows the one offscreen stage the portraits are drawn on
+      (`viewer/portrait.tsx withTurntable`), so no shader is built again; the portraits wait their turn
+      meanwhile. A dissolve is two drawings added in their shares, light for light, so it neither dims nor
+      shows the stage through the bodies.
+    - **Recorded by the browser:** `canvas.captureStream()` and `MediaRecorder`, 30 frames a second, timed
+      by the clock. An MP4 where the browser writes one, a WebM where it does not; a format that says it
+      writes and hands back nothing is dropped and the next tried.
+    - **The encoder is warmed first.** Chrome's takes a second or more to start: a clip recorded cold opened
+      on a still and leapt ahead. So a blank canvas is recorded for a moment, over and over, until a trial
+      comes back with a picture in it, while the bodies are got ready. The clip then starts a second or
+      two after Record, whole from its first frame.
+    - **It plays in its tile as it is recorded,** and stands there after, with Again and Save. If the game
+      goes out of view part way (another tab, a minimised window) the page stops drawing, so the recording
+      is dropped and the card says to record it again.
+
+  **Test:**
+  - `tests/ui/worldLink.test.ts`, 27: a code is short and carries the world alone; the valley a code opens
+    holds the same life as the one it was made from; what is not a world, was cut short or names something
+    this version lacks is refused in words a player can read; numbers out of range are brought inside it;
+    three thousand mangled codes each give a world or a readable refusal; a code is found in a link, a
+    fragment, a bare code or a message; which addresses only this computer can open; a world in words.
+  - `tests/ui/invite.test.ts`, 10: a world taken in from a fragment, a bare code or a message; a link that
+    will not read arrives with its reason; the same world opened twice arrives twice; put aside, its code is
+    taken off the page's address.
+  - `tests/world/postcard.test.ts`, 26: the part of a view that fills the card; words broken into lines
+    that fit, an ellipsis on the last; a species' card in words (unchanged, changed, died out, became
+    another); what is drawn where, and nothing wider than the card.
+  - `tests/world/clip.test.ts`, 34: how long a clip runs; what it shows when (every body in order and
+    never back, each standing a while, one eased dissolve between neighbours, the caption changing half
+    way, the closing words only once the last body stands); MP4 before WebM; what a frame says and where;
+    and a canvas recorded against a recorder that only keeps count (drawn by the clock and never past the
+    end, the last frame left standing, nothing given where the recorder gives nothing, stopped once it is
+    not wanted, ended a while past its time where the page stops drawing).
+  - `tests/viewer/turntable.test.ts`, 9: where a line's bodies stand and where the camera does; the floor
+    drawn where a camera set up the same way puts it.
+  - `tests/viewer/portraitQueue.test.ts` gains 5: a job that has the queue to itself runs next, alone, and
+    is never kept.
+
+  Nothing in the engine or the simulation changed but two helpers made public (`engine/share.ts`, the
+  base64url pair), so the valley fingerprint cannot move.
+
+  Checked in headless Chrome, on the RTX 5070 Ti:
+  - **The dev page,** a valley of seed 1 on day 25: the card, a postcard of two species, and a clip of a
+    line of eight bodies: an MP4 of 9.9 s and 4.2 MB whose frames, pulled back out of the saved file, open on
+    the founder standing and run through to the last body and its closing words. A line of five bodies gave
+    7.3 s. The recording dropped when the page was told it was hidden, and recorded whole when asked again.
+  - **A production build,** served as files with no dev server: a link opened New game set up as sent; the
+    game started as sent, and its card gave the same link back; the postcard had its picture; a line of one
+    body recorded (3.9 s, 1.7 MB); after two years passed, a line of eight did (9.9 s, 4.2 MB).
+  - No console errors in any of it.
+
+  **Not done:**
+  - It has been driven by script and looked at as stills and saved files; it has not yet been played with by
+    hand. Only Chrome was tried: Firefox and Safari take the same path, and what they write was not seen.
+  - Hosting. A link opens for anyone only once the game is served from a public address; nothing in a link
+    depends on which.
 
 **Tools to borrow** (open, and checked 2026-11-28; confirm each licence again before shipping):
 - **Voices:** a Pink Trombone port. The TypeScript one, `pink-trombone-mod`, is listed as MIT; another

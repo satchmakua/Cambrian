@@ -238,17 +238,33 @@ function keepViews(v: (View | null)[]): void {
 }
 
 /**
- * The still the photo mode saves: the scene drawn once more, read straight off the canvas (null until the
- * valley is up).
+ * A still of the scene: it is drawn once more, and its canvas given back while the picture is still on it
+ * (null until the valley is up). A canvas read later, outside the call that drew it, is blank in a build.
+ * Drawn `bare`, the scene is without its markers (the ring under the creature that is selected): whatever
+ * carries `userData.marker`.
  */
-let CAPTURE: (() => string) | null = null;
+let CAPTURE: ((bare: boolean) => HTMLCanvasElement) | null = null;
 /**
  * The still the photo mode saves: the scene drawn once more and read off the canvas.
  *
  * @returns The image's data URL, or null until the valley is up.
  */
 export function captureStill(): string | null {
-  return CAPTURE ? CAPTURE() : null;
+  return CAPTURE ? CAPTURE(false).toDataURL('image/png') : null;
+}
+
+/**
+ * A still to draw from: the scene drawn once more without its markers, and its canvas handed to `use` while
+ * the picture is still on it (to be drawn onto another canvas, for a postcard). The canvas must be read
+ * inside `use`, not kept.
+ *
+ * @param use - Reads the canvas.
+ * @returns False until the valley is up: nothing was drawn, and `use` was not called.
+ */
+export function withStill(use: (view: HTMLCanvasElement) => void): boolean {
+  if (!CAPTURE) return false;
+  use(CAPTURE(true));
+  return true;
 }
 
 /**
@@ -262,9 +278,20 @@ export function StillCapture(): null {
   const gl = useThree((s) => s.gl);
   const scene = useThree((s) => s.scene);
   useEffect(() => {
-    CAPTURE = () => {
+    CAPTURE = (bare) => {
+      // (a marker is put out of sight for this one drawing, and back before the next frame is)
+      const hidden: THREE.Object3D[] = [];
+      if (bare) {
+        scene.traverse((o) => {
+          if (o.userData.marker === true && o.visible) {
+            o.visible = false;
+            hidden.push(o);
+          }
+        });
+      }
       gl.render(scene, camera);
-      return gl.domElement.toDataURL('image/png');
+      for (const o of hidden) o.visible = true;
+      return gl.domElement;
     };
     return () => {
       CAPTURE = null;

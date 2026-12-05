@@ -11,20 +11,12 @@ import { ENDS, tells, temperMoves, wakingDay } from '../sim/temper';
 import { usePortrait } from '../viewer/portrait';
 import { getWorld } from './worldStore';
 import { usePanel } from './usePanel';
+import { lifeWords } from './speciesWords';
 import { Icon } from '../ui/menu/icons';
 
 function hueCss(h: number, l = 58): string {
   return `hsl(${Math.round(h * 360)} 62% ${l}%)`;
 }
-
-const DIET: Record<string, string> = {
-  herbivore: 'a grazer',
-  omnivore: 'an omnivore',
-  carnivore: 'a hunter',
-  filter: 'a filter feeder',
-  nectar: 'a nectar feeder',
-};
-const HOME: Record<string, string> = { land: 'on land', water: 'in the water', amphibious: 'in and out of the water' };
 
 interface Row {
   key: keyof TrendSample;
@@ -321,10 +313,7 @@ export function SpeciesCard({ id, at, onClose, onPick, onFollow, onBoost, onAdop
       )}
 
       <h4>Its life</h4>
-      <p>
-        {DIET[p.diet] ?? p.diet}, {p.flies ? 'flying, ' : ''}living {HOME[p.habitat]}
-        {p.where.length > 0 && <> — {p.where.slice(0, 3).map((x) => `${x.biome} ${Math.round(x.share * 100)}%`).join(', ')}</>}.
-      </p>
+      <p>{lifeWords(p)}.</p>
       {p.prey.length > 0 && (
         <div className="rel">
           <span className="lbl">has killed</span>

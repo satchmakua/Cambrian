@@ -44,7 +44,11 @@ export type IconName =
   | 'sun'
   | 'moon'
   | 'rain'
-  | 'snow';
+  | 'snow'
+  | 'share'
+  | 'link'
+  | 'picture'
+  | 'record';
 
 const INK = '#0f2a44';
 
@@ -249,6 +253,30 @@ const PATHS: Record<IconName, ReactElement> = {
       strokeLinejoin="round"
     />
   ),
+  // a tray with an arrow out of it: send this out
+  share: (
+    <>
+      <path d="M4 14.5v4.3c0 .7.5 1.2 1.2 1.2h13.6c.7 0 1.2-.5 1.2-1.2v-4.3" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
+      <path d="M12 14.2V4.2M7.8 8.4L12 4.2l4.2 4.2" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+    </>
+  ),
+  // two links of a chain: a link to a world
+  link: (
+    <>
+      <path d="M10.4 13.6a3.5 3.5 0 0 0 5 0l3-3a3.5 3.5 0 0 0-5-5l-1 1" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" />
+      <path d="M13.6 10.4a3.5 3.5 0 0 0-5 0l-3 3a3.5 3.5 0 0 0 5 5l1-1" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" />
+    </>
+  ),
+  // a view in its frame, hills under a sun: a still
+  picture: (
+    <>
+      <rect x="3.6" y="5.2" width="16.8" height="13.6" rx="1.8" fill="none" stroke="currentColor" strokeWidth="2.1" />
+      <circle cx="8.6" cy="9.8" r="1.5" fill="currentColor" />
+      <path d="M5.2 17l4.2-4 2.6 2.4 3-3.4 4 5z" fill="currentColor" />
+    </>
+  ),
+  // a red lamp: recording
+  record: <circle cx="12" cy="12" r="6.4" fill="#e5523d" stroke="#4a0f08" strokeWidth="1.2" />,
 };
 
 /**
