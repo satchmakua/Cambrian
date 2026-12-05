@@ -365,7 +365,7 @@ function Hud({ world }: { world: World }) {
       <div style={{ opacity: 0.6, marginTop: 6 }}>
         drag: spin the globe, or look round close up · right-drag: pan · wheel: zoom to the pointer · double-click: fly there · click an animal to follow it (Esc lets go) · F: the whole planet · 1–4: orbit, region, ground, low
       </div>
-      <a href="/" style={{ display: 'inline-block', marginTop: 6, color: '#9fd8c4' }}>
+      <a href="./" style={{ display: 'inline-block', marginTop: 6, color: '#9fd8c4' }}>
         ← back to Cambrian
       </a>
     </div>
