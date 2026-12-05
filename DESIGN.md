@@ -305,6 +305,13 @@ mutated structure, so we serialize the whole (small) genome. `canonicalize` sort
 the same creature always yields the same string. Load validates `version` and all
 `GENE_BOUNDS`, rejecting corrupt input gracefully.
 
+**A world has a string of its own** (`CAMW1:`, Phase 7 G8). A world is made from its game's set-up
+and nothing else (the seed, the cast, how many it holds, a scenario, a planet's design), so that
+set-up, written small, *is* the world; it rides in a link's fragment (`…#w=CAMW1:…`), which no
+server is sent. It is validated field by field, as a genome string is, and a code that names
+something this version does not have is refused rather than opened as some other world. The
+creature a player breeds is never part of it: that travels as its own `CAM2:` string.
+
 ---
 
 ## 5. Architecture

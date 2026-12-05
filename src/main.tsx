@@ -5,7 +5,18 @@ import { ScreenBoundary } from './ui/ScreenBoundary';
 import { useStore, type SkinMode } from './ui/store';
 import type { SymmetryMode } from './engine/random';
 import { decodeGenome } from './engine/share';
+import { exitToMenu } from './ui/game';
+import { openInvite } from './ui/invite';
 import './index.css';
+
+// A world sent as a link (…#w=CAMW1:…, ui/worldLink.ts) is taken in before the first render, so the menu opens
+// on it. In every build: the code is in the address's fragment, which none of the dev pages below reads.
+openInvite(location.hash);
+// (a link pasted over the address of a page already open changes the fragment alone, and loads nothing: the
+// game in progress is kept, and the menu shows the world that arrived)
+window.addEventListener('hashchange', () => {
+  if (openInvite(location.hash) && useStore.getState().view !== 'menu') exitToMenu();
+});
 
 // Dev/headless only: let a screenshot harness request an exact creature + view via URL params,
 // e.g. /?seed=42&morph=felid&skin=hybrid&spin=0 — see scripts/shoot.mjs. No effect in prod.

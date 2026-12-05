@@ -23,6 +23,10 @@ can release them into a world and watch what becomes of them.
   <img src="docs/img/world.jpg" alt="The World screen: a valley in the rain, with a census of the species living in it" width="49%">
   <img src="docs/img/ranges.jpg" alt="Ranges on the planet: where each species lives, in its census colour" width="49%">
 </p>
+<p>
+  <img src="docs/img/postcard.jpg" alt="A postcard from a valley: two canids courting on a lake shore, with their species' card laid over the view: seven alive, the founder beside what the species is now, and how its body has changed" width="49%">
+  <img src="docs/img/clip.jpg" alt="Four frames of a clip of that line changing: its founder on day 2, generation 1 on day 6, generation 5 on day 13, and the species as it is now, on day 24" width="49%">
+</p>
 
 ![The Studio screen: a dragon from four views, with its measurements and body plan](docs/img/studio.jpg)
 
@@ -52,7 +56,9 @@ pales toward the horizon and reddens at sunset, far hills and water fading into 
 seen from space. Beside its body each creature has a **temperament**,
 inherited and selected as the body is: how bold it is, how close it keeps to its kind, when it wakes, how
 far it ranges, how it keeps its young, and whether a meat-eater hunts or scavenges. A hunted kind grows
-warier, and its species card shows how far it has moved. The screens:
+warier, and its species card shows how far it has moved. A world can be **shared**: as a link that
+starts anyone in the same valley or on the same planet, as a postcard of a species (the view with its card
+laid over it), or as a short clip of its line changing, recorded by the browser itself. The screens:
 
 - **Breed.** The Biomorphs loop: nine divergent mutant offspring, click one to make it the parent;
   directed pressures, the Menagerie (MAP-Elites), lineage tree, `CAM2:` sharing, glTF export,
@@ -78,7 +84,8 @@ warier, and its species card shows how far it has moved. The screens:
   far animals are drawn as markers, so a valley can hold 165, 330 or 600. **Pass time** runs it on
   for a day or a century and tells what happened; a year or more can be passed **fast**, about 2½× as
   quick and less exact, and the card says what that trades before it starts. `F` frames the valley,
-  `Shift+1…4` saves a view (`1…4` returns), `P` is a photo mode.
+  `Shift+1…4` saves a view (`1…4` returns), `P` is a photo mode. **Share**, the last button on the bar,
+  gives the world as a link, and a species as a postcard or as a clip of its line from its founder to now.
 - **A planet.** The same life on a world made to your design: one of seven planet types (earthlike,
   an archipelago, one great continent, a desert world, an ice world, a hothouse, highlands) moved on
   from by nine sliders (size, land, continents, relief, ruggedness, temperature, wetness, seasons,
@@ -104,6 +111,13 @@ saves (the lineage and the valley together) live in IndexedDB too, and can be ex
 file and imported back. A saved valley reloads and carries on exactly as it would have. Settings cover graphics (a Low / Medium / High level,
 or resolution, shadows, grass, weather and creature detail one by one), sound (its volume, and the
 music's), and the game (autosave, mood icons, hints, the turntable).
+
+**Sharing.** A world is made from its seed and its design and nothing else, so a link holds just those
+(`…#w=CAMW1:…`): whoever opens it starts in the same valley or on the same planet, with the same life let
+into it, and breeds a creature of their own for it. The game is not hosted, so a link opens on the computer
+it was made on; anywhere else, paste it into the World link row on New game. A postcard is saved as a PNG
+(1800 × 1200). A clip is recorded by the browser as it plays (1200 × 800, four to ten seconds): an MP4
+where the browser writes one, a WebM where it does not.
 
 ## Stack
 
@@ -171,10 +185,12 @@ src/sim/      # pure, deterministic ecosystem: terrain, traits-from-anatomy, the
 src/viewer/   # R3F: creature mesh + smooth skin + rig, materials, wings, Studio, breeder UI
 src/world/    # the World screen: landscape, actors and markers, sky/day-night, HUD; the simulation
               # worker and its host (simWorker.ts, simHost.ts); the sound (audio.ts and music.ts, over
-              # what a place sounds like in soundscape.ts and the score in score.ts)
+              # what a place sounds like in soundscape.ts and the score in score.ts); sharing
+              # (ShareCard.tsx over postcard.ts, clip.ts and recordClip.ts)
 src/ui/       # React + Zustand store (lineage tree + current + litter + view, localStorage),
               # the menus (ui/menu), saved games (saves.ts, game.ts), settings (settings.ts), the
-              # player's codex and unlocks (profile.ts) and the guided first game (guide.ts)
+              # player's codex and unlocks (profile.ts), the guided first game (guide.ts) and a
+              # world as a link (worldLink.ts, invite.ts)
 tests/        # engine / sim / viewer: determinism, fuzz, anatomy, rig, ecosystem behaviour
 ```
 

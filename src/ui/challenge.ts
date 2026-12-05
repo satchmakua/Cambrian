@@ -120,11 +120,12 @@ export function readResult(code: string): Result | null {
 }
 
 /**
- * Who did better that week: a win beats a loss; between wins, the sooner; between losses, the later.
+ * Who did better that week: a win beats a loss; between wins, the sooner; between losses, the later; and
+ * between two that ended on the same day, the one with more discoveries.
  *
  * @param a - One result.
  * @param b - The other.
- * @returns -1 when `a` did better, 1 when `b` did, 0 for a tie.
+ * @returns 1 when `a` did better, -1 when `b` did, 0 for a tie.
  */
 export function better(a: Result, b: Result): -1 | 0 | 1 {
   if (a.won !== b.won) return a.won ? 1 : -1;

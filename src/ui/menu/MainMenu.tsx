@@ -5,7 +5,7 @@
  * Continue returns to), or, while a new game is being set up, the founder it would start from.
  *
  *   Continue      back into the game in progress, on the screen it was left on
- *   New game      set-up: a name, the first creature, the valley
+ *   New game      set-up: a name, the first creature, the valley (or a world sent as a link, set up as sent)
  *   Load game     the save slots (and importing a save file)
  *   Codex         the discoveries kept across games, what they unlock, and this week's challenge
  *   Settings      graphics, sound, game
@@ -34,6 +34,7 @@ import { CodexPanel } from './CodexPanel';
 import { settleGraphics } from '../gpu';
 import { SAFE, useSettings } from '../settings';
 import { useStore } from '../store';
+import { useInvite } from '../invite';
 import { ControlsPanel, LoweredNotice, NewGamePanel, SavesPanel, SettingsPanel } from './panels';
 import { Icon } from './icons';
 import pkg from '../../../package.json';
@@ -62,13 +63,29 @@ const STAGE_AFTER_MS = 1000;
 // see what the stage's own frame pacing makes of it.
 const DEV_STAGE = import.meta.env.DEV && typeof location !== 'undefined' && new URLSearchParams(location.search).get('forcestage') === '1';
 
+/**
+ * How many of the worlds sent to this page the menu has opened on. One still waiting does not take the menu
+ * to its page again each time the menu is shown: the home screen says it is there.
+ */
+let SHOWN = 0;
+
 /** The main menu and its screens: new game, load, codex, settings, controls. */
 export function MainMenu(): ReactElement {
   const [screen, setScreen] = useState<Screen>(() => {
     // (dev: ?menu=1&screen=settings opens a sub-screen, for inspection captures)
     const q = import.meta.env.DEV && typeof location !== 'undefined' ? new URLSearchParams(location.search).get('screen') : null;
-    return q === 'new' || q === 'load' || q === 'codex' || q === 'settings' || q === 'controls' || q === 'bye' ? q : 'home';
+    if (q === 'new' || q === 'load' || q === 'codex' || q === 'settings' || q === 'controls' || q === 'bye') return q;
+    // (a world sent as a link has just arrived: the page that sets it up is the one to open on)
+    return useInvite.getState().arrivals > SHOWN ? 'new' : 'home';
   });
+  // one that arrives while the menu is up (a link pasted over the page's address) opens that page too
+  const arrivals = useInvite((s) => s.arrivals);
+  const waiting = useInvite((s) => s.setup !== null);
+  useEffect(() => {
+    if (arrivals <= SHOWN) return;
+    SHOWN = arrivals;
+    setScreen('new');
+  }, [arrivals]);
   const hasGame = useStore((s) => s.hasGame);
   const game = useStore((s) => s.game);
   const profile = useProfile();
@@ -180,6 +197,7 @@ export function MainMenu(): ReactElement {
             <button className={lit('new', !hasGame)} autoFocus={home && !hasGame} onClick={() => setScreen('new')} title={home ? undefined : 'New game'}>
               <Icon name="egg" />
               <b>New game</b>
+              {home && waiting && <small>a world sent to you is waiting</small>}
             </button>
             <button className={lit('load')} onClick={() => setScreen('load')} title={home ? undefined : 'Load game'}>
               <Icon name="drawer" />

@@ -607,7 +607,8 @@ export function Actor({ c, world, onPick, selected }: { c: Creature; world: Worl
           <meshBasicMaterial visible={false} />
         </mesh>
         <sprite ref={bubble} visible={false} renderOrder={5} />
-        <mesh ref={ring} rotation={[-Math.PI / 2, 0, 0]} visible={false}>
+        {/* (a marker: a postcard's still is taken without it, see WorldScene's StillCapture) */}
+        <mesh ref={ring} rotation={[-Math.PI / 2, 0, 0]} visible={false} userData={{ marker: true }}>
           <ringGeometry args={[traits.radius * 1.4, traits.radius * 1.4 + 0.18, 40]} />
           <meshBasicMaterial color="#ffd04a" transparent opacity={0.85} depthWrite={false} />
         </mesh>

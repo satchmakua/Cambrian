@@ -1170,6 +1170,7 @@ button.go:hover:not(:disabled) {
 .census,
 .critter,
 .species-card,
+.share-card,
 .tree-of-life,
 .pass-card,
 .release-card,
@@ -1219,6 +1220,7 @@ button.go:hover:not(:disabled) {
 .census.folded h3,
 .critter.folded .critter-head,
 .species-card.folded .critter-head,
+.share-card.folded .critter-head,
 .tree-of-life.folded .tol-head {
   margin-bottom: -12px;
   border-bottom-color: transparent;
@@ -1898,6 +1900,7 @@ button.go:hover:not(:disabled) {
 .world.bare .census,
 .world.bare .critter,
 .world.bare .species-card,
+.world.bare .share-card,
 .world.bare .journal,
 .world.bare .cam-hint,
 .world.bare .doc-caption,
@@ -4154,6 +4157,225 @@ section > .opt-row:last-child {
   }
 }
 
+/* --- the share card: the world as a link, a postcard of a species, a clip of its line ------------- */
+
+.share-card {
+  position: absolute;
+  z-index: 3;
+  top: calc(var(--bar-h, 50px) + 14px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(560px, calc(100vw - 32px));
+  max-height: calc(100vh - var(--bar-h, 50px) - 80px);
+  overflow-y: auto;
+  padding: 12px 14px;
+  font-size: 12.5px;
+  color: var(--fg);
+}
+
+.share-card h4 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--fg);
+  font-family: var(--f-title);
+  font-size: 14px;
+  font-weight: 650;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+}
+
+.share-card h4 .icon {
+  color: var(--accent);
+}
+
+.share-facts {
+  margin: 3px 0 7px;
+  color: var(--muted);
+}
+
+.share-link {
+  display: flex;
+  gap: 6px;
+}
+
+.share-link input {
+  flex: 1;
+  font-size: 12.5px;
+}
+
+.share-link button,
+.share-do button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.share-note {
+  margin: 7px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+/* (the species the postcard and the clip are of: its heading, and the list to choose it from) */
+.share-of {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 12px 0 7px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(150, 205, 255, 0.14);
+}
+
+/* (the list, and beside it the way to put the camera on one of them) */
+.share-pick {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.share-pick select {
+  min-width: 0;
+  padding-top: 3px;
+  padding-bottom: 3px;
+  font-size: 13px;
+}
+
+.share-pick button {
+  flex: none;
+  padding: 4px 12px;
+  font-size: 12.5px;
+}
+
+.share-tiles {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.share-tile {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.share-tile b {
+  margin-top: 6px;
+  font-family: var(--f-title);
+  font-size: 13.5px;
+  font-weight: 650;
+}
+
+.share-tile small {
+  flex: 1;
+  margin: 1px 0 7px;
+  color: var(--muted);
+  font-size: 11.5px;
+  line-height: 1.35;
+}
+
+.share-do {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.share-do button {
+  padding: 4px 12px;
+  font-size: 12.5px;
+}
+
+/* a picture in its well: the postcard as it will be saved, and the bodies a clip runs through */
+.share-shot,
+.share-strip {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 3 / 2;
+  border: 1px solid var(--well-edge);
+  border-radius: 8px;
+  background: radial-gradient(circle at 50% 40%, #1d4469, #0a2038);
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.4);
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 11.5px;
+  text-align: center;
+}
+
+.share-shot img,
+.share-shot canvas,
+.share-shot video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* (the clip's well stands by while the strip of its bodies shows; its canvas, until a clip is being recorded) */
+.share-shot.away,
+.share-shot .away {
+  display: none;
+}
+
+.share-shot video {
+  cursor: pointer;
+}
+
+.share-shot.taking img {
+  opacity: 0.55;
+}
+
+/* (the bodies two by two, each fitted to its share of the well; an odd one out stands in the middle) */
+.share-strip {
+  grid-template-columns: 1fr 1fr;
+  grid-auto-rows: minmax(0, 1fr);
+  place-items: stretch;
+  gap: 4px;
+  padding: 6px;
+}
+
+.share-strip > span {
+  grid-column: 1 / -1;
+  place-self: center;
+}
+
+.share-strip figure {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+}
+
+.share-strip figure:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+
+.share-strip img,
+.share-strip .ph {
+  display: block;
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  object-fit: contain;
+}
+
+.share-strip figcaption {
+  font-size: 10px;
+  line-height: 1.2;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+@media (max-width: 460px) {
+  .share-tiles {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* --- the codex ------------------------------------------------------------------------------------- */
 
 .codex-sum {
@@ -4712,6 +4934,73 @@ section > .opt-row:last-child {
   50% {
     outline-color: rgba(var(--accent-rgb), 0.25);
   }
+}
+
+/* a world sent as a link: said across the top of the page, rimmed in gold while it waits */
+.sent-world {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 12px 0 2px;
+  padding: 9px 12px;
+  border: 1px solid rgba(var(--accent-rgb), 0.55);
+  border-radius: 12px;
+  background: linear-gradient(180deg, rgba(var(--accent-rgb), 0.16), rgba(var(--accent-rgb), 0.07));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+.sent-world > .icon {
+  color: var(--accent);
+  font-size: 22px;
+}
+
+.sent-world p {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.sent-world b {
+  font-family: var(--f-title);
+  font-size: 15px;
+  font-weight: 650;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+}
+
+.sent-world span {
+  font-size: 13px;
+}
+
+.sent-world small {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.sent-world.changed {
+  border-color: var(--well-edge);
+  background: var(--well);
+}
+
+.sent-world.changed > .icon {
+  color: var(--muted);
+}
+
+.world-link .opt-control input {
+  width: 190px;
+}
+
+.world-link .opt-control button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.opt-label small.warn {
+  color: var(--warn);
 }
 
 .newgame .guide-note {

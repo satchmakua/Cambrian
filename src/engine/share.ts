@@ -266,14 +266,27 @@ function oneOf<T extends string>(v: unknown, allowed: readonly T[], field: strin
 
 // --- UTF-8-safe base64url ----------------------------------------------------
 
-function toBase64Url(s: string): string {
+/**
+ * Writes text as base64url (UTF-8, no padding): safe in a link's fragment and in a chat message.
+ *
+ * @param s - The text.
+ * @returns The text in base64url.
+ */
+export function toBase64Url(s: string): string {
   const bytes = new TextEncoder().encode(s);
   let bin = '';
   for (const b of bytes) bin += String.fromCharCode(b);
   return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
-function fromBase64Url(s: string): string {
+/**
+ * Reads base64url text back (UTF-8, with or without padding).
+ *
+ * @param s - The base64url text.
+ * @returns The text it holds.
+ * @throws DOMException when `s` is not base64url.
+ */
+export function fromBase64Url(s: string): string {
   const b64 = s.replace(/-/g, '+').replace(/_/g, '/');
   const bin = atob(b64);
   const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
