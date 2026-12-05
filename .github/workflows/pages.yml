@@ -1,0 +1,55 @@
+# Pages — build the game and publish it at https://satchmakua.github.io/Cambrian/ on every push to main.
+# The build asks for its files relative to the page (vite.config.ts, `base`), so it needs no word of where
+# it will be served from. CI has already checked what reaches main; this only builds it and puts it up.
+name: Pages
+
+on:
+  push:
+    branches: [main]
+  # (and by hand, from the Actions tab: publish main again as it stands)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One publication at a time: a newer push waits for the one under way, and only the latest of those waiting runs.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install
+        run: npm ci
+
+      - name: Build
+        run: npm run build
+
+      - name: Keep the build for the site
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist
+
+  # A job of its own, so that only this one may write to the site: nothing the build installs runs in it.
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publish
+        id: deployment
+        uses: actions/deploy-pages@v5

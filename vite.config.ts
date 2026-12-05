@@ -5,6 +5,10 @@ import react from '@vitejs/plugin-react';
 // https://vitejs.dev/config/
 export default defineConfig({
   plugins: [react()],
+  // Every file the build asks for is asked for relative to the page, so one build runs wherever its folder
+  // is put: at a site's root, or under a path (GitHub Pages serves the game from /Cambrian/). The dev server
+  // is unchanged: there a relative base means the root.
+  base: './',
   // The dependency cache lives in the checkout, not in node_modules: a second checkout (a git
   // worktree with node_modules linked to this one's) running its own dev server would otherwise share
   // the cache and overwrite it — both servers then hand out mismatched copies of React.

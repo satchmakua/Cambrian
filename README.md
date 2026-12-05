@@ -4,6 +4,9 @@
 > mutate across generations into wildly different forms: steer a blob toward a rodent, a
 > rodent toward a shark, a shark toward a tiger. Purely for fun and curiosity.
 
+**Play it in the browser: [satchmakua.github.io/Cambrian](https://satchmakua.github.io/Cambrian/).** Nothing
+to install. It needs a desktop browser with WebGL 2; Chrome is the one it has been checked in.
+
 ![Ten generations of a wyvern in the breeder: pick one of nine offspring and it becomes the next parent](docs/img/breed.gif)
 
 A 3D artificial-evolution toy. Creatures are *grown* from a generative genome, mutated and
@@ -114,10 +117,11 @@ music's), and the game (autosave, mood icons, hints, the turntable).
 
 **Sharing.** A world is made from its seed and its design and nothing else, so a link holds just those
 (`…#w=CAMW1:…`): whoever opens it starts in the same valley or on the same planet, with the same life let
-into it, and breeds a creature of their own for it. The game is not hosted, so a link opens on the computer
-it was made on; anywhere else, paste it into the World link row on New game. A postcard is saved as a PNG
-(1800 × 1200). A clip is recorded by the browser as it plays (1200 × 800, four to ten seconds): an MP4
-where the browser writes one, a WebM where it does not.
+into it, and breeds a creature of their own for it. A link made in the
+[hosted game](https://satchmakua.github.io/Cambrian/) opens for anyone. A copy running on your own computer
+makes links to itself, which open only there: anywhere else, paste one into the World link row on New game.
+A postcard is saved as a PNG (1800 × 1200). A clip is recorded by the browser as it plays (1200 × 800, four to
+ten seconds): an MP4 where the browser writes one, a WebM where it does not.
 
 ## Stack
 
@@ -141,6 +145,10 @@ left; click an offspring on the right to make it the next parent; the family tre
 you revisit/branch from any ancestor. Copy the `CAM2:` string to share a creature, or paste one and
 hit Load to regrow it. The **Studio** and **World** tabs next to the title open the inspection bench
 and the ecosystem; `Esc` (or ☰) opens the menu.
+
+`npm run build` writes `dist/`: plain files that ask for one another by relative paths, so the folder runs
+from whatever address it is served at. Every push to `main` is built and published at
+<https://satchmakua.github.io/Cambrian/> by [`.github/workflows/pages.yml`](.github/workflows/pages.yml).
 
 How temperaments move over the years, each starter valley beside itself without its hunters:
 `npx vite-node scripts/temper-report.ts -- --seeds 1,2,3 --years 6`.

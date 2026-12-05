@@ -2242,9 +2242,9 @@ deep, but hard to read and without a pull onward. In order:
       playing it does not count as turning the guided first game down.
     - **Pasting one:** a row under the seed on New game takes a whole link, a bare code or a message with
       one in it, and copies a link to the world set up on that page.
-    - **Where a link opens:** the game is not hosted, so a link made by a copy that runs on one computer
-      opens only on that computer. The card and the New game row say so there, and say what works anywhere:
-      pasting the link into New game.
+    - **Where a link opens:** the game is hosted (below), and a link made there opens for anyone. A copy
+      that runs on one computer makes links to itself, which open only on that computer: the card and the
+      New game row say so there, and say what works anywhere: pasting the link into New game.
   - **A postcard** (`world/postcard.ts`): the view as it stands with a species' card laid over it, 1800 ×
     1200, saved as a PNG. The card is the species card's own words (`world/speciesWords.ts`, which the
     species card now reads too): its name and colour, how many live and were born, its founder beside what
@@ -2278,6 +2278,13 @@ deep, but hard to read and without a pull onward. In order:
     - **It plays in its tile as it is recorded,** and stands there after, with Again and Save. If the game
       goes out of view part way (another tab, a minimised window) the page stops drawing, so the recording
       is dropped and the card says to record it again.
+  - **Hosted** (`.github/workflows/pages.yml`): the game is served at
+    <https://satchmakua.github.io/Cambrian/>, on GitHub Pages, so a link made there opens for anyone. Every
+    push to `main` is built and published: the build in one job, the publishing in a second, which alone
+    may write to the site.
+    - **One build for any address.** The site sits under a path, so the build asks for its own files
+      relative to the page (`base: './'` in `vite.config.ts`): its scripts and styles, its three workers,
+      its fonts. The same folder runs at a site's root or under any path.
 
   **Test:**
   - `tests/ui/worldLink.test.ts`, 27: a code is short and carries the world alone; the valley a code opens
@@ -2301,6 +2308,8 @@ deep, but hard to read and without a pull onward. In order:
     drawn where a camera set up the same way puts it.
   - `tests/viewer/portraitQueue.test.ts` gains 5: a job that has the queue to itself runs next, alone, and
     is never kept.
+  - `tests/ui/any-address.test.ts`, 3: the build asks for its own files relative to the page; no source
+    asks for a file at the root of the site; and the check would catch one that did.
 
   Nothing in the engine or the simulation changed but two helpers made public (`engine/share.ts`, the
   base64url pair), so the valley fingerprint cannot move.
@@ -2313,13 +2322,17 @@ deep, but hard to read and without a pull onward. In order:
   - **A production build,** served as files with no dev server: a link opened New game set up as sent; the
     game started as sent, and its card gave the same link back; the postcard had its picture; a line of one
     body recorded (3.9 s, 1.7 MB); after two years passed, a line of eight did (9.9 s, 4.2 MB).
+  - **The build served from under `/Cambrian/`,** by a server that answers 404 for anything outside that
+    path or not in the folder: the menu came up in its own faces; a planet's map was drawn in New game
+    (the bake worker); a link opened New game as sent and the valley started; the card gave its link and
+    copied it; the postcard had its picture; a line of one body recorded (3.9 s, 1.7 MB); a year passed in
+    15 s (the fast-forward worker), and a line of four recorded (6.5 s, 1.4 MB). Nothing was asked for
+    that was not there.
   - No console errors in any of it.
 
   **Not done:**
   - It has been driven by script and looked at as stills and saved files; it has not yet been played with by
     hand. Only Chrome was tried: Firefox and Safari take the same path, and what they write was not seen.
-  - Hosting. A link opens for anyone only once the game is served from a public address; nothing in a link
-    depends on which.
 
 **Tools to borrow** (open, and checked 2026-11-28; confirm each licence again before shipping):
 - **Voices:** a Pink Trombone port. The TypeScript one, `pink-trombone-mod`, is listed as MIT; another
