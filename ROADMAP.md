@@ -2328,6 +2328,10 @@ deep, but hard to read and without a pull onward. In order:
     copied it; the postcard had its picture; a line of one body recorded (3.9 s, 1.7 MB); a year passed in
     15 s (the fast-forward worker), and a line of four recorded (6.5 s, 1.4 MB). Nothing was asked for
     that was not there.
+  - **The hosted game** at <https://satchmakua.github.io/Cambrian/>, the same way and with the same
+    results: the card's link was the public address, and its note no longer said the link was this
+    computer's alone; a line of one body recorded (3.9 s, 1.7 MB), a year passed in 12 s, and a line of six
+    recorded (8.2 s, 2.1 MB). The first publication was up under a minute after the merge.
   - No console errors in any of it.
 
   **Not done:**
